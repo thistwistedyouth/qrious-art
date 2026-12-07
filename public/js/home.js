@@ -1,0 +1,173 @@
+/* QriousArt front page: the sketchbook that draws itself, today's prompt, the egg, and the two galleries. */
+(function () {
+  "use strict";
+  var QA = window.QA;
+  function $(id) { return document.getElementById(id); }
+
+  QA.mountSettings($("settingsBox"));
+
+  // ---------- today's prompt ----------
+  var pi = QA.promptIndex();
+  $("promptText").textContent = QA.PROMPTS[pi];
+  $("promptBtn").href = "studio.html?prompt=" + pi;
+  try {
+    $("promptDate").textContent = "Today's prompt, " + new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  } catch (e) {}
+
+  // ---------- the egg ----------
+  // How many finished drawings each crack needs. The last number is when it hatches.
+  var EGG_STEPS = [0, 1, 2, 4, 7, 10];
+  (function () {
+    var n = QA.finished.count(), stage = 0;
+    for (var i = 0; i < EGG_STEPS.length; i++) if (n >= EGG_STEPS[i]) stage = i;
+    $("eggImg").src = "img/egg-" + stage + ".svg";
+    var text;
+    if (stage >= EGG_STEPS.length - 1) {
+      text = "It hatched! AJ is still drawing what was inside.";
+      $("eggImg").alt = "A hatched egg with two eyes peeking out";
+    } else {
+      var left = EGG_STEPS[stage + 1] - n;
+      text = (n === 0 ? "Finish a drawing and the egg starts to crack."
+        : "You have finished " + n + (n === 1 ? " drawing" : " drawings") + " on this device. " + left + " more for the next crack.");
+      $("eggImg").alt = stage === 0 ? "An egg with no cracks" : "An egg with " + stage + (stage === 1 ? " crack" : " cracks");
+    }
+    $("eggText").textContent = text;
+  })();
+
+  // ---------- AJ's pieces (the art folder) ----------
+  var pieces = [], cache = {}, hero = null, heroIndex = 0, heroTimer = 0;
+
+  function getDoc(piece) {
+    if (piece.demo) return Promise.resolve(cache.demo || (cache.demo = QA.demoDoc()));
+    if (cache[piece.file]) return Promise.resolve(cache[piece.file]);
+    return fetch("art/" + piece.file).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); })
+      .then(function (d) { if (!QA.isDoc(d)) throw new Error("not a drawing"); cache[piece.file] = d; return d; });
+  }
+
+  function playHero(index) {
+    clearTimeout(heroTimer);
+    heroIndex = index % pieces.length;
+    var piece = pieces[heroIndex];
+    getDoc(piece).then(function (d) {
+      if (hero) hero.destroy();
+      $("heroTitle").textContent = piece.title || d.title || "Untitled";
+      $("heroBy").textContent = piece.demo ? "An example made by code. AJ's first piece will go here." : "by AJ" + (piece.date ? ", " + piece.date : "");
+      $("heroLink").href = piece.demo ? "replay.html" : "replay.html?art=" + encodeURIComponent(piece.file);
+      var tl = QA.timeline(d.log);
+      hero = new QA.Player(d, $("heroCanvas"), {
+        skip: true, speed: Math.max(1, tl.totalSkip / 38000), sound: false,
+        onend: function () { heroTimer = setTimeout(turnPage, 4000); }
+      });
+      hero.play();
+    }, function () {
+      if (pieces.length > 1) { pieces.splice(heroIndex, 1); playHero(heroIndex); }
+      else { pieces = [{ demo: true }]; playHero(0); }
+    });
+  }
+  function turnPage() {
+    var page = $("page"), reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce) { playHero(heroIndex + 1); return; }
+    page.classList.add("turn");
+    heroTimer = setTimeout(function () { page.classList.remove("turn"); playHero(heroIndex + 1); }, 900);
+  }
+
+  function buildGallery() {
+    var box = $("gallery");
+    box.textContent = "";
+    var real = pieces.filter(function (p) { return !p.demo; });
+    if (!real.length) {
+      box.appendChild(QA.el("p", { class: "empty", text: "AJ's finished pieces will hang here. The first one is on its way." }));
+      return;
+    }
+    real.forEach(function (piece, i) {
+      var c = QA.el("canvas", { width: 400, height: 300 });
+      var card = QA.el("div", { class: "piece" }, [
+        QA.el("a", { class: "thumb", href: "replay.html?art=" + encodeURIComponent(piece.file), "aria-label": "Watch " + (piece.title || "this drawing") + " being drawn" }, [c]),
+        QA.el("div", { class: "meta" }, [
+          QA.el("div", { class: "name", text: piece.title || "Untitled" }),
+          QA.el("div", { class: "when", text: piece.date || "" })
+        ])
+      ]);
+      box.appendChild(card);
+      // Draw the finished picture for the thumbnail, one piece at a time so the page stays smooth.
+      setTimeout(function () {
+        getDoc(piece).then(function (d) {
+          var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h });
+          P.render(full.getContext("2d"));
+          c.width = 400; c.height = Math.round(400 * d.h / d.w);
+          c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
+          c.parentNode.style.aspectRatio = d.w + " / " + d.h;
+          P.reset(); full.width = 0;
+        }, function () { card.remove(); });
+      }, 600 + i * 400);
+    });
+  }
+
+  fetch("art/index.json").then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
+    .then(function (j) {
+      var list = j && Array.isArray(j.pieces) ? j.pieces : [];
+      pieces = list.filter(function (p) { return p && typeof p.file === "string" && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(p.file); });
+    }, function () { pieces = []; })
+    .then(function () {
+      buildGallery();
+      if (!pieces.length) pieces = [{ demo: true }];
+      playHero(0);
+    });
+
+  // ---------- my sketchbook (this device) ----------
+  function buildMine() {
+    var box = $("mine");
+    QA.store.list().then(function (list) {
+      box.textContent = "";
+      if (!list.length) {
+        box.appendChild(QA.el("p", { class: "empty", text: "Nothing here yet. Open the studio and your drawings will be kept here, on this device." }));
+        return;
+      }
+      list.forEach(function (m) {
+        var del = QA.el("button", { class: "btn small", type: "button", text: "Delete" });
+        var armed = false;
+        del.addEventListener("click", function () {
+          if (!armed) { armed = true; del.textContent = "Really delete?"; del.classList.add("danger"); setTimeout(function () { armed = false; del.textContent = "Delete"; del.classList.remove("danger"); }, 4000); return; }
+          QA.store.remove(m.id).then(buildMine);
+        });
+        var thumb = QA.el("a", { class: "thumb", href: "studio.html?id=" + encodeURIComponent(m.id), "aria-label": "Open " + (m.title || "this drawing") });
+        if (m.w && m.h) thumb.style.aspectRatio = m.w + " / " + m.h;
+        if (m.thumb && /^data:image\//.test(m.thumb)) thumb.appendChild(QA.el("img", { src: m.thumb, alt: "" }));
+        box.appendChild(QA.el("div", { class: "piece" }, [
+          thumb,
+          QA.el("div", { class: "meta" }, [
+            QA.el("div", { class: "name", text: m.title || "Untitled" }),
+            QA.el("div", { class: "when", text: QA.fmtDate(m.updated) + " · " + (m.strokes || 0) + " strokes" + (m.finished ? " · finished" : "") }),
+            QA.el("div", { class: "acts" }, [
+              QA.el("a", { class: "btn small", href: "studio.html?id=" + encodeURIComponent(m.id), text: "Open" }),
+              QA.el("a", { class: "btn small", href: "replay.html?local=" + encodeURIComponent(m.id), text: "Replay" }),
+              del
+            ])
+          ])
+        ]));
+      });
+    }, function () {
+      box.textContent = "";
+      box.appendChild(QA.el("p", { class: "empty", text: "This browser won't let QriousArt save drawings. You can still draw and download your picture." }));
+    });
+  }
+  buildMine();
+
+  $("importFile").addEventListener("change", function (e) {
+    var f = e.target.files && e.target.files[0];
+    if (!f) return;
+    f.text().then(function (txt) {
+      var d = JSON.parse(txt);
+      if (!QA.isDoc(d) || typeof d.id !== "string") throw new Error("not a drawing");
+      var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h }), strokes = 0;
+      P.render(full.getContext("2d"));
+      var t = QA.el("canvas", { width: 360, height: Math.round(360 * d.h / d.w) });
+      t.getContext("2d").drawImage(full, 0, 0, t.width, t.height);
+      d.log.forEach(function (op) { if (op.k === "s") strokes++; });
+      d.updated = Date.now();
+      return QA.store.save(d, { id: d.id, title: String(d.title || ""), created: d.created, updated: d.updated, w: d.w, h: d.h, strokes: strokes, thumb: t.toDataURL("image/jpeg", 0.82), finished: false });
+    }).then(function () { QA.toast("Drawing added to your sketchbook."); buildMine(); },
+      function () { QA.toast("That file isn't a QriousArt drawing."); });
+    e.target.value = "";
+  });
+})();

@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="build" content="BUILD_ID">
+<title>QriousArt by AJ</title>
+<meta name="description" content="A sketchbook that remembers every stroke. Draw with pencil, ink and watercolour, then watch your drawing replay. No sign-up.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <a class="btn primary" href="studio.html">Open the studio</a>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <div>
+      <h1>A sketchbook that remembers every stroke</h1>
+      <p class="lead">Draw with pencil, ink and watercolour. Then watch your picture draw itself again, from the first line to the last. No sign-up.</p>
+      <div class="book-wrap">
+        <div class="book"><div class="page" id="page"><canvas id="heroCanvas" width="1600" height="1200" aria-label="A drawing replaying"></canvas></div></div>
+        <div class="caption">
+          <strong id="heroTitle"></strong>
+          <span class="soft" id="heroBy"></span>
+          <span class="spacer"></span>
+          <a id="heroLink" href="replay.html">Watch at real speed</a>
+        </div>
+      </div>
+    </div>
+
+    <aside class="side">
+      <div class="card">
+        <h2 id="promptDate">Today's prompt</h2>
+        <p class="prompt-text" id="promptText"></p>
+        <a class="btn primary" id="promptBtn" href="studio.html">Draw this</a>
+      </div>
+      <div class="card">
+        <h2>The egg</h2>
+        <div class="egg-row">
+          <img id="eggImg" src="img/egg-0.svg" alt="An egg" width="92" height="115">
+          <p id="eggText"></p>
+        </div>
+      </div>
+    </aside>
+  </section>
+
+  <section class="section" aria-labelledby="galH">
+    <div class="section-head">
+      <h2 id="galH">AJ's gallery</h2>
+      <span class="soft">Tap a picture to watch it being drawn.</span>
+    </div>
+    <div class="grid" id="gallery"></div>
+  </section>
+
+  <section class="section" aria-labelledby="mineH">
+    <div class="section-head">
+      <h2 id="mineH">My sketchbook</h2>
+      <span class="soft">Saved on this device only.</span>
+      <span class="spacer"></span>
+      <label class="btn small" for="importFile">Open a drawing file</label>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div class="grid" id="mine"></div>
+  </section>
+
+  <footer class="foot">
+    <p>Your drawings stay on your device. QriousArt asks for no name, no email and no account.</p>
+  </footer>
+</main>
+
+<script src="js/engine.js"></script>
+<script src="js/prompts.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/home.js"></script>
+</body>
+</html>

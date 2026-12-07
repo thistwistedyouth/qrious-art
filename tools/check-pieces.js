@@ -1,0 +1,46 @@
+// Part of the quick round (tools/check.sh): are the published pieces all there and readable?
+// public/art/index.json lists AJ's studio drawings. public/paper/index.json lists her paper pieces.
+// Prints one line. Exit 0 = fine, 1 = something is wrong (and the line says what).
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const root = path.join(__dirname, '..', 'public');
+const problems = [];
+let count = 0;
+
+function readJson(file) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
+  catch (e) { problems.push(path.relative(root, file) + ' cannot be read (' + e.message.split('\n')[0] + ')'); return null; }
+}
+
+function checkFolder(folder, ending) {
+  const dir = path.join(root, folder);
+  const indexFile = path.join(dir, 'index.json');
+  if (!fs.existsSync(indexFile)) return;
+  const index = readJson(indexFile);
+  if (!index) return;
+  if (!Array.isArray(index.pieces)) { problems.push(folder + '/index.json needs a "pieces" list'); return; }
+  const listed = new Set();
+  for (const piece of index.pieces) {
+    const name = piece && piece.file;
+    if (typeof name !== 'string' || !/^[A-Za-z0-9._-]+$/.test(name)) {
+      problems.push(folder + '/index.json has a file name that is missing or uses other than letters, numbers, dots, dashes and underscores: ' + JSON.stringify(name));
+      continue;
+    }
+    listed.add(name);
+    const file = path.join(dir, name);
+    if (!fs.existsSync(file)) { problems.push(folder + '/index.json lists ' + name + ' but that file is not in the folder'); continue; }
+    if (readJson(file)) count++;
+  }
+  for (const name of fs.readdirSync(dir)) {
+    if (name.endsWith(ending) && !listed.has(name)) {
+      problems.push(name + ' is in ' + folder + '/ but has no line in ' + folder + '/index.json, so nobody would see it');
+    }
+  }
+}
+
+checkFolder('art', '.qriousart.json');
+checkFolder('paper', '.qriouspaper.json');
+
+if (problems.length) { console.log('Published pieces: ' + problems.join('; ') + '.'); process.exit(1); }
+console.log('The published pieces are all there and readable (' + count + ').');

@@ -1,0 +1,32 @@
+WHO DOES THIS HELP?
+A young artist, AJ, who wants to show how a picture is drawn, and anyone who wants to draw something because of her. The replay is the heart: every stroke is kept, so a drawing can draw itself again.
+
+# QriousArt: the rules every session reads first
+
+## What this is
+qriousart.com, "QriousArt by AJ": a drawing studio (pencil, ink, watercolour), a replay of every drawing, a front page where a sketchbook draws by itself, a daily prompt and an egg that cracks as drawings are finished. The plan and the order of what comes next are in `docs/PLAN.md`. Where things stand is `STATUS.md`. How Clive plans and builds is `RELAY-KIT.md` in the clive-hub repo.
+
+## Who we are
+AJ is the artist and the client: what she chose is in `DECISIONS.md` and is not overruled by a session. Clive looks after the site. Neither is a coder. Explain every step in plain words, explain any jargon the first time, and give exact things to paste or click. Correct typos in anything that goes on the site.
+
+## The mode
+GO FAST for the pages (TO CONFIRM with Clive; a session chose it on 7 Dec 2026 from "one shot relay"): a save to `main` goes straight onto the live site. One part is held to SAFE rules from the start: anything that would let a visitor send words, pictures or sound to the server, or be seen by another visitor. None of that exists yet, and none is built without Clive's yes.
+
+## Rules, no exceptions
+- No passwords, keys or tokens in any file, any saved change or the chat. The server's login is in GitHub's locked settings and nowhere else. The server's address and login name are not written in any file either.
+- THIS PROJECT IS PUBLIC: anyone can read every file and every note. Nothing private goes in it. AJ is only ever "AJ": no full name, age, school, town, photo of her face or contact details, here or on the site.
+- No em dashes anywhere. Commas, full stops, hyphens.
+- A SITE YOUNG PEOPLE USE. No sign-up, no accounts, no email addresses, no analytics, no cookies, no adverts, nothing sold. Nothing loads from another site (no fonts, scripts or players from elsewhere).
+- WHAT A VISITOR MAKES STAYS ON THEIR DEVICE. Drawings, paper pieces and voice notes are kept in the browser and leave it only when the visitor downloads a file. Nothing is sent to the server.
+- ONLY AJ'S WORK IS PUBLIC, and it gets there by a file being put in the project by Clive (`public/art/`, `public/paper/`). No visitor's work, words or name is shown to anyone else until the class wall is built, with approval first, under SAFE rules.
+- No AI is called by the site.
+- The camera and the microphone are only ever switched on by a tap, for the one thing asked, and what they record stays on the device.
+- In lessons and paper pieces: hands and paper only, never AJ's face.
+- A drawing file made on day one must still replay in every later version. The format carries a version number (`public/js/engine.js`, the top); add to it, never change the meaning of what is there.
+- Retire, do not delete: what is replaced moves to `retired/`.
+
+## How a save reaches the site
+`.github/workflows/publish.yml`: a save to `main` runs `bash tools/check.sh` (the quick round), then uploads `public/` by FTP, then reads the live page. One FAIL stops the upload. Run the quick round before every save. To look at the site on this computer: `python -m http.server 8791 --bind 127.0.0.1 --directory public`, then open http://127.0.0.1:8791/.
+
+## Every session ends with
+What changed; is it live; try this (a link, then up to five steps); I decided for you; watch out; the next prompt; whether the job stayed its size. And `STATUS.md` brought up to date.

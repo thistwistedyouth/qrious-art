@@ -1,0 +1,31 @@
+# The plan
+
+Purpose: what QriousArt is building and in what order | Read when: choosing the next piece of work | Written: 7 Dec 2026, from the chat that planned the first build
+
+## The one idea everything hangs from
+A drawing is saved as its strokes, not as a picture: every stroke keeps its tool, colour, size and each point's position, pressure, tilt and timing. The replay, the step cards, the ghost draw-along, the pads and the progress timeline all come from that one recording. AJ cares most about "showing how it's drawn", so the replay is the centre of the site.
+
+## Built: the first version (7 Dec 2026)
+- FRONT PAGE: a sketchbook in a night gallery that draws a picture by itself and turns its own page; today's prompt with "Draw this"; the egg; AJ's gallery; "My sketchbook" (this device).
+- STUDIO: pencil, ink pen, watercolour and rubber; six papers and three shapes; layers; steady hand; mirror; guides, with a face guide; unlimited undo; drawing sounds with an off switch; a palette with a row of skin tones.
+- REPLAY: speed from real time to 64 times faster; "skip the pauses"; shows every mistake and undo; ends on a card with the time taken and the stroke count.
+- SETTINGS: four looks (night gallery, daylight, magical, neon) and the sound switch.
+- NO SIGN-UP: drawings are saved on the device, and can be downloaded as a picture or as a drawing file that replays anywhere.
+
+## Next, in this order
+1. THE PAPER DESK AND THE TIMELINE. A phone video filmed from above the desk becomes a timelapse entry with the date, what she used, what she learned, what she would change and a voice note. A timeline page shows every piece, studio and paper, in date order.
+2. THE TINY-DOODLE TOOL. One small drawing tool that makes three things: the stamps for her doodle-trail brush, the stickers visitors react with, and her creature.
+3. STEP CARDS AND THE FIRST LESSON. The site cuts a replay wherever she paused or changed tool; she adjusts the cuts and adds captions. The ghost draw-along uses the same steps. First lesson: shading and light.
+4. THE PAD STAGE. Four pads and one effect to begin: pads play drawing replays with mirror and kaleidoscope. Shatter, camera pads and audience voting after that.
+5. THE PODCAST PLAYER. "Listen while you draw", our own audio only: the Qrious Coding episodes about building the site, and later AJ talking about her pieces.
+6. THE CLASS WALL, "FINISH THIS" AND THE STORY RELAY. The first parts where a visitor's work is seen by others. Approval first. SAFE rules.
+7. SIGN-UP. Sync across devices and a permanent portfolio. Anyone under 13 sits under a parent's account.
+
+## Waiting on something else
+- THE SHARED EGG COUNT. The egg counts finished drawings on each visitor's own device. A count shared by every visitor (and the creature gaining a part at 10, 50, 100, 500 and 1,000) needs one small online service.
+- A REAL TABLET. Pressure, tilt, palm rejection and two-finger zoom are written but have only been tried with a mouse.
+
+## What AJ needs to make
+- Three to five drawings in the studio for the front page.
+- About 30 prompts of her own (`public/js/prompts.js`).
+- The egg at each stage, and what hatches (`public/img/egg-0.svg` to `egg-5.svg`).

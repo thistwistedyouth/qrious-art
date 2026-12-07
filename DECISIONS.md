@@ -1,0 +1,37 @@
+# Decisions
+
+One line per decision AJ or Clive makes: the date and their words where we have them (typos corrected). Read this before asking either of them anything.
+
+## The idea (Clive, 7 Dec 2026)
+- The name is qriousart.com. "A website that people can come to for inspiration and to share inspiration, with the foundation being an amazing painting studio."
+- "A living art project": people draw in the studio and can replay their drawing. Fly By Words style visuals and art pads that can be mixed "to make a performance" come later.
+- Start fresh, not from the Fly By Words or Qrious Bee code: "I think maybe fresh."
+- For "young and older people", usable "without sign up and later with".
+- A Qrious Coding podcast project, for AJ "to then pick up and grow".
+- The name on the site is AJ.
+- "One shot relay": build the first version in one go.
+- The site uploads itself from GitHub (the four FTP settings were entered by Clive on 7 Dec 2026).
+
+## AJ's answers to the 40 questions (7 Dec 2026)
+The questions are `docs/artist-questions.html`. What she chose:
+- THE ARTIST. Loves drawing people and faces. Pencil first. Enjoys the tiny details at the end, and "showing how it's drawn". Wants to get better at drawing from imagination.
+- THE FEEL. "Between magic sketchbook and gallery at night." The first thing a visitor sees is a picture drawing itself. "It should have settings, themes: light, dark, magical, neon." A creature she designs that grows as the site grows. Sound: the visitor chooses.
+- THE STUDIO. Pencil, ink pen and watercolour first. People choose their canvas type. Helpers: a line steadier, a mirror, grids and shape guides, layers. Undo as much as you like. One impossible brush: it leaves a trail of her own tiny doodles.
+- REPLAYS. A choice between real speed and timelapse. As long as the drawing took. "Yes, show everything", mistakes and rubbing out too. It ends by showing how long it took and how many strokes. Music: pick a mood from a library (later).
+- ART PADS. "A DJ, but with drawings." A pad can hold a drawing replaying, a photo of paper art, a live camera on her desk, words or a poem, a sound or a beat. First effects: mirror and kaleidoscope, drawings that shatter and rebuild. The audience votes on what happens next. Seen on the website.
+- PAPER ART. It gets onto the site by a camera above the desk filming a timelapse. Saved with each piece: the date and what she used, what she learned, what she would change next time, a voice note. Progress is shown as a timeline. Every year: redraw the same picture. Old drawings: "Keep them all on show, they prove I've grown."
+- TEACHING. Draw along, with her lines as a ghost guide, "and step cards auto generated". Shading and light first. Lessons a mix of lengths. Only her hands and the paper are seen. Learners add their work to a class wall once it is approved.
+- VISITORS. They react with stickers and stamps she designs. Idea-starters: a prompt every day, and "Finish this" from someone else's first few lines. One giant artwork: a story where each person draws the next scene. For young artists who are serious about it, "and everyone".
+- THE DREAM. "A thousand people drew something because of me."
+
+## The five follow-up answers (7 Dec 2026)
+- She draws on a tablet with a pencil, and on paper.
+- Besides the studio and the replay, the daily prompt must be there on day one.
+- The creature starts as an egg.
+- No music at first: drawing sounds only, with a setting to turn them off. "Maybe could add a radio or a podcast player?" (A podcast player of our own audio is in the plan; live radio is not.)
+
+## Decided by a session, for Clive to overrule
+- 7 Dec 2026: the site folder is `public/` and the notes follow the relay kit, the same as Qrious Fruity.
+- 7 Dec 2026: the hand-upload script from the first build is retired (`retired/upload.ps1`) now that GitHub uploads the site.
+- 7 Dec 2026: the mode is GO FAST for plain pages, SAFE for anything a visitor could send or share (`CLAUDE.md`).
+- 7 Dec 2026: this public project never states AJ's age or anything else about her beyond "AJ".

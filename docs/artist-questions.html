@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>QriousArt Artist Questions</title>
+<meta name="claude:search" content="A 40-question multiple-choice questionnaire for the young artist behind QriousArt, a drawing and painting website. She taps answers in eight colour-coded parts covering the studio, replays with music, art pads, paper art, teaching and visitors, and can add her own ideas. Answers save as she goes and can be copied as text. Also a survey, quiz or planning form for a creative web project.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: one dotted sketchbook page, eight parts, each with its own paint colour down the left edge. */
+:root {
+  --paper: #f3f5f9;
+  --dot: #d3d9e6;
+  --card: #ffffff;
+  --ink: #1b2240;
+  --ink-soft: #566080;
+  --line: #d3d9e6;
+  --accent: #2b4bd8;
+  --c1: #c8324b; --c2: #cf5a17; --c3: #a87908; --c4: #2a8754;
+  --c5: #157f8f; --c6: #2b4bd8; --c7: #7a3fc4; --c8: #bd2f8a;
+  --display: "Bricolage Grotesque", "Trebuchet MS", "Segoe UI", sans-serif;
+  --body: "Atkinson Hyperlegible", "Segoe UI", Verdana, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #131729; --dot: #262c47; --card: #1c2138; --ink: #eef0f8; --ink-soft: #a5acc8;
+    --line: #353c5c; --accent: #8fa3ff;
+    --c1: #ff7d90; --c2: #ff9d5c; --c3: #e6b94a; --c4: #5fd096;
+    --c5: #50c8d8; --c6: #8fa3ff; --c7: #b98dff; --c8: #f27fc8;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #131729; --dot: #262c47; --card: #1c2138; --ink: #eef0f8; --ink-soft: #a5acc8;
+  --line: #353c5c; --accent: #8fa3ff;
+  --c1: #ff7d90; --c2: #ff9d5c; --c3: #e6b94a; --c4: #5fd096;
+  --c5: #50c8d8; --c6: #8fa3ff; --c7: #b98dff; --c8: #f27fc8;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background-color: var(--paper);
+  background-image: radial-gradient(var(--dot) 1.2px, transparent 1.3px);
+  background-size: 22px 22px;
+  color: var(--ink);
+  font-family: var(--body);
+  font-size: 17px;
+  line-height: 1.5;
+}
+.wrap { max-width: 860px; margin: 0 auto; padding: 0 16px; }
+
+/* progress bar */
+.bar {
+  position: sticky; top: 0; z-index: 5;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+}
+.bar .wrap { display: flex; align-items: center; gap: 12px 18px; flex-wrap: wrap; padding-top: 10px; padding-bottom: 10px; }
+.dabs { display: flex; gap: 8px; }
+.dab {
+  --f: 0;
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid var(--sec);
+  background: conic-gradient(var(--sec) calc(var(--f) * 1turn), transparent 0);
+  display: block; text-decoration: none;
+}
+.dab:focus-visible, button:focus-visible, .note:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.count { font-weight: 700; font-variant-numeric: tabular-nums; }
+.saved { color: var(--ink-soft); font-size: 15px; margin-left: auto; }
+
+/* intro */
+header.intro { padding: 34px 0 6px; }
+.intro h1 {
+  font-family: var(--display); font-weight: 800;
+  font-size: clamp(30px, 6vw, 46px); line-height: 1.08;
+  margin: 0 0 12px; text-wrap: balance; max-width: 18ch;
+}
+.intro p { margin: 0 0 8px; max-width: 62ch; color: var(--ink-soft); }
+.intro p strong { color: var(--ink); }
+
+/* parts */
+section.part { margin: 34px 0 0; scroll-margin-top: 70px; }
+.part-head {
+  border-left: 10px solid var(--sec);
+  padding: 2px 0 2px 14px; margin-bottom: 14px;
+}
+.part-num { font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--sec); }
+.part-head h2 { font-family: var(--display); font-weight: 800; font-size: clamp(24px, 4.5vw, 32px); line-height: 1.15; margin: 0; text-wrap: balance; }
+.qs { display: flex; flex-direction: column; gap: 14px; }
+
+fieldset.q {
+  border: 1px solid var(--line); border-radius: 14px;
+  background: var(--card);
+  margin: 0; padding: 16px 16px 14px; min-width: 0;
+}
+fieldset.q.done { border-color: var(--sec); }
+.q legend {
+  float: left; width: 100%; padding: 0; margin: 0 0 4px;
+  font-weight: 700; font-size: 18px; line-height: 1.35;
+  display: flex; gap: 10px; align-items: baseline;
+}
+.q legend .n { color: var(--sec); font-variant-numeric: tabular-nums; flex: none; min-width: 1.6em; }
+.hint { clear: both; color: var(--ink-soft); font-size: 15px; margin: 0 0 10px; padding-left: calc(1.6em + 10px); }
+.opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.opt {
+  position: relative;
+  display: flex; align-items: flex-start; gap: 10px;
+  border: 2px solid var(--line); border-radius: 10px;
+  padding: 10px 12px; cursor: pointer; min-width: 0;
+  background: var(--card);
+}
+.opt:hover { border-color: var(--sec); }
+.opt input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.opt .mark {
+  flex: none; width: 20px; height: 20px; margin-top: 2px;
+  border: 2px solid var(--ink-soft); border-radius: 50%;
+  display: grid; place-items: center;
+}
+.opt.many .mark { border-radius: 5px; }
+.opt .txt { overflow-wrap: anywhere; }
+.opt.on { border-color: var(--sec); background: color-mix(in srgb, var(--sec) 13%, var(--card)); }
+.opt.on .mark { border-color: var(--sec); background: var(--sec); }
+.opt.on .mark::after {
+  content: ""; width: 9px; height: 5px;
+  border-left: 2.5px solid var(--card); border-bottom: 2.5px solid var(--card);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+.opt:has(input:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+.opt.off { opacity: .5; cursor: not-allowed; }
+.own { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; }
+.own label { font-size: 15px; color: var(--ink-soft); }
+.note {
+  flex: 1 1 240px; min-width: 0;
+  font: inherit; font-size: 16px; color: var(--ink);
+  background: var(--paper); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px;
+}
+
+/* finish */
+.finish {
+  margin: 40px 0 60px; padding: 20px;
+  background: var(--card); border: 2px solid var(--ink); border-radius: 14px;
+}
+.finish h2 { font-family: var(--display); font-weight: 800; font-size: 26px; margin: 0 0 6px; }
+.finish p { margin: 0 0 12px; max-width: 62ch; color: var(--ink-soft); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+button.copy {
+  font: inherit; font-weight: 700; cursor: pointer;
+  color: var(--card); background: var(--ink);
+  border: 0; border-radius: 10px; padding: 12px 18px;
+}
+button.copy:hover { background: var(--accent); }
+#copyMsg { color: var(--ink-soft); }
+#fallback {
+  display: none; width: 100%; height: 220px; margin-top: 12px;
+  font: 14px/1.4 ui-monospace, Consolas, monospace; color: var(--ink);
+  background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 10px;
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media (max-width: 420px) {
+  .hint { padding-left: 0; }
+  .saved { margin-left: 0; width: 100%; }
+}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="wrap">
+    <nav class="dabs" id="dabs" aria-label="Parts"></nav>
+    <span class="count" id="count">0 of 40 answered</span>
+    <span class="saved" id="saved" role="status">Saved on this device</span>
+  </div>
+</div>
+
+<div class="wrap">
+  <header class="intro">
+    <h1>40 questions for the artist behind QriousArt</h1>
+    <p><strong>There are no wrong answers.</strong> Tap whatever feels right to you. If nothing fits, write your own idea underneath. Skip any question you like and come back later.</p>
+    <p>Your answers save as you go. The circles at the top fill in as you finish each part.</p>
+  </header>
+
+  <main id="parts"></main>
+
+  <section class="finish" aria-labelledby="finH">
+    <h2 id="finH">When you have finished</h2>
+    <p id="finCount">You have answered 0 of 40. Your answers are already saved. You can also copy them as text to paste into a message.</p>
+    <div class="row">
+      <button class="copy" id="copyBtn" type="button">Copy my answers</button>
+      <span id="copyMsg" role="status"></span>
+    </div>
+    <textarea id="fallback" readonly aria-label="Your answers as text"></textarea>
+  </section>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // t: "one" = pick one, "many" = pick several (max optional)
+  var PARTS = [
+    { title: "You, the artist", qs: [
+      { q: "What do you love drawing most?", t: "many", o: ["People and faces", "Animals and creatures", "Places and whole worlds", "Patterns and shapes", "Characters I invent"] },
+      { q: "On paper, what do you reach for first?", t: "one", o: ["Pencil", "Ink pens", "Paint", "Coloured pencils or markers", "A mix of everything"] },
+      { q: "Which part of making a picture do you enjoy most?", t: "one", o: ["The first rough sketch", "Adding colour", "The tiny details at the end", "Seeing it finished"] },
+      { q: "How do you feel about people seeing work that isn't finished?", t: "one", o: ["I like showing the messy stages", "Only when I choose to", "Finished work only", "It depends on the piece"] },
+      { q: "What would you most like to get better at this year?", t: "many", max: 2, o: ["Faces and hands", "Colour and light", "Perspective and depth", "Finding my own style", "Drawing from imagination"] }
+    ]},
+    { title: "How the site feels", qs: [
+      { q: "When someone opens QriousArt, what should it feel like?", t: "one", o: ["A cosy studio with paint on the table", "A gallery at night with spotlights", "A playground where anything goes", "A magic sketchbook that turns its own pages"] },
+      { q: "What is the first thing a visitor should see?", t: "one", o: ["A picture drawing itself", "Today's idea to draw", "A blank canvas, ready to go", "My newest piece"] },
+      { q: "What colours should the site wear?", t: "one", o: ["Plain paper, so the art is the colour", "Dark, like a stage", "Bright and bold", "It changes with the time of day and the season"] },
+      { q: "Should the site have a character?", t: "one", o: ["A creature I design that grows as the site grows", "A guest character each month, drawn by a visitor", "A little pencil that follows you around the page", "No character, just art"] },
+      { q: "What should the site sound like?", t: "one", o: ["Silent", "Soft pencil and brush sounds as you draw", "Music in the background", "The visitor chooses"] }
+    ]},
+    { title: "The studio", qs: [
+      { q: "Which brushes should we build first?", t: "many", max: 3, o: ["Pencil", "Ink pen", "Watercolour", "Thick paint", "Chalk and pastel", "Spray", "Glow and glitter"] },
+      { q: "Pick one impossible brush.", t: "one", o: ["Paints with fire, water or light", "Grows vines and flowers along the line", "Plays a note for every colour, so painting makes a tune", "Leaves a trail of my own tiny doodles", "Ink that stays invisible until the replay"] },
+      { q: "What should people draw on?", t: "one", o: ["Plain white paper", "Real paper textures, like watercolour paper and black card", "Odd surfaces: a foggy window, sand, the night sky", "A canvas that scrolls on forever"] },
+      { q: "Which helpers belong in the studio?", t: "many", o: ["A line steadier for wobbly hands", "A mirror that draws both sides at once", "Grids and shape guides", "Layers", "None, keep it like real paper"] },
+      { q: "How should undo work?", t: "one", o: ["Undo as much as you like", "A few undos, like real paint", "A brave mode with no undo", "The artist picks each time"] }
+    ]},
+    { title: "Replays and music", qs: [
+      { q: "How should a replay look?", t: "one", o: ["A fast timelapse", "Real speed, every pause included", "Strokes land on the beat of the music", "A pencil or brush appears and draws it"] },
+      { q: "What music goes with a replay?", t: "one", o: ["Music I make myself", "Pick a mood from a library", "The drawing makes its own music from the strokes", "No music, just drawing sounds"] },
+      { q: "How long should a replay be?", t: "one", o: ["15 seconds", "About a minute", "As long as the drawing took", "The viewer controls the speed"] },
+      { q: "Should a replay show mistakes and rubbing out?", t: "one", o: ["Yes, show everything", "No, a tidy version", "The artist chooses each time", "Show them as faint ghost lines"] },
+      { q: "What happens when a replay ends?", t: "one", o: ["My signature draws itself", "The picture comes alive for a moment", "It shows how long it took and how many strokes", "A Now you try button appears"] }
+    ]},
+    { title: "Art pads and performing", qs: [
+      { q: "Mixing art pads into a performance: what is it most like?", t: "one", o: ["A DJ, but with drawings", "A puppet show", "A light show", "Telling a story"] },
+      { q: "What can go on a pad?", t: "many", o: ["A drawing replaying", "A photo of paper art", "A live camera on my desk", "Words or a poem", "A sound or a beat"] },
+      { q: "Which effects should come first?", t: "many", max: 2, o: ["Mirror and kaleidoscope", "Colours that change with the music", "Drawings that shatter and rebuild", "Slow motion and reverse", "Drawings that grow huge or shrink tiny"] },
+      { q: "Who performs?", t: "one", o: ["Just me", "Any visitor", "Two people on one stage together", "The audience votes on what happens next"] },
+      { q: "Where would you most like a performance to be seen?", t: "one", o: ["On the website", "Projected on a wall at home or school", "At a real art show", "As a video for family and friends"] }
+    ]},
+    { title: "Paper art and your progress", qs: [
+      { q: "How should paper drawings get onto the site?", t: "one", o: ["One quick photo", "A photo at each stage", "A camera above the desk filming a timelapse", "Whole sketchbook pages you can turn"] },
+      { q: "What should be saved with each piece?", t: "many", o: ["The date and what I used", "How I felt making it", "What I learned", "What I'd change next time", "A voice note"] },
+      { q: "How should your progress be shown?", t: "one", o: ["A timeline", "Then and now, side by side", "A skill tree with badges, like a game", "A garden where every drawing is a new leaf"] },
+      { q: "Pick a challenge to run every year.", t: "one", o: ["Redraw the same picture each year", "A self-portrait every birthday", "100 days of drawing", "A new theme every month"] },
+      { q: "What about old drawings you don't like any more?", t: "one", o: ["Keep them all on show, they prove I've grown", "Move them to a private vault", "Seal them in a time capsule that opens in a year", "Delete them"] }
+    ]},
+    { title: "Teaching", qs: [
+      { q: "How do you want to teach?", t: "one", o: ["Draw along, with my lines as a ghost guide", "Short videos of my hands", "Live, with people watching", "Step-by-step cards"] },
+      { q: "Which basics come first?", t: "many", max: 2, o: ["Turning simple shapes into things", "Shading and light", "Faces", "Mixing colours", "Animals"] },
+      { q: "How long is a lesson?", t: "one", o: ["Two-minute tips", "Five to ten minutes", "Twenty minutes or more", "A mix"] },
+      { q: "What should people see of you in a lesson?", t: "one", o: ["Only my hands and the paper", "My voice, not my face", "Me on camera sometimes, when a grown-up agrees", "A cartoon version of me that I draw"] },
+      { q: "What do learners do with what they made?", t: "one", o: ["Send it to me to look at", "Add it to a class wall once it's approved", "Keep it to themselves", "Slide between theirs and mine to compare"] }
+    ]},
+    { title: "Visitors and big dreams", qs: [
+      { q: "How should visitors react to art?", t: "one", o: ["Stickers and stamps I design", "Hearts", "A kind phrase picked from a list", "A tiny doodle reply"] },
+      { q: "Which idea-starters would you use most?", t: "many", max: 2, o: ["A prompt every day", "Finish this: someone else's first few lines", "A spinner that mixes two random things", "A colour palette of the day", "Draw what a sound looks like"] },
+      { q: "Choose one giant artwork for everyone to build.", t: "one", o: ["A wall where each person adds one tile", "A story where each person draws the next scene", "A creature made of parts by different people", "A map showing which country each drawing came from"] },
+      { q: "Who is QriousArt for most of all?", t: "one", o: ["People my age", "Everyone, grandparents included", "Beginners who think they can't draw", "Young artists who are serious about it"] },
+      { q: "A year from now, what would make you proudest?", t: "one", o: ["A real exhibition of art from the site", "A printed book of the best work", "My art on cards and T-shirts", "My lessons used in a school", "A thousand people drew something because of me"] }
+    ]}
+  ];
+
+  var LS_KEY = "qriousart-questions-v1";
+  var QUESTIONS = [];           // flat list: {id, part, q, t, max, o}
+  PARTS.forEach(function (p, pi) {
+    p.qs.forEach(function (q) {
+      QUESTIONS.push({ id: "q" + (QUESTIONS.length + 1), part: pi, q: q.q, t: q.t, max: q.max || 0, o: q.o });
+    });
+  });
+  var TOTAL = QUESTIONS.length;
+
+  var state = { answers: {}, notes: {}, updatedAt: 0 };
+
+  function clean(raw) {
+    var out = { answers: {}, notes: {}, updatedAt: 0 };
+    if (!raw || typeof raw !== "object") return out;
+    var a = raw.answers && typeof raw.answers === "object" ? raw.answers : {};
+    var n = raw.notes && typeof raw.notes === "object" ? raw.notes : {};
+    QUESTIONS.forEach(function (q) {
+      var v = a[q.id];
+      if (Array.isArray(v)) {
+        var picked = v.filter(function (i) { return Number.isInteger(i) && i >= 0 && i < q.o.length; });
+        if (q.t === "one") picked = picked.slice(0, 1);
+        if (q.max) picked = picked.slice(0, q.max);
+        if (picked.length) out.answers[q.id] = picked;
+      }
+      if (typeof n[q.id] === "string" && n[q.id].trim()) out.notes[q.id] = n[q.id].slice(0, 300);
+    });
+    if (typeof raw.updatedAt === "number" && isFinite(raw.updatedAt)) out.updatedAt = raw.updatedAt;
+    return out;
+  }
+
+  try { state = clean(JSON.parse(localStorage.getItem(LS_KEY) || "null")); } catch (e) {}
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // ---------- build ----------
+  var partsEl = document.getElementById("parts");
+  var dabsEl = document.getElementById("dabs");
+  var dabEls = [];
+
+  PARTS.forEach(function (p, pi) {
+    var sec = el("section", "part");
+    sec.id = "part-" + (pi + 1);
+    sec.style.setProperty("--sec", "var(--c" + (pi + 1) + ")");
+    var head = el("div", "part-head");
+    head.appendChild(el("div", "part-num", "Part " + (pi + 1) + " of " + PARTS.length));
+    head.appendChild(el("h2", null, p.title));
+    sec.appendChild(head);
+    var list = el("div", "qs");
+    sec.appendChild(list);
+
+    QUESTIONS.filter(function (q) { return q.part === pi; }).forEach(function (q) {
+      var num = q.id.slice(1);
+      var fs = el("fieldset", "q");
+      fs.id = q.id;
+      var lg = el("legend");
+      lg.appendChild(el("span", "n", num + "."));
+      lg.appendChild(el("span", null, q.q));
+      fs.appendChild(lg);
+      var hint = q.t === "one" ? "Pick one." : (q.max ? "Pick up to " + q.max + "." : "Pick as many as you like.");
+      fs.appendChild(el("p", "hint", hint));
+      var opts = el("div", "opts");
+      q.o.forEach(function (text, oi) {
+        var lab = el("label", "opt" + (q.t === "many" ? " many" : ""));
+        var inp = document.createElement("input");
+        inp.type = q.t === "one" ? "radio" : "checkbox";
+        inp.name = q.id;
+        inp.id = q.id + "-o" + oi;
+        inp.value = String(oi);
+        lab.appendChild(inp);
+        lab.appendChild(el("span", "mark"));
+        lab.appendChild(el("span", "txt", text));
+        opts.appendChild(lab);
+      });
+      fs.appendChild(opts);
+      var own = el("div", "own");
+      var ol = el("label", null, "Or my own idea:");
+      ol.htmlFor = q.id + "-note";
+      var note = document.createElement("input");
+      note.type = "text"; note.className = "note"; note.id = q.id + "-note"; note.maxLength = 300;
+      note.autocomplete = "off";
+      own.appendChild(ol); own.appendChild(note);
+      fs.appendChild(own);
+      list.appendChild(fs);
+    });
+    partsEl.appendChild(sec);
+
+    var dab = el("a", "dab");
+    dab.href = "#part-" + (pi + 1);
+    dab.style.setProperty("--sec", "var(--c" + (pi + 1) + ")");
+    dab.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      sec.scrollIntoView({ block: "start" });
+    });
+    dabsEl.appendChild(dab);
+    dabEls.push(dab);
+  });
+
+  // ---------- state <-> page ----------
+  function isAnswered(q) {
+    return !!((state.answers[q.id] && state.answers[q.id].length) || state.notes[q.id]);
+  }
+
+  function paint() {
+    var done = 0, perPart = PARTS.map(function () { return 0; });
+    QUESTIONS.forEach(function (q) {
+      var picked = state.answers[q.id] || [];
+      var full = q.t === "many" && q.max && picked.length >= q.max;
+      q.o.forEach(function (_, oi) {
+        var inp = document.getElementById(q.id + "-o" + oi);
+        var on = picked.indexOf(oi) !== -1;
+        inp.checked = on;
+        inp.disabled = !!(full && !on);
+        inp.parentNode.classList.toggle("on", on);
+        inp.parentNode.classList.toggle("off", !!(full && !on));
+      });
+      var note = document.getElementById(q.id + "-note");
+      if (document.activeElement !== note) note.value = state.notes[q.id] || "";
+      var a = isAnswered(q);
+      document.getElementById(q.id).classList.toggle("done", a);
+      if (a) { done++; perPart[q.part]++; }
+    });
+    PARTS.forEach(function (p, pi) {
+      dabEls[pi].style.setProperty("--f", String(perPart[pi] / p.qs.length));
+      dabEls[pi].setAttribute("aria-label", "Part " + (pi + 1) + ", " + p.title + ": " + perPart[pi] + " of " + p.qs.length + " answered");
+      dabEls[pi].title = p.title;
+    });
+    document.getElementById("count").textContent = done + " of " + TOTAL + " answered";
+    document.getElementById("finCount").textContent =
+      "You have answered " + done + " of " + TOTAL + ". Your answers are already saved. You can also copy them as text to paste into a message.";
+    return done;
+  }
+
+  function readable() {
+    var done = 0, lines = [];
+    PARTS.forEach(function (p, pi) {
+      lines.push("", "PART " + (pi + 1) + ": " + p.title.toUpperCase());
+      QUESTIONS.filter(function (q) { return q.part === pi; }).forEach(function (q) {
+        var picked = (state.answers[q.id] || []).map(function (i) { return q.o[i]; });
+        var note = state.notes[q.id];
+        if (picked.length || note) done++;
+        var ans = picked.length ? picked.join("; ") : (note ? "" : "(skipped)");
+        lines.push(q.id.slice(1) + ". " + q.q);
+        if (ans) lines.push("   " + ans);
+        if (note) lines.push("   My own idea: " + note);
+      });
+    });
+    return "QriousArt artist questions: " + done + " of " + TOTAL + " answered\n" + lines.join("\n");
+  }
+
+  // ---------- saving ----------
+  var savedEl = document.getElementById("saved");
+  var db = null, dbOk = false, saving = false, dirty = false, timer = null;
+
+  function setSaved(text) { savedEl.textContent = text; }
+
+  function saveLocal() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(state)); } catch (e) {}
+  }
+
+  function pushOnline() {
+    if (!db || !dbOk) return;
+    if (saving) { dirty = true; return; }
+    saving = true; dirty = false;
+    setSaved("Saving…");
+    var body = {
+      state: JSON.parse(JSON.stringify({ answers: state.answers, notes: state.notes })),
+      updatedAt: state.updatedAt,
+      answered: QUESTIONS.filter(isAnswered).length,
+      readable: readable()
+    };
+    db.doc("answers/artist").set(body).then(function () {
+      saving = false;
+      if (dirty) pushOnline(); else setSaved("Saved");
+    }, function () {
+      saving = false; dbOk = false;
+      setSaved("Saved on this device. Use Copy my answers when you finish.");
+    });
+  }
+
+  function changed() {
+    state.updatedAt = Date.now();
+    saveLocal();
+    paint();
+    if (db && dbOk) {
+      clearTimeout(timer);
+      timer = setTimeout(pushOnline, 1200);
+    }
+  }
+
+  partsEl.addEventListener("change", function (ev) {
+    var t = ev.target;
+    if (!t || !t.name || t.type === "text") return;
+    var q = QUESTIONS[Number(t.name.slice(1)) - 1];
+    if (!q) return;
+    var picked = [];
+    q.o.forEach(function (_, oi) {
+      if (document.getElementById(q.id + "-o" + oi).checked) picked.push(oi);
+    });
+    if (picked.length) state.answers[q.id] = picked; else delete state.answers[q.id];
+    changed();
+  });
+
+  partsEl.addEventListener("input", function (ev) {
+    var t = ev.target;
+    if (!t || t.type !== "text") return;
+    var id = t.id.replace("-note", "");
+    var v = t.value.trim();
+    if (v) state.notes[id] = t.value.slice(0, 300); else delete state.notes[id];
+    changed();
+  });
+
+  // ---------- copy ----------
+  var copyMsg = document.getElementById("copyMsg");
+  var fallback = document.getElementById("fallback");
+  document.getElementById("copyBtn").addEventListener("click", function () {
+    var text = readable();
+    function showBox() {
+      fallback.value = text;
+      fallback.style.display = "block";
+      fallback.focus(); fallback.select();
+      copyMsg.textContent = "Copying was blocked. Select the text below and copy it.";
+    }
+    try {
+      navigator.clipboard.writeText(text).then(function () {
+        copyMsg.textContent = "Copied. Paste it into a message.";
+      }, showBox);
+    } catch (e) { showBox(); }
+  });
+
+  paint();
+
+  // ---------- online copy (works when the page is given a database) ----------
+  (async function () {
+    try {
+      if (!window.claude || typeof window.claude.use !== "function") return;
+      var d = await window.claude.use("db");
+      if (!d) return;
+      var ref = d.doc("answers/artist");
+      var snap = await Promise.race([
+        ref.get(),
+        new Promise(function (_, rej) { setTimeout(function () { rej(new Error("timeout")); }, 10000); })
+      ]);
+      db = d; dbOk = true;
+      var remote = null;
+      if (snap && snap.exists) {
+        var data = snap.data() || {};
+        remote = clean({ answers: data.state && data.state.answers, notes: data.state && data.state.notes, updatedAt: data.updatedAt });
+      }
+      if (remote && remote.updatedAt > state.updatedAt) {
+        state = remote; saveLocal(); paint(); setSaved("Saved");
+      } else if (state.updatedAt && (!remote || state.updatedAt > remote.updatedAt)) {
+        pushOnline();
+      } else {
+        setSaved("Saved");
+      }
+    } catch (e) { /* stay on this-device saving */ }
+  })();
+})();
+</script>
+</body>
+</html>

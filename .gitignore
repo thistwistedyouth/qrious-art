@@ -1,0 +1,5 @@
+.claude/
+node_modules/
+# The old hand-upload script remembers the server's address here. It never goes in the project.
+upload-settings.json
+__pycache__/

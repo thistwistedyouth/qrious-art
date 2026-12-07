@@ -1,0 +1,95 @@
+# Check and upload: on every save to main, GitHub runs the quick round, uploads
+# the folder public/ to the server and reads the live site.
+# The server's login lives only in this project's locked settings
+# (Settings, Secrets and variables, Actions), typed in by its keeper:
+#   FTP_SERVER, FTP_USERNAME, FTP_PASSWORD, and FTP_FOLDER (ending in a slash;
+#   public_html/ if left out; ./ if the login already opens in the web folder).
+# Until they are entered, the upload is skipped and says so.
+# Copied on 7 Dec 2026 from qrious-fruity, which is where to look if this one breaks.
+
+name: Check and upload
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      HAS_LOGIN: ${{ secrets.FTP_SERVER != '' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
+    steps:
+      - name: Get the project
+        uses: actions/checkout@v5
+
+      - name: Run the quick round
+        run: bash tools/check.sh
+
+      # The page carries the number of the save it was built from, so the live read can tell old from new.
+      - name: Stamp the page with this save's number
+        run: sed -i "s/BUILD_ID/${GITHUB_SHA}/" public/index.html
+
+      - name: Upload waiting for the login
+        if: env.HAS_LOGIN != 'true'
+        run: echo "::notice title=Upload skipped::The server's login is not entered yet, so nothing was uploaded. Enter the four settings (Settings, Secrets and variables, Actions) and run this again."
+
+      # The uploader's own list must be on the server before it starts (.github/scripts/ftp-seed-state.sh says why).
+      - name: Make sure the uploader's list is on the server (a first upload)
+        if: env.HAS_LOGIN == 'true'
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_FOLDER: ${{ secrets.FTP_FOLDER || 'public_html/' }}
+        run: |
+          folder="${FTP_FOLDER#./}"
+          bash .github/scripts/ftp-seed-state.sh "${folder}.qrious-art-uploaded.json"
+
+      # Two tries: a host drops the upload's data connection now and then.
+      - name: Upload the site to the server (FTP with TLS)
+        id: upload1
+        if: env.HAS_LOGIN == 'true'
+        continue-on-error: true
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./public/
+          server-dir: ${{ secrets.FTP_FOLDER || 'public_html/' }}
+          state-name: .qrious-art-uploaded.json
+
+      - name: Upload again if the connection dropped
+        if: env.HAS_LOGIN == 'true' && steps.upload1.outcome == 'failure'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.FTP_SERVER }}
+          username: ${{ secrets.FTP_USERNAME }}
+          password: ${{ secrets.FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./public/
+          server-dir: ${{ secrets.FTP_FOLDER || 'public_html/' }}
+          state-name: .qrious-art-uploaded.json
+
+      # A read from GitHub's own computer. It never fails the run: a new name can take hours to be found,
+      # and some hosts turn GitHub away. Open the address yourself: that is the look that counts.
+      - name: Read the live site
+        if: env.HAS_LOGIN == 'true'
+        run: |
+          for try in 1 2 3; do
+            page="$(curl -sS -L --max-time 20 "https://qriousart.com/?$(date +%s)" || true)"
+            if echo "$page" | grep -q "content=\"${GITHUB_SHA}\""; then echo "::notice title=Live::qriousart.com has this save."; exit 0; fi
+            sleep 10
+          done
+          echo "::notice title=Not seen yet::The upload ran, but GitHub could not read this save at qriousart.com. A new name can take a few hours to be found. Open the address yourself."

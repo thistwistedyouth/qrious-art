@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Replay · QriousArt</title>
+<meta name="description" content="Watch a QriousArt drawing being drawn, stroke by stroke.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body class="replay">
+
+<header class="topbar">
+  <a class="btn" href="index.html">Home</a>
+  <strong id="rTitle" style="min-width:0;overflow-wrap:anywhere"></strong>
+  <span class="soft" id="rBy"></span>
+  <span class="spacer"></span>
+  <details class="settings">
+    <summary class="btn">Settings</summary>
+    <div class="pop" id="settingsBox"></div>
+  </details>
+</header>
+
+<main class="rstage" id="rstage">
+  <canvas id="canvas" width="1600" height="1200"></canvas>
+  <p class="soft" id="rMsg" hidden></p>
+  <div class="endcard" id="endcard" hidden>
+    <div class="card">
+      <h2 id="endHead">The end</h2>
+      <p class="big" id="endTime"></p>
+      <p class="soft" id="endStrokes" style="margin:0"></p>
+      <p class="soft" id="endNote" style="margin:8px 0 0" hidden></p>
+      <div class="acts">
+        <button class="btn primary" id="againBtn" type="button">Watch again</button>
+        <a class="btn" id="keepBtn" href="studio.html" hidden>Keep drawing</a>
+        <button class="btn" id="pngBtn" type="button">Download picture</button>
+        <a class="btn" id="newBtn" href="studio.html">Draw your own</a>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="controls">
+  <button class="btn" id="playBtn" type="button">Pause</button>
+  <input class="scrub" id="scrub" type="range" min="0" max="1000" value="0" aria-label="Where you are in the replay">
+  <output id="clock" for="scrub">0:00 / 0:00</output>
+  <label for="speed">Speed <input id="speed" type="range" min="0" max="6" step="1" value="0"><output id="speedOut" for="speed">Real speed</output></label>
+  <label for="skip"><input id="skip" type="checkbox"> Skip the pauses</label>
+</footer>
+
+<script src="js/engine.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/replay.js"></script>
+</body>
+</html>

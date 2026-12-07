@@ -1,0 +1,106 @@
+/* QriousArt replay page: plays a drawing back, stroke by stroke. */
+(function () {
+  "use strict";
+  var QA = window.QA;
+  function $(id) { return document.getElementById(id); }
+
+  var q = new URLSearchParams(location.search);
+  var localId = q.get("local"), art = q.get("art"), justDone = q.get("done") === "1";
+  var player = null, doc = null, scrubbing = false;
+
+  QA.mountSettings($("settingsBox"));
+
+  function clockFmt(ms) {
+    var s = Math.floor(ms / 1000), m = Math.floor(s / 60);
+    s = s % 60;
+    return m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function fail(msg) {
+    $("canvas").hidden = true;
+    $("rMsg").hidden = false; $("rMsg").textContent = msg;
+  }
+
+  function fitCanvas() {
+    var st = $("rstage"), c = $("canvas");
+    var s = Math.min((st.clientWidth - 28) / c.width, (st.clientHeight - 28) / c.height);
+    if (!(s > 0)) return;
+    c.style.width = Math.floor(c.width * s) + "px"; c.style.height = Math.floor(c.height * s) + "px";
+  }
+  window.addEventListener("resize", fitCanvas);
+
+  function load() {
+    if (localId) return QA.store.get(localId);
+    if (art && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(art)) {
+      return fetch("art/" + art).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); });
+    }
+    return Promise.resolve(QA.demoDoc());
+  }
+
+  function start(d) {
+    if (!QA.isDoc(d)) { fail("That drawing can't be found on this device."); return; }
+    doc = d;
+    $("rTitle").textContent = d.title || "Untitled drawing";
+    $("rBy").textContent = art ? "by AJ" : (d.demo ? "an example made by code" : "");
+    document.title = (d.title || "Replay") + " · QriousArt";
+
+    player = new QA.Player(d, $("canvas"), {
+      speed: 1, skip: false, sound: true,
+      onframe: function (p) {
+        if (!scrubbing) $("scrub").value = String(Math.round(1000 * p.clock / Math.max(1, p.duration())));
+        $("clock").textContent = clockFmt(p.clock) + " / " + clockFmt(p.duration());
+      },
+      onend: function () { showEnd(); $("playBtn").textContent = "Play"; }
+    });
+    $("clock").textContent = "0:00 / " + clockFmt(player.duration());
+    fitCanvas();
+    player.play();
+  }
+
+  function showEnd() {
+    var tl = player.tl;
+    $("endHead").textContent = justDone ? "Finished" : "The end";
+    $("endTime").textContent = "Drawn in " + QA.fmtTime(tl.totalKeep);
+    $("endStrokes").textContent = tl.strokes + (tl.strokes === 1 ? " stroke" : " strokes");
+    if (justDone) {
+      var n = QA.finished.count();
+      $("endNote").hidden = false;
+      $("endNote").textContent = "You have finished " + n + (n === 1 ? " drawing" : " drawings") + " on this device. Go and look at the egg.";
+    }
+    if (localId) {
+      $("keepBtn").hidden = false; $("keepBtn").href = "studio.html?id=" + encodeURIComponent(localId);
+      $("newBtn").textContent = "Draw another";
+    }
+    $("endcard").hidden = false;
+  }
+
+  $("playBtn").addEventListener("click", function () {
+    if (!player) return;
+    if (player.playing) { player.pause(); $("playBtn").textContent = "Play"; }
+    else { $("endcard").hidden = true; player.play(); $("playBtn").textContent = "Pause"; }
+  });
+  $("againBtn").addEventListener("click", function () {
+    $("endcard").hidden = true; player.seek(0); player.play(); $("playBtn").textContent = "Pause";
+  });
+  $("scrub").addEventListener("input", function (e) {
+    if (!player) return;
+    scrubbing = true; $("endcard").hidden = true;
+    player.seek(player.duration() * Number(e.target.value) / 1000);
+  });
+  $("scrub").addEventListener("change", function () { scrubbing = false; });
+  $("speed").addEventListener("input", function (e) {
+    var sp = Math.pow(2, Number(e.target.value));
+    $("speedOut").textContent = sp === 1 ? "Real speed" : sp + " times faster";
+    if (player) player.setSpeed(sp);
+  });
+  $("skip").addEventListener("change", function (e) {
+    if (!player) return;
+    player.setSkip(e.target.checked);
+    $("clock").textContent = clockFmt(player.clock) + " / " + clockFmt(player.duration());
+  });
+  $("pngBtn").addEventListener("click", function () {
+    if (!doc) return;
+    $("canvas").toBlob(function (b) { if (b) QA.download(QA.slug(doc.title) + ".png", b); }, "image/png");
+  });
+
+  load().then(start, function () { fail("That drawing couldn't be loaded."); });
+})();
