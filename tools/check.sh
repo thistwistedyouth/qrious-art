@@ -34,6 +34,21 @@ while IFS= read -r sheet; do
 done < <(find public -name '*.css')
 [ -z "$missing" ] && ok "Every file a page asks for is there." || say "A page asks for a file that is not there:$missing"
 
+# The server keeps a speed copy of scripts and styles, so the upload puts the save's number on the end of
+# each address (tools/stamp.sh). That only works if every page asks for them in the one plain way.
+odd=""
+while IFS= read -r page; do
+  case "$page" in public/*/*) odd="$odd $page is in a folder (the stamp only reaches pages in public/ itself);" ;; esac
+  while IFS= read -r tag; do
+    echo "$tag" | grep -qE '^<script src="js/[A-Za-z0-9._-]+\.js"></script>$' || odd="$odd $page: $tag;"
+  done < <(grep -oE '<script[^>]*>(</script>)?' "$page" | grep -E 'src=' || true)
+  while IFS= read -r tag; do
+    echo "$tag" | grep -qE 'href="css/[A-Za-z0-9._-]+\.css"' || odd="$odd $page: $tag;"
+  done < <(grep -oE '<link[^>]*rel="stylesheet"[^>]*>' "$page" || true)
+done < <(find public -name '*.html')
+[ -z "$odd" ] && ok "Every page asks for its scripts and styles in the way the stamp can reach." || say "The stamp would miss these, so the live site could run old files:$odd"
+grep -q 'bash tools/stamp.sh' .github/workflows/publish.yml 2>/dev/null && [ -f tools/stamp.sh ] && ok "The upload stamps the pages (tools/stamp.sh)." || say "The upload no longer runs tools/stamp.sh, so the live site could run old scripts."
+
 # Every script is at least well formed (needs node; GitHub's computer has it).
 if command -v node >/dev/null 2>&1; then
   bad=""

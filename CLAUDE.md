@@ -26,7 +26,7 @@ GO FAST for the pages (TO CONFIRM with Clive; a session chose it on 7 Dec 2026 f
 - Retire, do not delete: what is replaced moves to `retired/`.
 
 ## How a save reaches the site
-`.github/workflows/publish.yml`: a save to `main` lists the published pieces (`node tools/build-index.js`), runs `bash tools/check.sh` (the quick round), then uploads `public/` by FTP, then reads the live page. One FAIL stops the upload. Run both before every save. Every new part gets a switch in `QA.SWITCHES` (`public/js/core.js`). To look at the site on this computer: `python -m http.server 8791 --bind 127.0.0.1 --directory public`, then open http://127.0.0.1:8791/.
+`.github/workflows/publish.yml`: a save to `main` lists the published pieces (`node tools/build-index.js`), runs `bash tools/check.sh` (the quick round), stamps the pages with the save's number (`tools/stamp.sh`: the server keeps a speed copy of scripts and styles, so each save must ask for them by a new address; a page asks for a script only as `<script src="js/name.js"></script>`), then uploads `public/` by FTP, then reads the live page and its scripts. One FAIL stops the upload. Run both before every save. Every new part gets a switch in `QA.SWITCHES` (`public/js/core.js`). To look at the site on this computer: `python -m http.server 8791 --bind 127.0.0.1 --directory public`, then open http://127.0.0.1:8791/.
 
 ## Every session ends with
 What changed; is it live; try this (a link, then up to five steps); I decided for you; watch out; the next prompt; whether the job stayed its size. And `STATUS.md` brought up to date.

@@ -12,6 +12,8 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "One shot relay": build the first version in one go.
 - The site uploads itself from GitHub (the four FTP settings were entered by Clive on 7 Dec 2026).
 - "Yes, go live": the first version, the paper desk and the timeline went onto qriousart.com on 7 Dec 2026.
+- "Yes, start it": the tiny-doodle tool (7 Dec 2026).
+- "Yes, go live": the tiny-doodle tool went onto qriousart.com on 7 Dec 2026.
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
 The questions are `docs/artist-questions.html`. What she chose:
@@ -48,4 +50,5 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 7 Dec 2026: until AJ draws her own, the brush has five starter doodles made by code (star, heart, spiral, smile, leaf), labelled as such.
 - 7 Dec 2026: the creature on the front page is AJ's published egg only. A visitor's own egg doodles do not replace it.
 - 7 Dec 2026: sticker reactions are not built, because they need the server. They wait with the class wall.
-- 7 Dec 2026: the tiny-doodle tool was built on the branch `tiny-doodle` and waits for Clive's yes before it goes onto the live site.
+- 7 Dec 2026: the tiny-doodle tool was built on the branch `tiny-doodle` and waited for Clive's yes before it went onto the live site.
+- 7 Dec 2026: the upload puts the save's number on the end of every script and style address (`tools/stamp.sh`), because the server's speed copy handed out old scripts after the tiny-doodle save. The server's own settings were left alone.

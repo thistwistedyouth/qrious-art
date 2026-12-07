@@ -39,8 +39,10 @@ jobs:
         run: bash tools/check.sh
 
       # The page carries the number of the save it was built from, so the live read can tell old from new.
-      - name: Stamp the page with this save's number
-        run: sed -i "s/BUILD_ID/${GITHUB_SHA}/" public/index.html
+      # Also puts the number on the end of every script and style address, so the server's speed copy
+      # cannot hand out an old one after a save (tools/stamp.sh says why).
+      - name: Stamp the pages with this save's number
+        run: bash tools/stamp.sh "${GITHUB_SHA}"
 
       - name: Upload waiting for the login
         if: env.HAS_LOGIN != 'true'
@@ -94,7 +96,17 @@ jobs:
         run: |
           for try in 1 2 3; do
             page="$(curl -sS -L --max-time 20 "https://qriousart.com/?$(date +%s)" || true)"
-            if echo "$page" | grep -q "content=\"${GITHUB_SHA}\""; then echo "::notice title=Live::qriousart.com has this save."; exit 0; fi
+            if echo "$page" | grep -q "content=\"${GITHUB_SHA}\""; then
+              # The page is new. Are its scripts and styles new too? Read each one the way the page asks for it
+              # and hold it against this run's copy.
+              old=""
+              for f in $(echo "$page" | grep -oE '(js|css)/[A-Za-z0-9._-]+\.(js|css)\?v=[0-9a-f]+' | sort -u); do
+                curl -sS -L --max-time 20 "https://qriousart.com/$f" -o /tmp/live-file || true
+                cmp -s /tmp/live-file "public/${f%%\?*}" || old="$old ${f%%\?*}"
+              done
+              if [ -n "$old" ]; then echo "::warning title=Old files on the live site::The page is new but these are not the ones just uploaded:$old"; exit 0; fi
+              echo "::notice title=Live::qriousart.com has this save, and its scripts and styles match."; exit 0
+            fi
             sleep 10
           done
           echo "::notice title=Not seen yet::The upload ran, but GitHub could not read this save at qriousart.com. A new name can take a few hours to be found. Open the address yourself."

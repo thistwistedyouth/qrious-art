@@ -27,6 +27,7 @@ It is a plain website: no build step, no sign-up, no server code. The site is th
 | `public/js/doodles.js` | What a doodle is, the starter doodles, and reading AJ's published ones |
 | `public/doodles/` | AJ's published doodles: her brush stamps and her drawings of the egg |
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
+| `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
 
 ## How the site gets onto qriousart.com
