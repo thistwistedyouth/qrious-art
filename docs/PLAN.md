@@ -19,9 +19,16 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - THE FRONT PAGE: links to both, and "From the paper desk" showing AJ's paper pieces.
 - PUBLISHING IS A DROP: a file put in `public/art/` or `public/paper/` is listed by itself (`tools/build-index.js`).
 
+## Built: the tiny-doodle tool (7 Dec 2026, behind the switch `doodles`)
+- THE DOODLE DESK: draw a tiny doodle with a thin, medium or thick line; undo a line; name it; keep up to 24 on the device; download them as one file.
+- THE DOODLE TRAIL, AJ's "impossible brush": a fifth tool in the studio that leaves her doodles one after another along the line, in the chosen colour. One tap leaves one doodle. It works with the mirror, layers, undo and the replay. "Choose doodles" picks which ones: my own, AJ's published ones, or five starter doodles made by code.
+- THE DOODLES TRAVEL INSIDE THE DRAWING, so a drawing replays anywhere, even after a doodle is changed or deleted.
+- THE CREATURE: a doodle can be marked as a stage of the egg. Once AJ's are published, her egg takes the place of the picture on the front page and draws itself.
+- NOT BUILT, ON PURPOSE: stickers that visitors react with. A reaction that other people can see has to be kept on the server, which is the SAFE part and waits for Clive's yes (it belongs with the class wall, step 6, and the shared egg count). Any doodle can become a sticker then.
+
 ## Next, in this order
 1. (done, above)
-2. THE TINY-DOODLE TOOL. One small drawing tool that makes three things: the stamps for her doodle-trail brush, the stickers visitors react with, and her creature.
+2. (done, above, apart from sticker reactions)
 3. STEP CARDS AND THE FIRST LESSON. The site cuts a replay wherever she paused or changed tool; she adjusts the cuts and adds captions. The ghost draw-along uses the same steps. First lesson: shading and light.
 4. THE PAD STAGE. Four pads and one effect to begin: pads play drawing replays with mirror and kaleidoscope. Shatter, camera pads and audience voting after that.
 5. THE PODCAST PLAYER. "Listen while you draw", our own audio only: the Qrious Coding episodes about building the site, and later AJ talking about her pieces.

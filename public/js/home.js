@@ -32,6 +32,32 @@
       $("eggImg").alt = stage === 0 ? "An egg with no cracks" : "An egg with " + stage + (stage === 1 ? " crack" : " cracks");
     }
     $("eggText").textContent = text;
+
+    // If AJ has drawn the egg herself (on the doodle desk), her drawing takes the place of the picture,
+    // and draws itself. The nearest stage she has drawn, at or below this one, is used.
+    if (!QA.doodles || !QA.isOn("doodles")) return;
+    QA.doodles.published().then(function (list) {
+      var best = null;
+      list.forEach(function (d) { if (d.egg != null && d.egg <= stage && (!best || d.egg > best.egg)) best = d; });
+      if (!best) return;
+      var img = $("eggImg"), c = QA.el("canvas", { width: 276, height: 276, role: "img", "aria-label": img.alt });
+      img.parentNode.replaceChild(c, img);
+      var x = c.getContext("2d"), total = QA.doodlePoints(best), t0 = 0;
+      var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      function draw(n) {
+        x.setTransform(1, 0, 0, 1, 0, 0);
+        x.clearRect(0, 0, 276, 276);
+        x.strokeStyle = "#2b2b33";
+        QA.drawDoodle(x, best, 138, 138, 250, 0, false, n);
+      }
+      if (still) { draw(); return; }
+      (function step(now) {
+        if (!t0) t0 = now || performance.now();
+        var f = Math.min(1, ((now || t0) - t0) / 1800);
+        draw(Math.max(1, total * f));
+        if (f < 1) requestAnimationFrame(step); else draw();
+      })(0);
+    });
   })();
 
   // ---------- AJ's pieces (the art folder) ----------

@@ -287,3 +287,16 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .tl-body .facts { margin: 0; font-size: 15px; }
 .tag { display: inline-block; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink); }
 .tag.paper { border-color: var(--accent); }
+
+/* ---------- the doodle desk ---------- */
+.doodle-frame canvas { width: min(100%, 62vh); height: auto; aspect-ratio: 1; touch-action: none; cursor: crosshair; }
+.seg { display: inline-flex; gap: 6px; }
+.seg .btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.notes label.check { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.notes select { width: 100%; }
+.doodle-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.piece .thumb.square { aspect-ratio: 1; }
+.doodle-choices { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+.doodle-choices canvas { width: 48px; height: 48px; border-radius: 6px; flex: none; }
+#trailDlg { max-width: 640px; }
+.egg-row canvas { width: 92px; height: 92px; flex: none; border-radius: 12px; background: #fbfbf8; }

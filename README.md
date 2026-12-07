@@ -23,6 +23,9 @@ It is a plain website: no build step, no sign-up, no server code. The site is th
 | `public/timeline.html` + `js/timeline.js` | The timeline: every piece in date order, studio and paper together |
 | `public/js/paper.js` | What a paper piece is, its player, and saving paper pieces on the device |
 | `public/paper/` | AJ's published paper pieces |
+| `public/doodles.html` + `js/doodle-desk.js` | The doodle desk: draw tiny doodles and keep them on the device |
+| `public/js/doodles.js` | What a doodle is, the starter doodles, and reading AJ's published ones |
+| `public/doodles/` | AJ's published doodles: her brush stamps and her drawings of the egg |
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
 
@@ -50,9 +53,18 @@ File names may use letters, numbers, dots, dashes and underscores only.
 
 It then shows on the front page under "From the paper desk" and on the timeline, by its date.
 
+## How AJ puts her doodles and her egg on the site
+
+1. On the site, open **Doodles** and draw each doodle. Tick **Put it in my doodle brush** for the ones the brush should leave.
+2. For the creature: draw the egg, choose **The egg, no cracks** under "Is it part of the creature?", and save. Then draw each next stage. The faint lines show the stage before, so the cracks line up.
+3. Choose **Download my doodles**. You get a file ending in `.qriousdoodles.json`.
+4. On GitHub, open the folder `public/doodles`, choose **Add file**, then **Upload files**, drop the file in, and save.
+
+Her doodles are then in everyone's doodle brush in the studio, and her egg takes the place of the picture on the front page and draws itself. Dropping a newer file in later adds to them; where two files carry the same stage of the egg, the newer file wins.
+
 ## Turning a part off
 
-Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home.
+Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home. Set `doodles` to `false` and the doodle desk and the doodle trail brush go away, and the egg goes back to its picture. Drawings already made with the doodle trail still replay.
 
 ## The egg
 

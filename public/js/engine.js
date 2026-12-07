@@ -3,6 +3,9 @@
  * A drawing is a list of steps (the "log"). Nothing is saved as pixels.
  * Stroke step:  {k:"s", tool, color, size, layer, mirror, seed, t, p:[x*10, y*10, pressure 0-255, ms since last point, tilt 0-90, ...]}
  * Other steps:  {k:"undo"} {k:"redo"} {k:"layer+", id} {k:"layer-", id} {k:"clear", layer} {k:"vis", id, on}   (all carry t)
+ * Added 7 Dec 2026, the doodle trail: a stroke with tool "trail" also carries d:[doodle ids], and the drawing
+ *   carries stamps:{id:{lines:[{w, p:[x,y,...]}]}}, each doodle drawn in a square 1000 across. The doodles a
+ *   drawing uses travel inside it, so it replays anywhere. A drawing with no trail strokes has no "stamps".
  * The same code draws a step in the studio and in a replay, so a replay is always exact.
  */
 (function () {
@@ -27,7 +30,38 @@
     pencil: { name: "Pencil", min: 1, max: 40, def: 4, alpha: 1, blend: "source-over" },
     ink: { name: "Ink pen", min: 1, max: 40, def: 5, alpha: 1, blend: "source-over" },
     water: { name: "Watercolour", min: 8, max: 160, def: 48, alpha: 0.4, blend: "multiply" },
-    eraser: { name: "Rubber", min: 4, max: 160, def: 30 }
+    eraser: { name: "Rubber", min: 4, max: 160, def: 30 },
+    trail: { name: "Doodle trail", min: 20, max: 300, def: 120, alpha: 1, blend: "source-over" }
+  };
+
+  // Draws one doodle (lines in a square 1000 across) centred on cx, cy and "size" across.
+  // upto: how many of its points to draw, for a doodle that draws itself. Leave it out for all of it.
+  QA.drawDoodle = function (ctx, d, cx, cy, size, rot, flip, upto) {
+    var k = size / 1000, lines = d && d.lines, budget = upto == null ? Infinity : upto, i, j;
+    if (!Array.isArray(lines)) return;
+    ctx.save();
+    ctx.translate(cx, cy);
+    if (rot) ctx.rotate(rot);
+    ctx.scale(flip ? -k : k, k);
+    ctx.translate(-500, -500);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (i = 0; i < lines.length && budget > 0; i++) {
+      var p = lines[i] && lines[i].p;
+      if (!Array.isArray(p) || p.length < 2) continue;
+      var n = p.length >> 1, m = Math.min(n, Math.ceil(budget));
+      ctx.lineWidth = Math.max(8, Math.min(200, Number(lines[i].w) || 40));
+      ctx.beginPath(); ctx.moveTo(p[0], p[1]);
+      if (m === 1) ctx.lineTo(p[0] + 0.01, p[1]);
+      for (j = 1; j < m; j++) ctx.lineTo(p[j * 2], p[j * 2 + 1]);
+      ctx.stroke();
+      budget -= n;
+    }
+    ctx.restore();
+  };
+  QA.doodlePoints = function (d) {
+    var n = 0, lines = (d && d.lines) || [];
+    for (var i = 0; i < lines.length; i++) if (lines[i] && Array.isArray(lines[i].p)) n += lines[i].p.length >> 1;
+    return n;
   };
 
   // Small seeded random number maker, so a stroke looks the same every time it is drawn.
@@ -106,6 +140,12 @@
         sx.fillStyle = g; sx.fillRect(0, 0, 64, 64);
         this.sprite = s;
       }
+      if (op.tool === "trail") {
+        var all = (P.meta && P.meta.stamps) || {}, ids = Array.isArray(op.d) ? op.d : [];
+        this.dood = []; this.k = 0;
+        for (var di = 0; di < ids.length; di++) if (all[ids[di]] && Array.isArray(all[ids[di]].lines)) this.dood.push(all[ids[di]]);
+        this.ctx.strokeStyle = op.color;
+      }
     }
   }
   Stroker.prototype.add = function (x, y, pr, tilt) {
@@ -157,6 +197,14 @@
         if (this.mirror) ctx.drawImage(this.sprite, mx - r, y - r, r * 2, r * 2);
         return Math.max(1, r * 0.14);
       }
+      case "trail": {
+        // One doodle after another along the line, each a little turned, never overlapping.
+        if (!this.dood.length) return 1e9;
+        var s = this.size * (0.75 + 0.5 * pr), turn = (this.rand() - 0.5) * 0.5, dd = this.dood[this.k++ % this.dood.length];
+        QA.drawDoodle(ctx, dd, x, y, s, turn, false);
+        if (this.mirror) QA.drawDoodle(ctx, dd, mx, y, s, -turn, true);
+        return Math.max(6, s * 1.08);
+      }
       default: { // rubber
         r = Math.max(1, this.size * 0.5 * (0.6 + 0.5 * pr));
         ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
@@ -171,6 +219,7 @@
   var SNAP_EVERY = 16, SNAP_MAX = 6;
 
   function Painting(meta) {
+    this.meta = meta;   // the drawing itself: the doodle trail reads its stamps from here
     this.w = meta.w; this.h = meta.h;
     this.paper = paperCanvas(this.w, this.h, meta.paper);
     this.grain = grainCanvas(this.w, this.h);

@@ -96,4 +96,46 @@ function text(v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').t
   said.push('paper: ' + pieces.length + ' listed' + (changed ? '' : ', nothing to change'));
 })();
 
+// ---------------------------------------------------------------- AJ's doodles
+// public/doodles/index.json is made afresh from every *.qriousdoodles.json in the folder (the newest file
+// wins when two carry the same doodle). The doodle brush and the egg on the front page read it.
+(function doodles() {
+  const dir = path.join(root, 'doodles'), indexFile = path.join(dir, 'index.json');
+  if (!fs.existsSync(dir)) return;
+  const byId = new Map();
+  const files = fs.readdirSync(dir).filter(n => n.endsWith('.qriousdoodles.json')).sort();
+  for (const name of files) {
+    if (!OK_NAME.test(name)) { said.push('doodles/' + name + ' was left out: its name may use letters, numbers, dots, dashes and underscores only'); continue; }
+    let f;
+    try { f = read(path.join(dir, name)); } catch (e) { said.push('doodles/' + name + ' cannot be read, so it was left out'); continue; }
+    if (!f || f.app !== 'qriousart' || f.kind !== 'doodles' || !Array.isArray(f.doodles)) { said.push('doodles/' + name + ' is not a QriousArt doodles file, so it was left out'); continue; }
+    for (const d of f.doodles) {
+      if (!d || !Array.isArray(d.lines)) continue;
+      const lines = [];
+      for (const L of d.lines.slice(0, 60)) {
+        if (!L || !Array.isArray(L.p)) continue;
+        const p = [];
+        for (let j = 0; j + 1 < L.p.length && p.length < 800; j += 2) {
+          const x = Math.round(Number(L.p[j])), y = Math.round(Number(L.p[j + 1]));
+          if (Number.isFinite(x) && Number.isFinite(y)) p.push(Math.max(0, Math.min(1000, x)), Math.max(0, Math.min(1000, y)));
+        }
+        if (p.length >= 2) lines.push({ w: Math.max(8, Math.min(200, Math.round(Number(L.w)) || 40)), p });
+      }
+      if (!lines.length) continue;
+      const id = String(d.id || '').replace(/[^a-z0-9]/gi, '').slice(0, 40);
+      if (!id) continue;
+      const egg = d.egg == null || d.egg === '' ? null : Math.round(Number(d.egg));
+      byId.delete(id);
+      byId.set(id, { id, name: text(d.name, 40), brush: d.brush !== false, egg: egg != null && egg >= 0 && egg <= 5 ? egg : null, lines });
+    }
+  }
+  // One doodle for each stage of the egg: the last one given wins.
+  const all = Array.from(byId.values()).slice(-60);
+  const stageOwner = {};
+  for (const d of all) if (d.egg != null) stageOwner[d.egg] = d.id;
+  for (const d of all) if (d.egg != null && stageOwner[d.egg] !== d.id) d.egg = null;
+  const changed = writeIfChanged(indexFile, JSON.stringify({ doodles: all }) + '\n');
+  said.push('doodles: ' + all.length + ' listed' + (changed ? '' : ', nothing to change'));
+})();
+
 console.log('The lists of published pieces: ' + said.join('; ') + '.');

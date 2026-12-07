@@ -42,3 +42,10 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 7 Dec 2026: the voice note is at most a minute and a half.
 - 7 Dec 2026: a piece dropped into `public/art/` or `public/paper/` is listed by itself, and a new studio drawing goes to the front of the gallery.
 - 7 Dec 2026: the timeline shows newest first, with a button for oldest first.
+- 7 Dec 2026 (the tiny-doodle tool): a doodle is line only and has no colour of its own; it takes the colour of the brush.
+- 7 Dec 2026: the doodle trail turns each doodle a little and never overlaps them; it does not follow the direction of the line.
+- 7 Dec 2026: a device keeps up to 24 doodles and a trail uses up to 12 at once.
+- 7 Dec 2026: until AJ draws her own, the brush has five starter doodles made by code (star, heart, spiral, smile, leaf), labelled as such.
+- 7 Dec 2026: the creature on the front page is AJ's published egg only. A visitor's own egg doodles do not replace it.
+- 7 Dec 2026: sticker reactions are not built, because they need the server. They wait with the class wall.
+- 7 Dec 2026: the tiny-doodle tool was built on the branch `tiny-doodle` and waits for Clive's yes before it goes onto the live site.

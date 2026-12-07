@@ -82,7 +82,7 @@ found="$(scan -il '<form[^>]*action=|method="post"|XMLHttpRequest|sendBeacon|new
 [ -z "$found" ] && ok "Nothing a visitor makes leaves their device." || say "Something sends data away from the device in: $found That needs Clive's yes first."
 
 # ---------------------------------------------------------------- 4. the weight
-bytes="$(find public -type f ! -path 'public/art/*' ! -path 'public/paper/*' -exec cat {} + | wc -c | tr -d ' ')"
+bytes="$(find public -type f ! -path 'public/art/*' ! -path 'public/paper/*' ! -path 'public/doodles/*' -exec cat {} + | wc -c | tr -d ' ')"
 kb=$(( (bytes + 1023) / 1024 ))
 [ "$bytes" -le 512000 ] && ok "The site's own files are ${kb} KB (the limit is 500, not counting public/art/ and public/paper/)." || say "The site's own files are ${kb} KB. The limit is 500 KB, not counting public/art/ and public/paper/."
 big="$(find public/art public/paper -type f -size +12M 2>/dev/null | tr '\n' ' ')"

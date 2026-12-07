@@ -7,7 +7,7 @@
   var stage = $("stage"), sheet = $("sheet"), view = $("view"), guides = $("guides"), cursor = $("cursor");
   var vctx = view.getContext("2d");
   var doc = null, P = null;
-  var S = { tool: "pencil", color: "#2b2b33", sizes: {}, steady: 20, mirror: false, guide: "none", layer: 1 };
+  var S = { tool: "pencil", color: "#2b2b33", sizes: {}, steady: 20, mirror: false, guide: "none", layer: 1, trail: [] };
   Object.keys(QA.TOOLS).forEach(function (k) { S.sizes[k] = QA.TOOLS[k].def; });
   var V = { s: 1, x: 0, y: 0 };
   var dirty = false, saveTimer = 0, clockBase = 0, sessionStart = performance.now(), pendingPrompt = "";
@@ -205,6 +205,15 @@
       k: "s", tool: tool, color: S.color, size: S.sizes[tool], layer: S.layer, mirror: S.mirror ? 1 : 0,
       seed: Math.floor(Math.random() * 1e9), t: now(), p: []
     };
+    if (tool === "trail") {
+      if (!S.trail.length) { QA.toast("Choose some doodles for the trail first."); openTrail(); return false; }
+      // The doodles go inside the drawing itself, so it replays anywhere, even after a doodle is deleted.
+      if (!doc.stamps) doc.stamps = {};
+      op.d = S.trail.map(function (d) {
+        if (!doc.stamps[d.id]) doc.stamps[d.id] = { lines: d.lines };
+        return d.id;
+      });
+    }
     if (!P.beginStroke(op)) return false;
     var pen = e.pointerType === "pen";
     drawing = { id: e.pointerId, op: op, pen: pen, type: e.pointerType, sx: pt.x, sy: pt.y, rx: pt.x, ry: pt.y, lx: pt.x, ly: pt.y, lt: e.timeStamp || performance.now(), vp: 0.6, lp: 0.6 };
@@ -350,7 +359,65 @@
     var T = QA.TOOLS[tool], sz = $("size");
     sz.min = T.min; sz.max = T.max; sz.value = S.sizes[tool];
     $("sizeOut").textContent = S.sizes[tool];
+    $("trailBtn").hidden = tool !== "trail";
   }
+
+  // ---------- the doodle trail: which doodles it leaves ----------
+  var trailGroups = [];
+  function trailKeep() {
+    try { localStorage.setItem("qa-trail", JSON.stringify(S.trail.map(function (d) { return d.id; }))); } catch (e) {}
+  }
+  function loadTrail() {
+    return QA.doodles.groups().then(function (groups) {
+      trailGroups = groups;
+      var byId = {}, want = [];
+      groups.forEach(function (g) { g.list.forEach(function (d) { if (!byId[d.id]) byId[d.id] = d; }); });
+      try { want = JSON.parse(localStorage.getItem("qa-trail") || "[]"); } catch (e) { want = []; }
+      S.trail = (Array.isArray(want) ? want : []).map(function (id) { return byId[id]; }).filter(Boolean);
+      // Nothing chosen yet: my own doodles if there are any, or else AJ's, or else the starters.
+      if (!S.trail.length) for (var i = 0; i < groups.length && !S.trail.length; i++) S.trail = groups[i].list.slice(0, 12);
+    });
+  }
+  function buildTrail() {
+    var box = $("trailGroups");
+    box.textContent = "";
+    trailGroups.forEach(function (g) {
+      if (!g.list.length) return;
+      box.appendChild(QA.el("h3", { text: g.name }));
+      var grid = QA.el("div", { class: "choices doodle-choices" });
+      g.list.forEach(function (d) {
+        var c = QA.el("canvas", { width: 96, height: 96 }), id = "trail-" + g.key + "-" + d.id;
+        QA.doodles.paint(c, d, "#2b2b33", "#fbfbf8");
+        var box2 = QA.el("input", { type: "checkbox", id: id, checked: S.trail.some(function (o) { return o.id === d.id; }) });
+        box2.addEventListener("change", function () {
+          S.trail = S.trail.filter(function (o) { return o.id !== d.id; });
+          if (box2.checked) {
+            if (S.trail.length >= 12) { box2.checked = false; QA.toast("A trail holds up to 12 doodles."); return; }
+            S.trail.push(d);
+          }
+          trailKeep();
+        });
+        grid.appendChild(QA.el("label", { class: "choice", for: id }, [box2, c, d.name || "Doodle"]));
+      });
+      box.appendChild(grid);
+    });
+  }
+  function openTrail() {
+    var dlgT = $("trailDlg");
+    loadTrail().then(function () {
+      buildTrail();
+      if (dlgT.showModal) { if (!dlgT.open) dlgT.showModal(); } else dlgT.setAttribute("open", "");
+    });
+  }
+  $("trailBtn").addEventListener("click", openTrail);
+  $("trailDone").addEventListener("click", function () {
+    var dlgT = $("trailDlg");
+    if (dlgT.close) dlgT.close(); else dlgT.removeAttribute("open");
+  });
+  $("trailMake").addEventListener("click", function () {
+    save().then(function () { location.href = "doodles.html"; });
+  });
+  if (QA.isOn("doodles")) loadTrail();
   Array.prototype.forEach.call(document.querySelectorAll(".tool"), function (b) {
     b.addEventListener("click", function () { setTool(b.getAttribute("data-tool")); });
   });
@@ -388,6 +455,7 @@
     else if (!mod && key === "i") setTool("ink");
     else if (!mod && key === "w") setTool("water");
     else if (!mod && key === "e") setTool("eraser");
+    else if (!mod && key === "d" && QA.isOn("doodles")) setTool("trail");
   });
   document.addEventListener("keyup", function (e) { if (e.key === " ") spaceDown = false; });
 

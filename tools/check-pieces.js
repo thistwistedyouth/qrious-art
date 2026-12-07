@@ -42,6 +42,15 @@ function checkFolder(folder, ending) {
   }
 }
 
+// AJ's doodles: the list the site reads must be there and readable, and so must every file it is made from.
+(function () {
+  const dir = path.join(root, 'doodles');
+  if (!fs.existsSync(dir)) return;
+  const index = readJson(path.join(dir, 'index.json'));
+  if (index && !Array.isArray(index.doodles)) problems.push('doodles/index.json needs a "doodles" list. Run: node tools/build-index.js');
+  for (const name of fs.readdirSync(dir)) if (name.endsWith('.qriousdoodles.json')) readJson(path.join(dir, name));
+})();
+
 checkFolder('art', '.qriousart.json');
 checkFolder('paper', '.qriouspaper.json');
 

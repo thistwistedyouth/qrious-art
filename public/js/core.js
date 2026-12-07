@@ -30,7 +30,8 @@
   // Every new part of the site has a switch. Set one to false and that part goes away:
   // its links are hidden on every page and its own pages send the visitor home.
   QA.SWITCHES = {
-    paper: true     // the paper desk, paper pieces and the timeline (7 Dec 2026)
+    paper: true,    // the paper desk, paper pieces and the timeline (7 Dec 2026)
+    doodles: true   // the doodle desk, the doodle trail brush, and the egg drawn from AJ's doodles (7 Dec 2026)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
   document.addEventListener("DOMContentLoaded", function () {

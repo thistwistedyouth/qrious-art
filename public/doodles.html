@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The doodle desk · QriousArt</title>
+<meta name="description" content="Draw tiny doodles and turn them into a brush that leaves a trail of them. They stay on your device.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <a class="navlink" href="timeline.html" data-switch="paper">Timeline</a>
+    <a class="navlink" href="paper.html" data-switch="paper">Paper desk</a>
+    <a class="btn primary" href="studio.html">Open the studio</a>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="desk-head">
+    <h1>The doodle desk</h1>
+    <p class="lead">Draw something tiny: a star, an eye, a little face. Your doodles become a brush in the studio that leaves a trail of them wherever you draw.</p>
+  </section>
+
+  <section class="piece-edit">
+    <div class="flip-col">
+      <div class="flipframe doodle-frame">
+        <canvas id="pad" width="720" height="720" aria-label="Draw your doodle here"></canvas>
+      </div>
+      <div class="flip-controls">
+        <span class="seg" role="group" aria-label="Line">
+          <button class="btn small" type="button" data-w="24" aria-pressed="false">Thin</button>
+          <button class="btn small" type="button" data-w="44" aria-pressed="true">Medium</button>
+          <button class="btn small" type="button" data-w="80" aria-pressed="false">Thick</button>
+        </span>
+        <span class="spacer"></span>
+        <button class="btn small" id="undoBtn" type="button">Undo a line</button>
+        <button class="btn small" id="clearBtn" type="button">Wipe</button>
+      </div>
+      <p class="soft small" id="padNote">Keep it simple: a doodle is small when it is used, so a few bold lines work best.</p>
+    </div>
+
+    <form class="card notes" id="form" autocomplete="off">
+      <h2 id="formHead">A new doodle</h2>
+      <label for="fName">Name</label>
+      <input id="fName" type="text" maxlength="40" placeholder="Star, eye, tiny cat...">
+      <label class="check" for="fBrush"><input id="fBrush" type="checkbox" checked> Put it in my doodle brush</label>
+      <label for="fEgg">Is it part of the creature?</label>
+      <select id="fEgg">
+        <option value="">No, it is just a doodle</option>
+      </select>
+      <p class="soft small" id="eggNote">The creature starts as an egg. Draw the egg at each stage and the faint lines show the stage before, so the cracks line up.</p>
+      <div class="save-row">
+        <button class="btn primary" id="saveBtn" type="submit">Save doodle</button>
+        <button class="btn" id="newBtn" type="button">New doodle</button>
+      </div>
+      <div class="save-row">
+        <a class="btn" id="tryBtn" href="studio.html">Try the doodle brush</a>
+      </div>
+    </form>
+  </section>
+
+  <section class="section" aria-labelledby="mineH">
+    <div class="section-head">
+      <h2 id="mineH">My doodles</h2>
+      <span class="soft" id="mineCount">Saved on this device only.</span>
+      <span class="spacer"></span>
+      <button class="btn small" id="dlBtn" type="button">Download my doodles</button>
+      <label class="btn small" for="importFile">Open a doodles file</label>
+      <input id="importFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <div class="grid doodle-grid" id="mine"></div>
+  </section>
+
+  <section class="section" aria-labelledby="ajH">
+    <div class="section-head">
+      <h2 id="ajH">AJ's doodles</h2>
+      <span class="soft" id="ajNote"></span>
+    </div>
+    <div class="grid doodle-grid" id="aj"></div>
+  </section>
+
+  <footer class="foot">
+    <p>Your doodles stay on your device. QriousArt asks for no name, no email and no account.</p>
+  </footer>
+</main>
+
+<script src="js/engine.js"></script>
+<script src="js/doodles.js"></script>
+<script src="js/doodle-desk.js"></script>
+</body>
+</html>
