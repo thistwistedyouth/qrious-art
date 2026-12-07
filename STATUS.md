@@ -1,18 +1,14 @@
 # Status
 
 ## Now (7 Dec 2026)
-BUILT AND ON GITHUB, NOT YET LIVE. Two saves are on the branch `first-upload`:
-1. The first version: the front page, the studio and the replay (`public/`), with the notes, the quick round and the upload from GitHub.
-2. The paper desk and the timeline, behind the switch `paper` (`docs/PLAN.md` says what they do).
+LIVE at https://qriousart.com/ since 7 Dec 2026 (save bc89559). Clive said "Yes, go live". The first upload went through first time and the live page was read back with that save's number. On the live site: the front page, the studio, the replay, the paper desk, watching a paper piece, and the timeline. Every page and list answered when asked for.
 
-Nothing is on qriousart.com until `first-upload` is saved to `main`, which waits for Clive's yes. That will be the first upload to that server, so watch the Actions tab on GitHub.
+From here a save to `main` goes straight onto the live site. The branch `first-upload` on GitHub holds the same two saves and is no longer needed.
 
 ## Next
-1. Clive says yes, and `first-upload` becomes `main`.
-2. The tiny-doodle tool (`docs/PLAN.md`, step 2).
+The tiny-doodle tool (`docs/PLAN.md`, step 2).
 
 ## Waiting for Clive or AJ
-- The yes to go live.
 - GO FAST or SAFE? A session chose GO FAST for plain pages (`CLAUDE.md`, "The mode").
 - The list "Decided by a session" at the foot of `DECISIONS.md`: overrule anything there.
 - AJ on a real tablet with a pencil: pressure, tilt, palm rejection and two-finger zoom have only met a mouse.

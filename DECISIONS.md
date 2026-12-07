@@ -11,6 +11,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - The name on the site is AJ.
 - "One shot relay": build the first version in one go.
 - The site uploads itself from GitHub (the four FTP settings were entered by Clive on 7 Dec 2026).
+- "Yes, go live": the first version, the paper desk and the timeline went onto qriousart.com on 7 Dec 2026.
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
 The questions are `docs/artist-questions.html`. What she chose:
