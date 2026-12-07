@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The timeline · QriousArt</title>
+<meta name="description" content="Every piece in the order it was made, studio drawings and paper drawings together. Old ones stay on show.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <a class="navlink" href="paper.html">Paper desk</a>
+    <a class="btn primary" href="studio.html">Open the studio</a>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="desk-head">
+    <h1>The timeline</h1>
+    <p class="lead">Every piece in the order it was made, on screen and on paper. The old ones stay on show: they prove how far an artist has come.</p>
+  </section>
+
+  <div class="tl-bar">
+    <div class="tabs" role="group" aria-label="Whose timeline">
+      <button class="btn" id="tabAJ" type="button" aria-pressed="true">AJ's timeline</button>
+      <button class="btn" id="tabMine" type="button" aria-pressed="false">My timeline</button>
+    </div>
+    <span class="soft" id="tlCount"></span>
+    <span class="spacer"></span>
+    <button class="btn small" id="orderBtn" type="button">Oldest first</button>
+  </div>
+
+  <div class="timeline" id="timeline" aria-live="polite"></div>
+
+  <footer class="foot">
+    <p>"My timeline" is made from what is saved on this device. Nobody else can see it.</p>
+  </footer>
+</main>
+
+<script src="js/engine.js"></script>
+<script src="js/paper.js"></script>
+<script src="js/timeline.js"></script>
+</body>
+</html>

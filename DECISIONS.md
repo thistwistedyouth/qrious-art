@@ -35,3 +35,9 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 7 Dec 2026: the hand-upload script from the first build is retired (`retired/upload.ps1`) now that GitHub uploads the site.
 - 7 Dec 2026: the mode is GO FAST for plain pages, SAFE for anything a visitor could send or share (`CLAUDE.md`).
 - 7 Dec 2026: this public project never states AJ's age or anything else about her beyond "AJ".
+- 7 Dec 2026: "continue" was read as the next step of the plan, the paper desk and the timeline, built in one go behind the switch `paper`.
+- 7 Dec 2026: a paper piece is a timelapse of still pictures (up to 72, 960 pixels on the longest side), not the video itself, so one piece is a few megabytes, not hundreds.
+- 7 Dec 2026: photos are a second way in, beside video, for when a video cannot be read or was never filmed.
+- 7 Dec 2026: the voice note is at most a minute and a half.
+- 7 Dec 2026: a piece dropped into `public/art/` or `public/paper/` is listed by itself, and a new studio drawing goes to the front of the gallery.
+- 7 Dec 2026: the timeline shows newest first, with a button for oldest first.

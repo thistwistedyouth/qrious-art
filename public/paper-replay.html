@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper piece · QriousArt</title>
+<meta name="description" content="Watch a drawing made on paper grow, picture by picture.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body class="paperview">
+
+<header class="topbar">
+  <a class="btn" href="index.html">Home</a>
+  <a class="btn" href="timeline.html">Timeline</a>
+  <strong id="rTitle" style="min-width:0;overflow-wrap:anywhere"></strong>
+  <span class="soft" id="rBy"></span>
+  <span class="spacer"></span>
+  <details class="settings">
+    <summary class="btn">Settings</summary>
+    <div class="pop" id="settingsBox"></div>
+  </details>
+</header>
+
+<main class="wrap">
+  <div class="pstage" id="pstage">
+    <canvas id="canvas" width="960" height="720" aria-label="The paper piece, picture by picture"></canvas>
+    <p class="soft" id="rMsg" hidden></p>
+  </div>
+
+  <div class="flip-controls" id="controls" hidden>
+    <button class="btn" id="playBtn" type="button">Pause</button>
+    <input class="scrub" id="scrub" type="range" min="0" max="1000" value="0" aria-label="Where you are in the timelapse">
+    <label for="pace">Pace
+      <select id="pace">
+        <option value="1000">Slow</option>
+        <option value="500" selected>Steady</option>
+        <option value="220">Quick</option>
+      </select>
+    </label>
+  </div>
+
+  <section class="card about" id="about" hidden>
+    <p class="big" id="aWhen"></p>
+    <p class="soft" id="aFacts"></p>
+    <dl id="aNotes"></dl>
+    <div id="aVoice" hidden>
+      <h2>Voice note</h2>
+      <audio id="voicePlay" controls></audio>
+    </div>
+    <div class="acts">
+      <button class="btn" id="pngBtn" type="button">Download picture</button>
+      <a class="btn" id="editBtn" href="paper.html" hidden>Open on the paper desk</a>
+      <a class="btn" href="paper.html">Make your own</a>
+    </div>
+  </section>
+
+  <footer class="foot"></footer>
+</main>
+
+<script src="js/paper.js"></script>
+<script src="js/paper-replay.js"></script>
+</body>
+</html>

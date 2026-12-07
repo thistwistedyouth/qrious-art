@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The paper desk · QriousArt</title>
+<meta name="description" content="Turn a video of a drawing on paper into a timelapse, with the date, what you used, what you learned and a voice note. It stays on your device.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <a class="navlink" href="timeline.html">Timeline</a>
+    <a class="btn" href="studio.html">Open the studio</a>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap desk">
+  <section class="desk-head">
+    <h1>The paper desk</h1>
+    <p class="lead">Drew it on paper? Film it from above, and the desk turns your video into a timelapse you can keep, with what you used and what you learned.</p>
+  </section>
+
+  <!-- 1. choose -->
+  <section class="card" id="chooseBox">
+    <h2>Start with a video or some photos</h2>
+    <div class="choose-row">
+      <label class="btn primary" for="videoFile">Choose a video</label>
+      <input id="videoFile" type="file" accept="video/*" hidden>
+      <label class="btn" for="photoFiles">Choose photos</label>
+      <input id="photoFiles" type="file" accept="image/*" multiple hidden>
+      <label class="btn" for="pieceFile">Open a paper file</label>
+      <input id="pieceFile" type="file" accept=".json,application/json" hidden>
+    </div>
+    <ul class="tips">
+      <li>Stand the phone or tablet above the paper, looking straight down, and keep it still.</li>
+      <li>Only your hands and the paper should be in the picture.</li>
+      <li>Photos work too: take one every few minutes as the drawing grows, from the same place.</li>
+      <li>Nothing is sent anywhere. The video is read here, on this device, and only the timelapse is kept.</li>
+    </ul>
+  </section>
+
+  <!-- 2. working -->
+  <section class="card" id="workBox" hidden>
+    <h2 id="workHead">Making the timelapse</h2>
+    <progress id="workBar" max="100" value="0"></progress>
+    <p class="soft" id="workText" role="status"></p>
+    <button class="btn" id="cancelBtn" type="button">Stop</button>
+  </section>
+
+  <!-- 3. the piece -->
+  <section class="piece-edit" id="editBox" hidden>
+    <div class="flip-col">
+      <div class="flipframe"><canvas id="flip" width="960" height="720" aria-label="The timelapse of this paper piece"></canvas></div>
+      <div class="flip-controls">
+        <button class="btn" id="playBtn" type="button">Play</button>
+        <input class="scrub" id="scrub" type="range" min="0" max="1000" value="0" aria-label="Where you are in the timelapse">
+        <label for="pace">Pace
+          <select id="pace">
+            <option value="1000">Slow</option>
+            <option value="500" selected>Steady</option>
+            <option value="220">Quick</option>
+          </select>
+        </label>
+      </div>
+      <div class="flip-controls">
+        <span class="soft" id="flipInfo"></span>
+        <span class="spacer"></span>
+        <button class="btn small" id="turnBtn" type="button">Turn the picture</button>
+        <button class="btn small" id="againBtn" type="button">Start again</button>
+      </div>
+    </div>
+
+    <form class="card notes" id="notes" autocomplete="off">
+      <h2>About this piece</h2>
+      <label for="fTitle">Title</label>
+      <input id="fTitle" type="text" maxlength="80" placeholder="What is it called?">
+      <label for="fDay">The day you drew it</label>
+      <input id="fDay" type="date">
+      <label for="fUsed">What I used</label>
+      <input id="fUsed" type="text" maxlength="200" placeholder="Pencil, fineliner, watercolour...">
+      <label for="fLearned">What I learned</label>
+      <textarea id="fLearned" maxlength="500" rows="3"></textarea>
+      <label for="fChange">What I would change next time</label>
+      <textarea id="fChange" maxlength="500" rows="3"></textarea>
+
+      <h2 class="gap">Voice note</h2>
+      <p class="soft small" id="voiceHelp">Say what you were trying to do. Up to a minute and a half. The microphone is only on while you record.</p>
+      <div class="voice-row">
+        <button class="btn" id="recBtn" type="button">Record a voice note</button>
+        <audio id="voicePlay" controls hidden></audio>
+        <button class="btn small" id="voiceDel" type="button" hidden>Remove</button>
+      </div>
+
+      <div class="save-row">
+        <button class="btn primary" id="saveBtn" type="submit">Save on this device</button>
+        <button class="btn" id="dlBtn" type="button">Download paper file</button>
+        <a class="btn" id="watchBtn" href="paper-replay.html" hidden>Watch it</a>
+      </div>
+      <p class="soft small" id="saveNote">Saved pieces live in this browser on this device. Download the paper file to keep a copy that can't be lost.</p>
+    </form>
+  </section>
+
+  <section class="section" aria-labelledby="mineH">
+    <div class="section-head">
+      <h2 id="mineH">My paper pieces</h2>
+      <span class="soft">Saved on this device only.</span>
+    </div>
+    <div class="grid" id="mine"></div>
+  </section>
+
+  <footer class="foot">
+    <p>Your paper pieces stay on your device. QriousArt asks for no name, no email and no account.</p>
+  </footer>
+</main>
+
+<script src="js/paper.js"></script>
+<script src="js/paper-desk.js"></script>
+</body>
+</html>

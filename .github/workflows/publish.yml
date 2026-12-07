@@ -30,6 +30,11 @@ jobs:
       - name: Get the project
         uses: actions/checkout@v5
 
+      # A piece dropped into public/art/ or public/paper/ on GitHub gets its line in the list here,
+      # so nobody has to edit a list by hand. Only this run's copy changes; the upload carries it.
+      - name: List the published pieces
+        run: node tools/build-index.js
+
       - name: Run the quick round
         run: bash tools/check.sh
 

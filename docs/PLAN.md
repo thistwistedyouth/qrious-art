@@ -12,8 +12,15 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - SETTINGS: four looks (night gallery, daylight, magical, neon) and the sound switch.
 - NO SIGN-UP: drawings are saved on the device, and can be downloaded as a picture or as a drawing file that replays anywhere.
 
+## Built: the paper desk and the timeline (7 Dec 2026, behind the switch `paper`)
+- THE PAPER DESK: a video filmed from above, or photos taken as a drawing grows, become a timelapse of up to 72 pictures. With it: the title, the day, what she used, what she learned, what she would change, and a voice note of up to a minute and a half. The video is read on the device and never sent anywhere. A "Turn the picture" button for videos filmed sideways.
+- A PAPER PIECE is one file (`.qriouspaper.json`) holding the pictures, the notes and the voice note. Saved on the device, downloaded to keep, dropped into `public/paper/` to publish.
+- THE TIMELINE: every piece by date, studio and paper together, newest or oldest first. "AJ's timeline" is what is published; "My timeline" is what is on the visitor's own device.
+- THE FRONT PAGE: links to both, and "From the paper desk" showing AJ's paper pieces.
+- PUBLISHING IS A DROP: a file put in `public/art/` or `public/paper/` is listed by itself (`tools/build-index.js`).
+
 ## Next, in this order
-1. THE PAPER DESK AND THE TIMELINE. A phone video filmed from above the desk becomes a timelapse entry with the date, what she used, what she learned, what she would change and a voice note. A timeline page shows every piece, studio and paper, in date order.
+1. (done, above)
 2. THE TINY-DOODLE TOOL. One small drawing tool that makes three things: the stamps for her doodle-trail brush, the stickers visitors react with, and her creature.
 3. STEP CARDS AND THE FIRST LESSON. The site cuts a replay wherever she paused or changed tool; she adjusts the cuts and adds captions. The ghost draw-along uses the same steps. First lesson: shading and light.
 4. THE PAD STAGE. Four pads and one effect to begin: pads play drawing replays with mirror and kaleidoscope. Shatter, camera pads and audience voting after that.
@@ -24,6 +31,7 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 ## Waiting on something else
 - THE SHARED EGG COUNT. The egg counts finished drawings on each visitor's own device. A count shared by every visitor (and the creature gaining a part at 10, 50, 100, 500 and 1,000) needs one small online service.
 - A REAL TABLET. Pressure, tilt, palm rejection and two-finger zoom are written but have only been tried with a mouse.
+- A REAL PHONE VIDEO AND A REAL MICROPHONE. The paper desk was tried with a video made by the test browser and a pretend microphone. A long video straight from a phone, and a real voice note, have not been tried.
 
 ## What AJ needs to make
 - Three to five drawings in the studio for the front page.

@@ -31,10 +31,13 @@ function checkFolder(folder, ending) {
     const file = path.join(dir, name);
     if (!fs.existsSync(file)) { problems.push(folder + '/index.json lists ' + name + ' but that file is not in the folder'); continue; }
     if (readJson(file)) count++;
+    if (piece.thumb != null && (typeof piece.thumb !== 'string' || !/^[A-Za-z0-9._-]+\.jpg$/.test(piece.thumb) || !fs.existsSync(path.join(dir, piece.thumb)))) {
+      problems.push(folder + '/index.json asks for the small picture ' + JSON.stringify(piece.thumb) + ' which is not in the folder. Run: node tools/build-index.js');
+    }
   }
   for (const name of fs.readdirSync(dir)) {
     if (name.endsWith(ending) && !listed.has(name)) {
-      problems.push(name + ' is in ' + folder + '/ but has no line in ' + folder + '/index.json, so nobody would see it');
+      problems.push(name + ' is in ' + folder + '/ but is not in its list yet. Run: node tools/build-index.js');
     }
   }
 }

@@ -1,0 +1,191 @@
+/* QriousArt timeline: every piece in the order it was made, studio drawings and paper pieces together.
+ * "AJ's timeline" is what has been published (the art and paper folders). "My timeline" is this device. */
+(function () {
+  "use strict";
+  var QA = window.QA, PP = QA.paper;
+  function $(id) { return document.getElementById(id); }
+  if (!QA.isOn("paper")) { location.replace("index.html"); return; }
+
+  QA.mountSettings($("settingsBox"));
+
+  var who = "aj", newestFirst = true, cache = { aj: null, mine: null }, drawn = 0;
+
+  function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
+  function listOf(j) { return j && Array.isArray(j.pieces) ? j.pieces : []; }
+  function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
+
+  function paperNotes(p) {
+    var out = [];
+    if (p.used) out.push(["Used", String(p.used)]);
+    if (p.learned) out.push(["Learned", String(p.learned)]);
+    if (p.change) out.push(["Next time", String(p.change)]);
+    return out;
+  }
+  function paperFacts(frames, took) {
+    return plural(frames || 0, "picture") + (took ? ", filmed over " + QA.fmtTime(took) : "");
+  }
+
+  // ---------- AJ's published pieces ----------
+  function ajStudio() {
+    return getJson("art/index.json").then(function (j) {
+      var list = listOf(j).filter(function (p) { return p && PP.okFile(p.file); });
+      return Promise.all(list.map(function (p) {
+        return getJson("art/" + p.file).then(function (d) {
+          if (!QA.isDoc(d)) return null;
+          var tl = QA.timeline(d.log), day = PP.isDay(p.day) ? p.day : PP.dayOf(d.created || Date.now());
+          return {
+            kind: "studio", day: day, time: PP.dayTime(day), tie: d.created || 0,
+            title: String(p.title || d.title || "Untitled"), href: "replay.html?art=" + encodeURIComponent(p.file),
+            facts: "Drawn in " + QA.fmtTime(tl.totalKeep) + ", " + plural(tl.strokes, "stroke"),
+            notes: [], voice: false, doc: d, w: d.w, h: d.h
+          };
+        }, function () { return null; });
+      }));
+    }, function () { return []; });
+  }
+  function ajPaper() {
+    return getJson("paper/index.json").then(function (j) {
+      var list = listOf(j).filter(function (p) { return p && PP.okFile(p.file); });
+      return Promise.all(list.map(function (p) {
+        var href = "paper-replay.html?paper=" + encodeURIComponent(p.file);
+        // The list made when the site is uploaded already carries the notes and a small picture.
+        if (PP.isDay(p.day) && typeof p.thumb === "string" && /^[a-z0-9][a-z0-9._-]*\.jpg$/i.test(p.thumb)) {
+          return {
+            kind: "paper", day: p.day, time: PP.dayTime(p.day), tie: Number(p.created) || 0,
+            title: String(p.title || "Untitled"), href: href, facts: paperFacts(Number(p.frames), Number(p.took)),
+            notes: paperNotes(p), voice: !!p.voice, img: "paper/" + p.thumb, w: Number(p.w) || 4, h: Number(p.h) || 3
+          };
+        }
+        // Otherwise open the piece itself and read them from there.
+        return getJson("paper/" + p.file).then(function (d) {
+          if (!PP.isPiece(d)) return null;
+          d = PP.clean(d);
+          return {
+            kind: "paper", day: d.day, time: PP.dayTime(d.day), tie: d.created,
+            title: d.title || "Untitled", href: href, facts: paperFacts(d.frames.length, d.took),
+            notes: paperNotes(d), voice: !!d.voice, img: d.frames[d.frames.length - 1], w: d.w, h: d.h
+          };
+        }, function () { return null; });
+      }));
+    }, function () { return []; });
+  }
+
+  // ---------- what is saved on this device ----------
+  function mineStudio() {
+    return QA.store.list().then(function (list) {
+      return list.map(function (m) {
+        var t = m.created || m.updated || Date.now(), day = PP.dayOf(t);
+        return {
+          kind: "studio", day: day, time: PP.dayTime(day), tie: t,
+          title: m.title || "Untitled", href: "replay.html?local=" + encodeURIComponent(m.id),
+          facts: plural(m.strokes || 0, "stroke") + (m.finished ? ", finished" : ""),
+          notes: [], voice: false, img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3
+        };
+      });
+    }, function () { return []; });
+  }
+  function minePaper() {
+    return PP.store.list().then(function (list) {
+      return list.map(function (m) {
+        return {
+          kind: "paper", day: m.day, time: PP.dayTime(m.day), tie: m.created || 0,
+          title: m.title || "Untitled", href: "paper-replay.html?local=" + encodeURIComponent(m.id),
+          facts: paperFacts(m.frames, m.took), notes: paperNotes(m), voice: !!m.voice,
+          img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3
+        };
+      });
+    }, function () { return []; });
+  }
+
+  function load(which) {
+    if (cache[which]) return Promise.resolve(cache[which]);
+    var parts = which === "aj" ? [ajStudio(), ajPaper()] : [mineStudio(), minePaper()];
+    return Promise.all(parts).then(function (r) {
+      var all = r[0].concat(r[1]).filter(Boolean);
+      if (which === "aj") cache.aj = all;   // "mine" is read fresh each time: it can change in another tab
+      return all;
+    });
+  }
+
+  // ---------- drawing the list ----------
+  function monthOf(day) {
+    try { return new Date(day + "T12:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" }); }
+    catch (e) { return day.slice(0, 7); }
+  }
+
+  function thumbFor(e) {
+    var a = QA.el("a", { class: "thumb", href: e.href, "aria-label": "Watch " + e.title + " being made" });
+    a.style.aspectRatio = e.w + " / " + e.h;
+    if (e.img) a.appendChild(QA.el("img", { src: e.img, alt: "", loading: "lazy" }));
+    else if (e.doc) {
+      var c = QA.el("canvas", { width: 400, height: Math.round(400 * e.h / e.w) });
+      a.appendChild(c);
+      // The finished picture, drawn one piece at a time so the page stays smooth.
+      setTimeout(function () {
+        if (!c.isConnected) return;
+        var P = QA.renderFinal(e.doc), full = QA.el("canvas", { width: e.doc.w, height: e.doc.h });
+        P.render(full.getContext("2d"));
+        c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
+        P.reset(); full.width = 0;
+      }, 300 + (drawn++) * 350);
+    }
+    return a;
+  }
+
+  function render(entries) {
+    var box = $("timeline");
+    box.textContent = ""; drawn = 0;
+    $("tlCount").textContent = entries.length ? plural(entries.length, "piece") : "";
+    $("orderBtn").hidden = entries.length < 2;
+    if (!entries.length) {
+      box.appendChild(QA.el("p", { class: "empty", text: who === "aj"
+        ? "AJ's first pieces are on their way. Every one she finishes, in the studio or on paper, will be kept here in order. The old ones stay too."
+        : "Nothing here yet. Finish a drawing in the studio or make a paper piece on the paper desk, and your own timeline starts here." }));
+      if (who === "mine") {
+        box.appendChild(QA.el("p", { class: "tl-start" }, [
+          QA.el("a", { class: "btn primary", href: "studio.html", text: "Open the studio" }), " ",
+          QA.el("a", { class: "btn", href: "paper.html", text: "Open the paper desk" })
+        ]));
+      }
+      return;
+    }
+    entries.sort(function (a, b) {
+      var d = (a.time - b.time) || (a.tie - b.tie);
+      return newestFirst ? -d : d;
+    });
+    var month = "";
+    entries.forEach(function (e) {
+      var m = monthOf(e.day);
+      if (m !== month) { month = m; box.appendChild(QA.el("h2", { class: "tl-month", text: m })); }
+      var body = QA.el("div", { class: "tl-body" }, [
+        QA.el("div", { class: "tl-top" }, [
+          QA.el("span", { class: "tag " + e.kind, text: e.kind === "paper" ? "On paper" : "In the studio" }),
+          QA.el("span", { class: "when", text: PP.fmtDay(e.day) })
+        ]),
+        QA.el("h3", null, [QA.el("a", { href: e.href, text: e.title })]),
+        QA.el("p", { class: "soft facts", text: e.facts + (e.voice ? ", with a voice note" : "") })
+      ]);
+      if (e.notes.length) {
+        var dl = QA.el("dl");
+        e.notes.forEach(function (n) { dl.appendChild(QA.el("dt", { text: n[0] })); dl.appendChild(QA.el("dd", { text: n[1] })); });
+        body.appendChild(dl);
+      }
+      box.appendChild(QA.el("article", { class: "tl-item" }, [thumbFor(e), body]));
+    });
+  }
+
+  function refresh() {
+    $("tabAJ").setAttribute("aria-pressed", who === "aj" ? "true" : "false");
+    $("tabMine").setAttribute("aria-pressed", who === "mine" ? "true" : "false");
+    $("orderBtn").textContent = newestFirst ? "Oldest first" : "Newest first";
+    var asked = who;
+    load(who).then(function (entries) { if (asked === who) render(entries.slice()); });
+  }
+
+  $("tabAJ").addEventListener("click", function () { who = "aj"; refresh(); });
+  $("tabMine").addEventListener("click", function () { who = "mine"; refresh(); });
+  $("orderBtn").addEventListener("click", function () { newestFirst = !newestFirst; refresh(); });
+
+  if (new URLSearchParams(location.search).get("who") === "mine") who = "mine";
+  refresh();
+})();

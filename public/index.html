@@ -16,6 +16,8 @@
     <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
     <span class="byline">by AJ</span>
     <span class="spacer"></span>
+    <a class="navlink" href="timeline.html" data-switch="paper">Timeline</a>
+    <a class="navlink" href="paper.html" data-switch="paper">Paper desk</a>
     <a class="btn primary" href="studio.html">Open the studio</a>
     <details class="settings">
       <summary class="btn">Settings</summary>
@@ -64,6 +66,17 @@
     <div class="grid" id="gallery"></div>
   </section>
 
+  <section class="section" aria-labelledby="paperH" data-switch="paper">
+    <div class="section-head">
+      <h2 id="paperH">From the paper desk</h2>
+      <span class="soft">Drawn on paper, filmed from above.</span>
+      <span class="spacer"></span>
+      <a class="btn small" href="timeline.html">See the timeline</a>
+      <a class="btn small" href="paper.html">Open the paper desk</a>
+    </div>
+    <div class="grid" id="paperGallery"></div>
+  </section>
+
   <section class="section" aria-labelledby="mineH">
     <div class="section-head">
       <h2 id="mineH">My sketchbook</h2>
@@ -83,6 +96,7 @@
 <script src="js/engine.js"></script>
 <script src="js/prompts.js"></script>
 <script src="js/demo.js"></script>
+<script src="js/paper.js"></script>
 <script src="js/home.js"></script>
 </body>
 </html>

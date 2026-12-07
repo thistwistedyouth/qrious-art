@@ -18,6 +18,12 @@ It is a plain website: no build step, no sign-up, no server code. The site is th
 | `public/css/site.css` | All the styling, including the four looks (night, day, magic, neon) |
 | `public/img/egg-0.svg` to `egg-5.svg` | The egg at each stage. Replace them with AJ's own drawings, same names. |
 | `public/art/` | AJ's published studio drawings |
+| `public/paper.html` + `js/paper-desk.js` | The paper desk: a video or photos of a paper drawing become a timelapse with notes and a voice note |
+| `public/paper-replay.html` + `js/paper-replay.js` | Watching a paper piece |
+| `public/timeline.html` + `js/timeline.js` | The timeline: every piece in date order, studio and paper together |
+| `public/js/paper.js` | What a paper piece is, its player, and saving paper pieces on the device |
+| `public/paper/` | AJ's published paper pieces |
+| `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
 
 ## How the site gets onto qriousart.com
@@ -29,19 +35,24 @@ Every save to the `main` branch on GitHub runs the checks (`tools/check.sh`) and
 1. Draw it in the studio.
 2. Choose **More**, then **Download drawing file**. You get a file ending in `.qriousart.json`.
 3. On GitHub, open the folder `public/art`, choose **Add file**, then **Upload files**, and drop the file in.
-4. Add a line for it in `public/art/index.json` (the pencil button on GitHub edits it). The first piece in the list is the one the sketchbook draws first:
+4. Save (the green **Commit changes** button). The site uploads itself in a minute or two, and the new drawing goes to the front: it is the one the sketchbook draws first.
 
-```json
-{
-  "pieces": [
-    { "file": "my-first-face.qriousart.json", "title": "My first face", "date": "December 2026" }
-  ]
-}
-```
+That is all. The list of drawings (`public/art/index.json`) is filled in for you. To change a title, the date shown or the order, edit that list with the pencil button on GitHub: lines already in it are left as you wrote them.
 
-5. Save. The site uploads itself in a minute or two.
+File names may use letters, numbers, dots, dashes and underscores only.
 
-File names may use letters, numbers, dots, dashes and underscores only. If a file is in the folder but not in the list, or the other way round, the checks stop the upload and say which.
+## How AJ puts a paper drawing on the site
+
+1. Film the drawing from above (hands and paper only), or take photos as it grows.
+2. On the site, open **Paper desk**, choose the video or the photos, fill in the notes, record a voice note if she wants one.
+3. Choose **Download paper file**. You get a file ending in `.qriouspaper.json`.
+4. On GitHub, open the folder `public/paper`, choose **Add file**, then **Upload files**, drop the file in, and save.
+
+It then shows on the front page under "From the paper desk" and on the timeline, by its date.
+
+## Turning a part off
+
+Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home.
 
 ## The egg
 

@@ -114,6 +114,36 @@
       playHero(0);
     });
 
+  // ---------- AJ's paper pieces (the paper folder) ----------
+  (function () {
+    var box = $("paperGallery"), PP = QA.paper;
+    if (!box || !PP || !QA.isOn("paper")) return;
+    function none() {
+      box.textContent = "";
+      box.appendChild(QA.el("p", { class: "empty", text: "AJ's paper drawings will be shown here as timelapses. Got one of your own? The paper desk turns a video of it into one." }));
+    }
+    fetch("paper/index.json").then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); }).then(function (j) {
+      var list = (j && Array.isArray(j.pieces) ? j.pieces : []).filter(function (p) { return p && PP.okFile(p.file); });
+      if (!list.length) { none(); return; }
+      box.textContent = "";
+      list.forEach(function (p) {
+        var href = "paper-replay.html?paper=" + encodeURIComponent(p.file);
+        var thumb = QA.el("a", { class: "thumb", href: href, "aria-label": "Watch " + (p.title || "this paper piece") + " being drawn" });
+        if (p.w > 0 && p.h > 0) thumb.style.aspectRatio = Number(p.w) + " / " + Number(p.h);
+        if (typeof p.thumb === "string" && /^[a-z0-9][a-z0-9._-]*\.jpg$/i.test(p.thumb)) {
+          thumb.appendChild(QA.el("img", { src: "paper/" + p.thumb, alt: "", loading: "lazy" }));
+        }
+        box.appendChild(QA.el("div", { class: "piece" }, [
+          thumb,
+          QA.el("div", { class: "meta" }, [
+            QA.el("div", { class: "name", text: String(p.title || "Untitled") }),
+            QA.el("div", { class: "when", text: PP.fmtDay(p.day) || String(p.date || "") })
+          ])
+        ]));
+      });
+    }).catch(none);
+  })();
+
   // ---------- my sketchbook (this device) ----------
   function buildMine() {
     var box = $("mine");
