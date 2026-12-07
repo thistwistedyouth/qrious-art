@@ -222,10 +222,13 @@
   // ---------- the painting: paper, layers, undo ----------
   var SNAP_EVERY = 16, SNAP_MAX = 6;
 
-  function Painting(meta) {
+  // lite: for the pad stage, where four drawings replay at once. A lite Painting keeps no paper of its own
+  // (it is only ever drawn with drawInk) and fewer snapshots, so it needs about half the memory.
+  function Painting(meta, lite) {
     this.meta = meta;   // the drawing itself: the doodle trail reads its stamps from here
+    this.lite = !!lite;
     this.w = meta.w; this.h = meta.h;
-    this.paper = paperCanvas(this.w, this.h, meta.paper);
+    this.paper = this.lite ? null : paperCanvas(this.w, this.h, meta.paper);
     this.grain = grainCanvas(this.w, this.h);
     this.buffer = makeCanvas(this.w, this.h); this.bctx = this.buffer.getContext("2d");
     this.tmp = makeCanvas(this.w, this.h); this.tctx = this.tmp.getContext("2d");
@@ -254,7 +257,7 @@
     var c = makeCanvas(this.w, this.h);
     c.getContext("2d").drawImage(layer.canvas, 0, 0);
     this.snaps.push({ id: layer.id, n: layer.n, canvas: c });
-    while (this.snaps.length > SNAP_MAX) freeCanvas(this.snaps.shift().canvas);
+    while (this.snaps.length > (this.lite ? 2 : SNAP_MAX)) freeCanvas(this.snaps.shift().canvas);
   };
   Painting.prototype._dropSnaps = function (id, above) {
     this.snaps = this.snaps.filter(function (s) {
@@ -398,12 +401,31 @@
     }
   };
 
-  // The same, with no paper behind it: only what was drawn. The ghost lines of a lesson are made from this.
+  // Lays what was drawn, with no paper, on top of whatever the canvas already shows, at the canvas's own
+  // scale, place and strength. A stroke that is still being drawn is included. The pad stage mixes with this.
+  Painting.prototype.drawInk = function (ctx) {
+    var L = this.live;
+    for (var i = 0; i < this.layers.length; i++) {
+      var layer = this.layers[i];
+      if (!this.isVisible(layer.id)) continue;
+      if (L && L.layer === layer && L.op.tool !== "eraser") {
+        var T = QA.TOOLS[L.op.tool], t = this.tctx;
+        t.globalAlpha = 1; t.globalCompositeOperation = "copy";
+        t.drawImage(layer.canvas, 0, 0);
+        t.globalAlpha = T.alpha; t.globalCompositeOperation = T.blend;
+        t.drawImage(this.buffer, 0, 0);
+        ctx.drawImage(this.tmp, 0, 0);
+      } else {
+        ctx.drawImage(layer.canvas, 0, 0);
+      }
+    }
+  };
+  // The same, on a cleared canvas the size of the drawing. The ghost lines of a lesson are made from this.
   Painting.prototype.renderInk = function (ctx) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     ctx.clearRect(0, 0, this.w, this.h);
-    for (var i = 0; i < this.layers.length; i++) if (this.isVisible(this.layers[i].id)) ctx.drawImage(this.layers[i].canvas, 0, 0);
+    this.drawInk(ctx);
   };
   // Gives back all the memory. The Painting cannot be used afterwards.
   Painting.prototype.free = function () {
@@ -414,6 +436,7 @@
   };
 
   QA.Painting = Painting;
+  QA.paperCanvas = paperCanvas;   // a sheet of one of the papers, any size (the pad stage uses it)
 
   QA.newDoc = function (shape, paper, title, prompt) {
     var s = QA.SHAPES[shape] || QA.SHAPES.landscape, now = Date.now();
@@ -460,17 +483,19 @@
   // ---------- replay ----------
   function Player(doc, canvas, opts) {
     opts = opts || {};
-    this.doc = doc; this.canvas = canvas;
-    canvas.width = doc.w; canvas.height = doc.h;
-    this.ctx = canvas.getContext("2d");
-    this.P = new Painting(doc);
+    // With no canvas the Player only keeps time and draws nothing itself: whoever made it reads player.P
+    // (a lite Painting) and draws it where it likes. The pad stage does this.
+    this.doc = doc; this.canvas = canvas || null; this.ctx = null;
+    if (canvas) { canvas.width = doc.w; canvas.height = doc.h; this.ctx = canvas.getContext("2d"); }
+    this.P = new Painting(doc, !canvas);
     this.tl = QA.timeline(doc.log);
     this.skip = !!opts.skip; this.speed = opts.speed || 1; this.sound = !!opts.sound;
     this.onframe = opts.onframe || null; this.onend = opts.onend || null;
     this._zero();
     this.playing = false; this._raf = 0; this._last = 0;
-    this.P.render(this.ctx);
+    this._show();
   }
+  Player.prototype._show = function () { if (this.ctx) this.P.render(this.ctx); };
   Player.prototype._zero = function () { this.i = 0; this.clock = 0; this.inStroke = false; this.pi = 0; this.pt = 0; this.ended = false; };
   Player.prototype._key = function () { return this.skip ? "ts" : "tk"; };
   Player.prototype.duration = function () { return this.skip ? this.tl.totalSkip : this.tl.totalKeep; };
@@ -510,7 +535,7 @@
     if (!this.playing) return;
     var dt = Math.min(250, now - this._last); this._last = now;
     this._advance(this.clock + dt * this.speed);
-    this.P.render(this.ctx);
+    this._show();
     if (this.onframe) this.onframe(this);
     if (this.ended) {
       this.playing = false; QA.sound.stop();
@@ -534,7 +559,7 @@
     time = Math.max(0, Math.min(time, this.duration()));
     if (time < this.clock || this.ended) { this.P.reset(); this._zero(); }
     this._advance(time, true);
-    this.P.render(this.ctx);
+    this._show();
     if (this.onframe) this.onframe(this);
   };
   Player.prototype.setSpeed = function (s) { this.speed = s; if (s > 4) QA.sound.stop(); };

@@ -3,10 +3,15 @@
 ## Now (7 Dec 2026)
 LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), and step cards and drawing along (behind the switch `lessons`; `docs/PLAN.md` says what they do). Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
 
+BUILT, NOT YET LIVE: the pad stage, first part, on the branch `pad-stage` (`docs/PLAN.md` says what it does). Behind the switch `pads`. It goes live when that branch is saved to `main`, which waits for Clive's yes.
+
 ## Next
-1. The pad stage (`docs/PLAN.md`, step 4).
+1. Clive says yes, and `pad-stage` goes onto `main`.
+2. The podcast player (`docs/PLAN.md`, step 5), or the second part of the pad stage. Clive or AJ chooses.
 
 ## Waiting for Clive or AJ
+- The yes for the pad stage to go live.
+- Which comes next: the podcast player, or more for the pads (shatter, paper pieces, words and sounds on a pad).
 - AJ's first lesson, on shading and light. Until then the example egg stands in, with captions a session wrote.
 - GO FAST or SAFE? A session chose GO FAST for plain pages (`CLAUDE.md`, "The mode"), but has asked before each go-live so far. If GO FAST is right, say so and sessions will save straight to `main`.
 - The list "Decided by a session" at the foot of `DECISIONS.md`: overrule anything there.
@@ -32,7 +37,17 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - A drawing with step cards dropped into `public/art/`: listed under "Draw along", opened, drawn along with (the test drawing was removed again). A drawing with no step cards still shows the site's own cuts.
 - The switch `lessons` set to off: the links went and the pages sent the visitor home.
 
+## Tried on 7 Dec 2026, in a test browser (the pad stage)
+- Three drawings on three pads, drawing at once and mixing on the stage; strength down to nothing and back; speed; From the start; Empty the pad; the keys 1 to 4; Stop all.
+- The mirror, and the kaleidoscope with 8 and 12 pieces, turning and still.
+- "Start again at the end" on and off. The set-up coming back after leaving the page.
+- A drawing with an undo in it replayed on a pad: its picture at the end was the same, dot for dot, as the ordinary replay. The ordinary replay was checked again too, after the engine change.
+- NOT tried: four long real drawings at once on a tablet. That is the test that matters for speed and memory.
+
 ## Known issues
+- THE PAD STAGE ON A TABLET IS UNTESTED. Four big drawings replay at once. It was built to use about half the memory of four ordinary replays, but only a real tablet will say if it is smooth.
+- A pad plays with the pauses skipped and makes no sound.
+- On the pad stage a drawing with several layers shows its lower layers through its upper ones when its strength is turned down.
 - On a phone the lesson bar in the studio takes about a third of the screen. It is made for a tablet or a computer.
 - The step cards of a very long drawing (thousands of strokes) take a few seconds to draw their pictures.
 - The site's own cuts are a first guess (a five second pause, or a change of tool). Nobody has tried them on a real drawing by AJ yet.
@@ -51,6 +66,7 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - The formats are at the top of `public/js/engine.js` (a drawing, and since 7 Dec the doodle trail, step cards and "along"), `public/js/paper.js` (a paper piece) and `public/js/doodles.js` (a doodle). Add to them, never change what is there.
 - On a device: drawings are in the browser store `qriousart`, paper pieces in `qriousart-paper`, doodles in `qa-doodles` and the chosen trail in `qa-trail` (both small, in the browser's simple storage).
 - A changed doodle gets a new id, so a drawing that used the old one never changes.
+- The pads use a replay that keeps time but draws nothing itself (`new QA.Player(doc, null, ...)`, `public/js/engine.js`); the stage reads `player.P` and lays it down with `drawInk`. The set-up is kept in `qa-pads` in the browser's simple storage.
 - Step cards never touch the strokes: they are a list of places in the recording, with words. The ghost choice is kept in `qa-ghost` in the browser's simple storage.
 - The lists (`art/index.json` and the others) are now asked for afresh on every visit, so a browser cannot show an old list after AJ adds a piece.
 - `public/.htaccess` tells browsers to check pages and lists with the server on every visit (7 Dec 2026, Clive said yes). Before that, a visitor's own browser could go on showing an old page after a save; a browser that visited before that day may still do so for a short while. If the site ever shows an error 500 straight after a change to that file, take the new lines out again.

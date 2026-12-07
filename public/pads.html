@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The pad stage · QriousArt</title>
+<meta name="description" content="A DJ, but with drawings. Four pads each play a drawing being drawn, mixed on one stage, with a mirror and a kaleidoscope.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <a class="navlink" href="timeline.html" data-switch="paper">Timeline</a>
+    <a class="navlink" href="paper.html" data-switch="paper">Paper desk</a>
+    <a class="navlink" href="doodles.html" data-switch="doodles">Doodles</a>
+    <a class="btn primary" href="studio.html">Open the studio</a>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="desk-head">
+    <h1>The pad stage</h1>
+    <p class="lead">A DJ, but with drawings. Put a drawing on each pad, tap a pad to set it drawing, and mix them on the stage. Then try the mirror and the kaleidoscope.</p>
+  </section>
+
+  <div class="stage-frame">
+    <canvas id="stage" width="1280" height="960" role="img" aria-label="The stage: the drawings on the pads, mixed together"></canvas>
+  </div>
+
+  <div class="fx-bar">
+    <div class="seg" role="group" aria-label="Effect">
+      <button class="btn" type="button" data-fx="plain" aria-pressed="true">Plain</button>
+      <button class="btn" type="button" data-fx="mirror" aria-pressed="false">Mirror</button>
+      <button class="btn" type="button" data-fx="kaleido" aria-pressed="false">Kaleidoscope</button>
+    </div>
+    <label for="slices" id="slicesRow" hidden>Pieces
+      <select id="slices">
+        <option value="6">6</option>
+        <option value="8">8</option>
+        <option value="12">12</option>
+        <option value="16">16</option>
+      </select>
+    </label>
+    <label for="turn" id="turnRow" hidden><input id="turn" type="checkbox"> Turn slowly</label>
+    <label for="stagePaper">Paper <select id="stagePaper"></select></label>
+    <label for="loop"><input id="loop" type="checkbox" checked> Start again at the end</label>
+    <span class="spacer"></span>
+    <button class="btn small" id="stopAll" type="button">Stop all</button>
+    <button class="btn small" id="pngBtn" type="button">Download picture</button>
+  </div>
+
+  <div class="pads" id="pads"></div>
+  <p class="soft small" style="margin:10px 0 0">On a keyboard, the keys 1 to 4 play and stop the pads. Nothing here leaves your device.</p>
+
+  <footer class="foot">
+    <p>The pads play drawings from your own sketchbook and AJ's gallery. Your set-up is remembered on this device only.</p>
+  </footer>
+</main>
+
+<dialog id="pickDlg" aria-labelledby="pickH">
+  <h2 id="pickH">Choose a drawing</h2>
+  <div id="pickBody"></div>
+  <div class="dlg-acts">
+    <button class="btn" id="pickCancel" type="button">Cancel</button>
+  </div>
+</dialog>
+
+<script src="js/engine.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/steps.js"></script>
+<script src="js/pads.js"></script>
+</body>
+</html>
