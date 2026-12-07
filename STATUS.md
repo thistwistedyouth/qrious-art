@@ -1,16 +1,12 @@
 # Status
 
 ## Now (7 Dec 2026)
-LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, and the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`). Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
-
-BUILT, NOT YET LIVE: step cards and drawing along, on the branch `step-cards` (`docs/PLAN.md` says what it does). Behind the switch `lessons`. It goes live when that branch is saved to `main`, which waits for Clive's yes.
+LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), and step cards and drawing along (behind the switch `lessons`; `docs/PLAN.md` says what they do). Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
 
 ## Next
-1. Clive says yes, and `step-cards` goes onto `main`.
-2. The pad stage (`docs/PLAN.md`, step 4).
+1. The pad stage (`docs/PLAN.md`, step 4).
 
 ## Waiting for Clive or AJ
-- The yes for step cards and drawing along to go live.
 - AJ's first lesson, on shading and light. Until then the example egg stands in, with captions a session wrote.
 - GO FAST or SAFE? A session chose GO FAST for plain pages (`CLAUDE.md`, "The mode"), but has asked before each go-live so far. If GO FAST is right, say so and sessions will save straight to `main`.
 - The list "Decided by a session" at the foot of `DECISIONS.md`: overrule anything there.
@@ -57,6 +53,6 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - A changed doodle gets a new id, so a drawing that used the old one never changes.
 - Step cards never touch the strokes: they are a list of places in the recording, with words. The ghost choice is kept in `qa-ghost` in the browser's simple storage.
 - The lists (`art/index.json` and the others) are now asked for afresh on every visit, so a browser cannot show an old list after AJ adds a piece.
-- The branches `first-upload` and `tiny-doodle` on GitHub are both already on `main` and are no longer needed.
+- The branches `first-upload`, `tiny-doodle` and `step-cards` on GitHub are all already on `main` and are no longer needed.
 - After a save, look at the live site in a browser, not only at the green tick: the tick on 7 Dec was green while the Doodles page was broken.
 - No `docs/MAP.md` yet. The README's table is the map for now.

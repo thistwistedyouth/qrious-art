@@ -15,6 +15,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, start it": the tiny-doodle tool (7 Dec 2026).
 - "Yes, go live": the tiny-doodle tool went onto qriousart.com on 7 Dec 2026.
 - "Yes, start it": step cards and the first lesson (7 Dec 2026).
+- "Yes, go live": step cards and drawing along went onto qriousart.com on 7 Dec 2026.
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
 The questions are `docs/artist-questions.html`. What she chose:
@@ -59,5 +60,5 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 7 Dec 2026: "Show me" covers the paper while it plays one step, in at most about 12 seconds, then gives the paper back. A tap on the paper stops it.
 - 7 Dec 2026: the first lesson, shading and light, is the example egg with seven captions written by a session, labelled as an example made by code. AJ's own words replace it when her lesson is dropped in.
 - 7 Dec 2026: there is no "Lessons" link in the header. The way in is the "Draw along" section on the front page and the "Step cards" button on a replay.
-- 7 Dec 2026: step cards were built on the branch `step-cards` and wait for Clive's yes before they go onto the live site.
+- 7 Dec 2026: step cards were built on the branch `step-cards` and waited for Clive's yes before they went onto the live site.
 - 7 Dec 2026: the upload puts the save's number on the end of every script and style address (`tools/stamp.sh`), because the server's speed copy handed out old scripts after the tiny-doodle save. The server's own settings were left alone.
