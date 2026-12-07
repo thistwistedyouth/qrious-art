@@ -6,6 +6,10 @@
  * Added 7 Dec 2026, the doodle trail: a stroke with tool "trail" also carries d:[doodle ids], and the drawing
  *   carries stamps:{id:{lines:[{w, p:[x,y,...]}]}}, each doodle drawn in a square 1000 across. The doodles a
  *   drawing uses travel inside it, so it replays anywhere. A drawing with no trail strokes has no "stamps".
+ * Added 7 Dec 2026, step cards: a drawing may carry steps:[{at, cap}], one for each step, in order. "at" is the
+ *   place in the log where the step begins (the first is 0) and "cap" is its caption. No "steps" means none saved.
+ *   A drawing made by drawing along with a lesson carries along:{kind:"demo"|"art"|"local", ref, title, step}:
+ *   which lesson it follows and the step the learner is on. Neither changes how a drawing replays.
  * The same code draws a step in the studio and in a replay, so a replay is always exact.
  */
 (function () {
@@ -392,6 +396,21 @@
         ctx.drawImage(layer.canvas, 0, 0);
       }
     }
+  };
+
+  // The same, with no paper behind it: only what was drawn. The ghost lines of a lesson are made from this.
+  Painting.prototype.renderInk = function (ctx) {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    ctx.clearRect(0, 0, this.w, this.h);
+    for (var i = 0; i < this.layers.length; i++) if (this.isVisible(this.layers[i].id)) ctx.drawImage(this.layers[i].canvas, 0, 0);
+  };
+  // Gives back all the memory. The Painting cannot be used afterwards.
+  Painting.prototype.free = function () {
+    this.layers.forEach(function (l) { freeCanvas(l.canvas); });
+    this.snaps.forEach(function (s) { freeCanvas(s.canvas); });
+    this.layers = []; this.snaps = []; this.active = []; this.redo = []; this.live = null;
+    freeCanvas(this.paper); freeCanvas(this.grain); freeCanvas(this.buffer); freeCanvas(this.tmp);
   };
 
   QA.Painting = Painting;

@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step by step · QriousArt</title>
+<meta name="description" content="A drawing shown step by step. Read the cards, then draw along with the lines shown as a faint ghost.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <a class="navlink" href="timeline.html" data-switch="paper">Timeline</a>
+    <a class="navlink" href="paper.html" data-switch="paper">Paper desk</a>
+    <a class="navlink" href="doodles.html" data-switch="doodles">Doodles</a>
+    <a class="btn primary" href="studio.html">Open the studio</a>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="desk-head">
+    <h1 id="lTitle">Step by step</h1>
+    <p class="lead" id="lBy"></p>
+    <div class="choose-row" id="lActs" style="margin-top:14px" hidden>
+      <a class="btn primary" id="alongBtn" href="studio.html">Draw along</a>
+      <a class="btn" id="watchBtn" href="replay.html">Watch it being drawn</a>
+      <a class="btn" id="editBtn" href="steps.html" hidden>Change the step cards</a>
+    </div>
+    <p class="soft small" id="lNote" style="margin:12px 0 0" hidden></p>
+  </section>
+
+  <div class="grid step-grid" id="cards"></div>
+
+  <footer class="foot">
+    <p>Draw along and your drawing stays on your device, like every drawing made here.</p>
+  </footer>
+</main>
+
+<script src="js/engine.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/steps.js"></script>
+<script src="js/lesson.js"></script>
+</body>
+</html>

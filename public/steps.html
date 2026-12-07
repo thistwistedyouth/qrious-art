@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Step cards · QriousArt</title>
+<meta name="description" content="Turn a drawing into step cards: move the cuts, add a few words to each step, and anyone can draw along.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <a class="navlink" href="timeline.html" data-switch="paper">Timeline</a>
+    <a class="navlink" href="paper.html" data-switch="paper">Paper desk</a>
+    <a class="navlink" href="doodles.html" data-switch="doodles">Doodles</a>
+    <a class="btn primary" href="studio.html">Open the studio</a>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="desk-head">
+    <h1>Step cards</h1>
+    <p class="lead" id="sLead">The site cuts a drawing into steps, wherever the pencil paused or the tool changed. Join steps, cut one in two, move where a step ends, and say in a few words what to do. Then anyone can draw along.</p>
+    <div class="choose-row" id="sActs" style="margin-top:14px" hidden>
+      <a class="btn primary" id="seeBtn" href="lesson.html">See it as a lesson</a>
+      <button class="btn" id="fileBtn" type="button">Download the drawing file</button>
+      <button class="btn" id="againBtn" type="button">Let the site cut it again</button>
+      <span class="soft small" id="sState" role="status" style="align-self:center"></span>
+    </div>
+  </section>
+
+  <div class="grid step-grid" id="cards"></div>
+
+  <footer class="foot">
+    <p>Step cards are kept inside the drawing, on your device. The drawing file you download carries them with it.</p>
+  </footer>
+</main>
+
+<script src="js/engine.js"></script>
+<script src="js/steps.js"></script>
+<script src="js/steps-desk.js"></script>
+</body>
+</html>

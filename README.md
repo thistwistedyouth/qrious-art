@@ -26,6 +26,9 @@ It is a plain website: no build step, no sign-up, no server code. The site is th
 | `public/doodles.html` + `js/doodle-desk.js` | The doodle desk: draw tiny doodles and keep them on the device |
 | `public/js/doodles.js` | What a doodle is, the starter doodles, and reading AJ's published ones |
 | `public/doodles/` | AJ's published doodles: her brush stamps and her drawings of the egg |
+| `public/lesson.html` + `js/lesson.js` | A drawing shown as step cards, with the way in to drawing along |
+| `public/steps.html` + `js/steps-desk.js` | The step card maker: move the cuts in a drawing and add words to each step |
+| `public/js/steps.js` | What step cards are, the site's own cuts, the pictures on the cards and the ghost lines |
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
 | `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
@@ -44,6 +47,18 @@ Every save to the `main` branch on GitHub runs the checks (`tools/check.sh`) and
 That is all. The list of drawings (`public/art/index.json`) is filled in for you. To change a title, the date shown or the order, edit that list with the pencil button on GitHub: lines already in it are left as you wrote them.
 
 File names may use letters, numbers, dots, dashes and underscores only.
+
+## How AJ makes a lesson
+
+A lesson is a studio drawing with step cards inside it. Nothing else is needed.
+
+1. Draw the picture in the studio, the way she wants it taught. Pause between the parts: the site cuts a new step wherever the pencil rests for five seconds or the tool changes.
+2. On the front page, in **My sketchbook**, press **Step cards** on that drawing.
+3. Tidy the steps: **Join with the step before**, **Cut in two**, **End a stroke sooner** or **later**. Write a few words for each step.
+4. Press **See it as a lesson**, then **Draw along**, to try it the way a learner will.
+5. Back on the step cards page, press **Download the drawing file**, and put that file in `public/art` on GitHub, exactly like any drawing.
+
+It then shows on the front page under "Draw along" as well as in the gallery. Until the first one is there, the example egg stands in, labelled as an example made by code.
 
 ## How AJ puts a paper drawing on the site
 

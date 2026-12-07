@@ -14,6 +14,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, go live": the first version, the paper desk and the timeline went onto qriousart.com on 7 Dec 2026.
 - "Yes, start it": the tiny-doodle tool (7 Dec 2026).
 - "Yes, go live": the tiny-doodle tool went onto qriousart.com on 7 Dec 2026.
+- "Yes, start it": step cards and the first lesson (7 Dec 2026).
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
 The questions are `docs/artist-questions.html`. What she chose:
@@ -51,4 +52,12 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 7 Dec 2026: the creature on the front page is AJ's published egg only. A visitor's own egg doodles do not replace it.
 - 7 Dec 2026: sticker reactions are not built, because they need the server. They wait with the class wall.
 - 7 Dec 2026: the tiny-doodle tool was built on the branch `tiny-doodle` and waited for Clive's yes before it went onto the live site.
+- 7 Dec 2026 (step cards): a pause is five seconds with the pencil up. The site cuts at a pause or a change of tool, at most 12 steps by itself; AJ can have up to 24.
+- 7 Dec 2026: a lesson is not a new kind of file. It is a studio drawing that carries step cards, published the same way as any drawing.
+- 7 Dec 2026: any drawing can be seen as step cards, with the site's own cuts if it has none saved, and anyone can draw along with any drawing, their own included.
+- 7 Dec 2026: the ghost is blue by default, like an artist's blue pencil, so it is never mistaken for the learner's own lines. The step being drawn shows strongly, earlier steps faintly.
+- 7 Dec 2026: "Show me" covers the paper while it plays one step, in at most about 12 seconds, then gives the paper back. A tap on the paper stops it.
+- 7 Dec 2026: the first lesson, shading and light, is the example egg with seven captions written by a session, labelled as an example made by code. AJ's own words replace it when her lesson is dropped in.
+- 7 Dec 2026: there is no "Lessons" link in the header. The way in is the "Draw along" section on the front page and the "Step cards" button on a replay.
+- 7 Dec 2026: step cards were built on the branch `step-cards` and wait for Clive's yes before they go onto the live site.
 - 7 Dec 2026: the upload puts the save's number on the end of every script and style address (`tools/stamp.sh`), because the server's speed copy handed out old scripts after the tiny-doodle save. The server's own settings were left alone.

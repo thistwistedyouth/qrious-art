@@ -10,7 +10,7 @@
 
   var who = "aj", newestFirst = true, cache = { aj: null, mine: null }, drawn = 0;
 
-  function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
+  function getJson(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
   function listOf(j) { return j && Array.isArray(j.pieces) ? j.pieces : []; }
   function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 

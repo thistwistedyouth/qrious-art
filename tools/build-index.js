@@ -3,7 +3,8 @@
 // GitHub runs it before every upload (.github/workflows/publish.yml). Run it here too after adding a piece.
 //
 // public/art/    Any *.qriousart.json that has no line in index.json gets one, at the front (newest first).
-//                Lines already there keep their place, title and date. Each line gains a "day" for the timeline.
+//                Lines already there keep their place, title and date. Each line gains a "day" for the timeline,
+//                and "steps" (how many) when the drawing carries step cards, which makes it a lesson.
 // public/paper/  index.json is made afresh from every *.qriouspaper.json, newest first, with the notes and a
 //                small picture (<name>.thumb.jpg, the last picture of the piece) so lists never open the big file.
 'use strict';
@@ -26,6 +27,19 @@ function monthYear(ts) { return new Date(ts).toLocaleDateString('en-GB', { month
 function isDay(s) { return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(Date.parse(s + 'T12:00:00Z')); }
 function text(v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max); }
 
+// How many step cards a drawing carries, counted the way the site reads them (public/js/steps.js, clean).
+function stepCount(doc) {
+  if (!doc || !Array.isArray(doc.steps) || !Array.isArray(doc.log)) return 0;
+  let n = 0, last = -1;
+  for (const s of doc.steps) {
+    const at = s ? Math.round(Number(s.at)) : NaN;
+    if (!(at >= 0) || at >= doc.log.length || at <= last) continue;
+    last = n ? at : 0; n++;
+    if (n >= 24) break;
+  }
+  return n;
+}
+
 // ---------------------------------------------------------------- the studio drawings
 (function art() {
   const dir = path.join(root, 'art'), indexFile = path.join(dir, 'index.json');
@@ -47,8 +61,13 @@ function text(v, max) { return String(v == null ? '' : v).replace(/\s+/g, ' ').t
   fresh.sort((a, b) => b.made - a.made);
   index.pieces = fresh.map(f => f.line).concat(index.pieces);
   for (const p of index.pieces) {
-    if (!p || isDay(p.day) || typeof p.file !== 'string') continue;
-    try { const doc = read(path.join(dir, p.file)); if (doc && Number(doc.created)) p.day = dayOf(Number(doc.created)); } catch (e) {}
+    if (!p || typeof p.file !== 'string') continue;
+    let doc = null;
+    try { doc = read(path.join(dir, p.file)); } catch (e) { continue; }
+    if (!isDay(p.day) && doc && Number(doc.created)) p.day = dayOf(Number(doc.created));
+    // A piece that carries step cards is a lesson: the front page lists it under "Draw along".
+    const n = stepCount(doc);
+    if (n) p.steps = n; else delete p.steps;
   }
   const changed = writeIfChanged(indexFile, JSON.stringify(index, null, 2) + '\n');
   said.push('art: ' + index.pieces.length + ' listed' + (fresh.length ? ', ' + fresh.length + ' new' : '') + (changed ? '' : ', nothing to change'));

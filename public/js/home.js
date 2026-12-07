@@ -129,13 +129,47 @@
     });
   }
 
-  fetch("art/index.json").then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
+  // ---------- lessons: AJ's pieces that carry step cards ----------
+  // Until she publishes one, the example drawing stands in, labelled as an example.
+  function buildLessons() {
+    var box = $("lessons");
+    if (!box || !QA.steps || !QA.isOn("lessons")) return;
+    var list = pieces.filter(function (p) { return !p.demo && Number(p.steps) > 0; });
+    if (!list.length) list = [{ demo: true }];
+    box.textContent = "";
+    list.forEach(function (piece, i) {
+      var c = QA.el("canvas", { width: 400, height: 300 });
+      var href = piece.demo ? "lesson.html" : "lesson.html?art=" + encodeURIComponent(piece.file);
+      var name = QA.el("div", { class: "name", text: piece.title || "" });
+      var when = QA.el("div", { class: "when", text: piece.demo ? "An example made by code. AJ's first lesson will go here." : piece.steps + " steps" });
+      var card = QA.el("div", { class: "piece" }, [
+        QA.el("a", { class: "thumb", href: href, "aria-label": "Open this lesson" }, [c]),
+        QA.el("div", { class: "meta" }, [name, when, QA.el("div", { class: "acts" }, [QA.el("a", { class: "btn small", href: href, text: "See the steps" })])])
+      ]);
+      box.appendChild(card);
+      setTimeout(function () {
+        getDoc(piece).then(function (d) {
+          if (!name.textContent) name.textContent = d.title || "Untitled";
+          if (piece.demo) when.textContent = QA.steps.of(d).steps.length + " steps. " + when.textContent;
+          var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h });
+          P.render(full.getContext("2d"));
+          c.width = 400; c.height = Math.round(400 * d.h / d.w);
+          c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
+          c.parentNode.style.aspectRatio = d.w + " / " + d.h;
+          P.free(); full.width = 0;
+        }, function () { card.remove(); });
+      }, 900 + i * 400);
+    });
+  }
+
+  fetch("art/index.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
     .then(function (j) {
       var list = j && Array.isArray(j.pieces) ? j.pieces : [];
       pieces = list.filter(function (p) { return p && typeof p.file === "string" && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(p.file); });
     }, function () { pieces = []; })
     .then(function () {
       buildGallery();
+      buildLessons();
       if (!pieces.length) pieces = [{ demo: true }];
       playHero(0);
     });
@@ -148,7 +182,7 @@
       box.textContent = "";
       box.appendChild(QA.el("p", { class: "empty", text: "AJ's paper drawings will be shown here as timelapses. Got one of your own? The paper desk turns a video of it into one." }));
     }
-    fetch("paper/index.json").then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); }).then(function (j) {
+    fetch("paper/index.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); }).then(function (j) {
       var list = (j && Array.isArray(j.pieces) ? j.pieces : []).filter(function (p) { return p && PP.okFile(p.file); });
       if (!list.length) { none(); return; }
       box.textContent = "";
@@ -197,6 +231,7 @@
             QA.el("div", { class: "acts" }, [
               QA.el("a", { class: "btn small", href: "studio.html?id=" + encodeURIComponent(m.id), text: "Open" }),
               QA.el("a", { class: "btn small", href: "replay.html?local=" + encodeURIComponent(m.id), text: "Replay" }),
+              QA.isOn("lessons") ? QA.el("a", { class: "btn small", href: "steps.html?local=" + encodeURIComponent(m.id), text: "Step cards" }) : null,
               del
             ])
           ])

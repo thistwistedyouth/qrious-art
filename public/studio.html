@@ -19,6 +19,22 @@
   <button class="btn" id="layersBtn" type="button">Layers</button>
   <button class="btn" id="moreBtn" type="button" aria-expanded="false">More</button>
   <button class="btn primary" id="finishBtn" type="button">Finish and replay</button>
+  <div class="along" id="alongBar" hidden>
+    <strong id="alongNum"></strong>
+    <span class="along-cap" id="alongCap"></span>
+    <span class="along-acts">
+      <button class="btn small" id="alongBack" type="button">Back</button>
+      <button class="btn small" id="alongShow" type="button">Show me</button>
+      <button class="btn small primary" id="alongNext" type="button">Next step</button>
+      <label for="ghostMode" class="small">Ghost
+        <select id="ghostMode">
+          <option value="blue">Blue</option>
+          <option value="true">Its own colours</option>
+          <option value="off">Hidden</option>
+        </select>
+      </label>
+    </span>
+  </div>
 </header>
 
 <div class="work">
@@ -47,6 +63,7 @@
   <div class="stage" id="stage">
     <div class="sheet" id="sheet">
       <canvas id="view"></canvas>
+      <canvas id="ghost" hidden></canvas>
       <canvas id="guides"></canvas>
     </div>
     <div id="cursor"></div>
@@ -118,6 +135,8 @@
 <script src="js/engine.js"></script>
 <script src="js/prompts.js"></script>
 <script src="js/doodles.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/steps.js"></script>
 <script src="js/studio.js"></script>
 </body>
 </html>

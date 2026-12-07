@@ -99,7 +99,8 @@
     tag.hidden = !d.prompt; tag.textContent = d.prompt ? "Today's prompt: " + d.prompt : "";
     fit(); drawGuides(); buildLayers(); updateButtons();
     dirty = true;
-    try { history.replaceState(null, "", "studio.html?id=" + encodeURIComponent(d.id)); } catch (e) {}
+    try { history.replaceState(null, "", "studio.html?id=" + encodeURIComponent(d.id) + alongQuery(d.along)); } catch (e) {}
+    setAlong();
   }
 
   function strokeCount() {
@@ -293,6 +294,7 @@
 
   stage.addEventListener("pointerdown", function (e) {
     if (!doc) return;
+    if (A && A.show) { stopShow(); e.preventDefault(); return; }   // a tap on the paper ends "Show me"
     var role = "ignore";
     if (e.pointerType === "pen") { penSeen = true; role = drawing ? "ignore" : "draw"; }
     else if (e.pointerType === "touch") {
@@ -494,6 +496,115 @@
   });
   document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });
 
+  // ---------- drawing along with a lesson ----------
+  // The lesson's own lines lie over the paper as a ghost, one step at a time. The learner's drawing is an
+  // ordinary drawing: it carries along:{kind, ref, title, step} so it opens at the same step next time.
+  var A = null, ghost = $("ghost"), alongOn = QA.isOn("lessons") && !!QA.steps;
+  function alongQuery(a) {
+    if (!a || !alongOn) return "";
+    return "&along=" + encodeURIComponent(a.kind) + (a.ref ? "&ref=" + encodeURIComponent(a.ref) : "");
+  }
+  function ghostMode() {
+    var m = "blue";
+    try { m = localStorage.getItem("qa-ghost") || "blue"; } catch (e) {}
+    return m === "true" || m === "off" ? m : "blue";
+  }
+  function endAlong() {
+    if (A && A.show) { A.show.pause(); A.show.P.free(); }
+    A = null;
+    ghost.hidden = true; ghost.width = ghost.height = 1;
+    if (!$("alongBar").hidden) { $("alongBar").hidden = true; fit(); }
+  }
+  function setAlong() {
+    endAlong();
+    var a = doc && doc.along, mine = doc;
+    if (!alongOn || !a || typeof a.kind !== "string") return;
+    QA.steps.load({ kind: a.kind, ref: String(a.ref || "") }).then(function (L) {
+      if (doc !== mine) return;                                   // another drawing was opened meanwhile
+      var steps = QA.steps.of(L).steps;
+      if (!steps.length || L.w !== doc.w || L.h !== doc.h) return;
+      A = { doc: L, steps: steps, k: Math.max(0, Math.min(steps.length - 1, Math.round(Number(a.step)) || 0)), show: null };
+      $("ghostMode").value = ghostMode();
+      $("alongBar").hidden = false;
+      fit();
+      showStep();
+    }, function () {
+      if (doc === mine) QA.toast("The lesson this drawing follows can't be found, so there is no ghost. You can still draw.");
+    });
+  }
+  function showStep() {
+    if (!A) return;
+    var n = A.steps.length, mode = ghostMode(), cap = A.steps[A.k].cap;
+    $("alongNum").textContent = "Step " + (A.k + 1) + " of " + n;
+    $("alongCap").textContent = cap || "Follow the " + (mode === "blue" ? "blue " : "") + "ghost lines. Press Show me to watch this step being drawn.";
+    $("alongBack").disabled = A.k === 0;
+    $("alongNext").disabled = A.k >= n - 1;
+    $("alongNext").textContent = A.k >= n - 1 ? "Last step" : "Next step";
+    $("alongShow").textContent = "Show me";
+    ghost.classList.remove("showing");
+    if (mode === "off") { ghost.hidden = true; return; }
+    QA.steps.ghost(A.doc, A.steps, A.k, ghost, mode);
+    ghost.hidden = false;
+  }
+  function goStep(k) {
+    if (!A || k < 0 || k >= A.steps.length) return;
+    if (A.show) stopShow();
+    A.k = k;
+    doc.along.step = k; doc.updated = Date.now(); scheduleSave();
+    showStep();
+    if (k === A.steps.length - 1) QA.toast("The last step. When you are happy with it, press Finish and replay.");
+  }
+  // "Show me": the paper is covered for a moment by the lesson drawing this one step, then the ghost comes back.
+  function stopShow() {
+    if (!A || !A.show) return;
+    clearTimeout(A.showTimer);
+    A.show.pause(); A.show.P.free(); A.show = null;
+    showStep();
+  }
+  function showMe() {
+    if (!A) return;
+    if (A.show) { stopShow(); return; }
+    var all = QA.steps.ranges(A.doc, A.steps), R = all[A.k], next = all[A.k + 1], done = false;
+    // Stop exactly where the step ends, never a dab into the next one.
+    var stopAt = next && next.ts0 <= R.ts1 ? R.ts1 - 0.01 : R.ts1;
+    function finish() {
+      if (done || !A || !A.show) return;
+      done = true;
+      var pl = A.show;
+      pl.pause();
+      if (pl.clock > stopAt) pl.seek(stopAt);
+      A.showTimer = setTimeout(stopShow, 1100);
+    }
+    var pl = new QA.Player(A.doc, ghost, {
+      skip: true, speed: Math.max(1, (R.ts1 - R.ts0) / 12000), sound: true,
+      onframe: function (p) { if (p.clock >= stopAt) finish(); },
+      onend: finish
+    });
+    A.show = pl;
+    ghost.hidden = false; ghost.classList.add("showing");
+    $("alongShow").textContent = "Stop";
+    pl.seek(R.ts0);
+    if (!done) pl.play();
+  }
+  $("alongBack").addEventListener("click", function () { if (A) goStep(A.k - 1); });
+  $("alongNext").addEventListener("click", function () { if (A) goStep(A.k + 1); });
+  $("alongShow").addEventListener("click", showMe);
+  $("ghostMode").addEventListener("change", function (e) {
+    try { localStorage.setItem("qa-ghost", e.target.value); } catch (err) {}
+    if (A && A.show) stopShow(); else showStep();
+  });
+  // A new drawing that follows a lesson: the same shape and paper as the lesson, ready at step 1.
+  function newAlong(src) {
+    return QA.steps.load(src).then(function (L) {
+      if (!QA.steps.of(L).steps.length) throw new Error("nothing drawn");
+      var d = QA.newDoc(L.shape, L.paper, ("Draw along: " + (L.title || "a lesson")).slice(0, 60), "");
+      d.shape = L.shape || "landscape"; d.w = L.w; d.h = L.h;
+      d.along = { kind: src.kind, ref: src.ref, title: String(L.title || "").slice(0, 80), step: 0 };
+      open(d);
+      setColour(d.paper === "black" ? "#ffffff" : "#2b2b33");
+    });
+  }
+
   // ---------- new drawing ----------
   var dlg = $("newDlg");
   function buildChoices() {
@@ -547,11 +658,19 @@
   setTool("pencil"); setColour(S.color);
   requestAnimationFrame(frame);
 
-  var q = new URLSearchParams(location.search), id = q.get("id"), pi = q.get("prompt");
+  var q = new URLSearchParams(location.search), id = q.get("id"), pi = q.get("prompt"), along = q.get("along");
   if (pi !== null && QA.PROMPTS[Number(pi)]) pendingPrompt = QA.PROMPTS[Number(pi)];
+  // With a lesson in the address and no saved drawing to open, a new drawing starts on that lesson.
+  function fresh() {
+    if (!along || !alongOn || ["demo", "art", "local"].indexOf(along) === -1) { showNew(); return; }
+    newAlong({ kind: along, ref: q.get("ref") || "" }).catch(function () {
+      QA.toast("That lesson couldn't be opened. Here is a new drawing instead.");
+      showNew();
+    });
+  }
   if (id) {
     QA.store.get(id).then(function (d) {
-      if (QA.isDoc(d)) open(d); else showNew();
-    }, showNew);
-  } else showNew();
+      if (QA.isDoc(d)) open(d); else fresh();
+    }, fresh);
+  } else fresh();
 })();

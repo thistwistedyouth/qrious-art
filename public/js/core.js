@@ -31,7 +31,8 @@
   // its links are hidden on every page and its own pages send the visitor home.
   QA.SWITCHES = {
     paper: true,    // the paper desk, paper pieces and the timeline (7 Dec 2026)
-    doodles: true   // the doodle desk, the doodle trail brush, and the egg drawn from AJ's doodles (7 Dec 2026)
+    doodles: true,  // the doodle desk, the doodle trail brush, and the egg drawn from AJ's doodles (7 Dec 2026)
+    lessons: true   // step cards, the step card maker, and drawing along with a ghost in the studio (7 Dec 2026)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
   document.addEventListener("DOMContentLoaded", function () {

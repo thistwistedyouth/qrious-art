@@ -300,3 +300,15 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .doodle-choices canvas { width: 48px; height: 48px; border-radius: 6px; flex: none; }
 #trailDlg { max-width: 640px; }
 .egg-row canvas { width: 92px; height: 92px; flex: none; border-radius: 12px; background: #fbfbf8; }
+
+/* ---------- step cards and drawing along ---------- */
+.step-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); padding-bottom: 8px; }
+.step-card .cap { margin: 0; }
+.step-card textarea { min-height: 5.5em; }
+.step-card label { font-weight: 600; }
+.along { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 12px; }
+.along-cap { flex: 1 1 260px; min-width: 0; }
+.along-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.along-acts label { display: inline-flex; align-items: center; gap: 6px; }
+#ghost { pointer-events: none; opacity: .6; }
+#ghost.showing { opacity: 1; }

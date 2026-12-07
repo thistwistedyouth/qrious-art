@@ -68,7 +68,7 @@
   var pub = null;
   DD.published = function () {
     if (!pub) {
-      pub = fetch("doodles/index.json").then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
+      pub = fetch("doodles/index.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
         .then(function (j) { return DD.cleanList(j && j.doodles, 60); }, function () { return []; });
     }
     return pub;

@@ -26,10 +26,17 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - THE CREATURE: a doodle can be marked as a stage of the egg. Once AJ's are published, her egg takes the place of the picture on the front page and draws itself.
 - NOT BUILT, ON PURPOSE: stickers that visitors react with. A reaction that other people can see has to be kept on the server, which is the SAFE part and waits for Clive's yes (it belongs with the class wall, step 6, and the shared egg count). Any doodle can become a sticker then.
 
+## Built: step cards and drawing along (7 Dec 2026, behind the switch `lessons`)
+- STEP CARDS: the site cuts any drawing into steps, wherever the pencil paused for five seconds or the tool changed. Each card shows the picture at the end of its step. Any drawing can be seen this way (the "Step cards" button on a replay).
+- THE STEP CARD MAKER: for a drawing on the device (front page, My sketchbook, "Step cards"). Join two steps, cut one in two, end a step a stroke sooner or later, and write a few words for each. The cards are kept inside the drawing, so the drawing file carries them.
+- DRAWING ALONG: "Draw along" opens the studio on a new drawing with the lesson's paper and shape. The lines of the current step lie over the paper as a ghost (blue like an artist's blue pencil, or in their own colours, or hidden); the steps before it show only faintly. "Show me" plays that one step on the paper, then hands the paper back. The learner's drawing is an ordinary drawing: it saves, replays and reopens at the step it was left on.
+- A LESSON IS A DROP: a drawing that carries step cards, put in `public/art/`, is listed on the front page under "Draw along".
+- THE FIRST LESSON, SHADING AND LIGHT, is a stand-in: the example egg made by code, with seven steps and captions written for the example, labelled as such. AJ's own first lesson takes its place as soon as it is dropped in.
+
 ## Next, in this order
 1. (done, above)
 2. (done, above, apart from sticker reactions)
-3. STEP CARDS AND THE FIRST LESSON. The site cuts a replay wherever she paused or changed tool; she adjusts the cuts and adds captions. The ghost draw-along uses the same steps. First lesson: shading and light.
+3. (done, above. AJ's own lesson on shading and light is hers to draw.)
 4. THE PAD STAGE. Four pads and one effect to begin: pads play drawing replays with mirror and kaleidoscope. Shatter, camera pads and audience voting after that.
 5. THE PODCAST PLAYER. "Listen while you draw", our own audio only: the Qrious Coding episodes about building the site, and later AJ talking about her pieces.
 6. THE CLASS WALL, "FINISH THIS" AND THE STORY RELAY. The first parts where a visitor's work is seen by others. Approval first. SAFE rules.
@@ -41,6 +48,7 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - A REAL PHONE VIDEO AND A REAL MICROPHONE. The paper desk was tried with a video made by the test browser and a pretend microphone. A long video straight from a phone, and a real voice note, have not been tried.
 
 ## What AJ needs to make
+- Her first lesson: a drawing about shading and light, with her own words on each step (the README says how).
 - Three to five drawings in the studio for the front page.
 - About 30 prompts of her own (`public/js/prompts.js`).
 - The egg at each stage, and what hatches (`public/img/egg-0.svg` to `egg-5.svg`).

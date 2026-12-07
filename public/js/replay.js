@@ -6,6 +6,7 @@
 
   var q = new URLSearchParams(location.search);
   var localId = q.get("local"), art = q.get("art"), justDone = q.get("done") === "1";
+  var stepNo = Math.round(Number(q.get("step"))) || 0;   // step=3 starts the replay at the third step card
   var player = null, doc = null, scrubbing = false;
 
   QA.mountSettings($("settingsBox"));
@@ -53,6 +54,14 @@
     });
     $("clock").textContent = "0:00 / " + clockFmt(player.duration());
     fitCanvas();
+    if (QA.steps && QA.isOn("lessons")) {
+      var src = QA.steps.fromQuery(q), qs = QA.steps.query(src);
+      $("stepsLink").href = "lesson.html" + (qs ? "?" + qs : "");
+      if (stepNo > 1) {
+        var R = QA.steps.ranges(d, QA.steps.of(d).steps)[stepNo - 1];
+        if (R) player.seek(R.tk0);
+      }
+    }
     player.play();
   }
 
