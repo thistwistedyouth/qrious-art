@@ -16,6 +16,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, go live": the tiny-doodle tool went onto qriousart.com on 7 Dec 2026.
 - "Yes, start it": step cards and the first lesson (7 Dec 2026).
 - "Yes, go live": step cards and drawing along went onto qriousart.com on 7 Dec 2026.
+- "Yes, start it": the pad stage (7 Dec 2026).
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
@@ -62,4 +63,10 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 7 Dec 2026: the first lesson, shading and light, is the example egg with seven captions written by a session, labelled as an example made by code. AJ's own words replace it when her lesson is dropped in.
 - 7 Dec 2026: there is no "Lessons" link in the header. The way in is the "Draw along" section on the front page and the "Step cards" button on a replay.
 - 7 Dec 2026: step cards were built on the branch `step-cards` and waited for Clive's yes before they went onto the live site.
+- 7 Dec 2026 (the pad stage): the first part is four pads that hold drawings only, with the mirror and the kaleidoscope. Paper pieces, words, sounds, a camera and shatter come in a second part; audience voting waits with the SAFE parts.
+- 7 Dec 2026: the pads mix on one sheet of paper, with no paper of their own, so drawings lie over each other like sheets of tracing paper.
+- 7 Dec 2026: a pad starts at 8 times real speed, skips the pauses, and starts again at the end unless that is switched off.
+- 7 Dec 2026: on a first visit the pads hold AJ's newest published pieces (up to four), or the example egg if she has none up yet.
+- 7 Dec 2026: there is a "Pads" link in the front page header only.
+- 7 Dec 2026: the pad stage was built on the branch `pad-stage` and waits for Clive's yes before it goes onto the live site.
 - 7 Dec 2026: the upload puts the save's number on the end of every script and style address (`tools/stamp.sh`), because the server's speed copy handed out old scripts after the tiny-doodle save. The server's own settings were left alone.
