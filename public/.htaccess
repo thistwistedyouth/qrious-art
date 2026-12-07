@@ -1,1 +1,10 @@
 DirectoryIndex index.html index.php
+
+# Pages and lists are checked with the server on every visit, so nobody is shown an old page after a save.
+# (Scripts and styles get a new address on every save instead: tools/stamp.sh.)
+# If the site ever answers with an error 500 straight after a change here, take these lines out again.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|json)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

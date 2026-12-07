@@ -16,6 +16,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, go live": the tiny-doodle tool went onto qriousart.com on 7 Dec 2026.
 - "Yes, start it": step cards and the first lesson (7 Dec 2026).
 - "Yes, go live": step cards and drawing along went onto qriousart.com on 7 Dec 2026.
+- "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
 The questions are `docs/artist-questions.html`. What she chose:

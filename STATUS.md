@@ -53,6 +53,7 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - A changed doodle gets a new id, so a drawing that used the old one never changes.
 - Step cards never touch the strokes: they are a list of places in the recording, with words. The ghost choice is kept in `qa-ghost` in the browser's simple storage.
 - The lists (`art/index.json` and the others) are now asked for afresh on every visit, so a browser cannot show an old list after AJ adds a piece.
+- `public/.htaccess` tells browsers to check pages and lists with the server on every visit (7 Dec 2026, Clive said yes). Before that, a visitor's own browser could go on showing an old page after a save; a browser that visited before that day may still do so for a short while. If the site ever shows an error 500 straight after a change to that file, take the new lines out again.
 - The branches `first-upload`, `tiny-doodle` and `step-cards` on GitHub are all already on `main` and are no longer needed.
 - After a save, look at the live site in a browser, not only at the green tick: the tick on 7 Dec was green while the Doodles page was broken.
 - No `docs/MAP.md` yet. The README's table is the map for now.
