@@ -59,7 +59,7 @@ That is all. The list of drawings (`public/art/index.json`) is filled in for you
 
 File names may use letters, numbers, dots, dashes and underscores only.
 
-## How AJ puts a drawing on show from her tablet (built, NOT LIVE until Clive says "Yes, go live")
+## How AJ puts a drawing on show from her tablet (live since 8 Dec 2026)
 
 This is the quick way, with no GitHub. It is for studio drawings only.
 
