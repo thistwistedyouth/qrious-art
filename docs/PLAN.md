@@ -83,8 +83,11 @@ The plan in plain words, as Clive asked for it.
 7. WHAT DOES NOT TRAVEL: paper pieces, photos, sound, doodles, the pad set-up and the egg's count. Studio drawings only, as in leg 2.
 8. WHAT IT IS NOT: it does not keep two devices the same by itself. A change on one device reaches the other only by "Send the newer one" there and "Bring the newer one" here.
 
-## Planned, not built: AJ chooses what is public (the relay `aj-public`, 8 Dec 2026)
-- Signed in as AJ, each studio drawing on "My timeline" has two switches: on AJ's timeline, and on the main feed (the front page). The plan is `docs/ideas/aj-public.md`, the baton is in `docs/RELAY.md`. A SAFE run: it stops before go-live.
+## Built, not live: AJ chooses what is public (the relay `aj-public`, 8 Dec 2026, switches `shelf` and `post`)
+- Signed in as AJ, each studio drawing on "My timeline" has two switches: On AJ's timeline, and On the main feed (the front page's gallery and the sketchbook that draws itself). A switch on puts a copy on the server for everyone to see; both off takes it down. A PUBLIC tag, "Show the newer one" after an edit, and a list "What is public" with Take down on her sign-in page.
+- Studio drawings only, 3 MB each, 200 at most, AJ's password sign-in only. The copies live on the server in `shelf/`, never in the project, so an upload cannot touch them.
+- It is the artist's door's legs 1, 3 and part of 4 (`docs/DOOR.md`), with the password as the lock and no passcode.
+- Built and walked on the side line `aj-public`. It waits for Clive's "Yes, go live". The plan, what was found and the checklist are in `docs/ideas/aj-public.md`.
 
 ## Built: the tools on the picture and "Carry on drawing" (live since 8 Dec 2026, switches `tools` and `ribbon`)
 - On "My timeline" each picture carries Edit, Replay, Save picture, Save file and Delete, and a tap on the picture opens it to carry on drawing.

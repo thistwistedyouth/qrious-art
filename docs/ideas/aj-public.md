@@ -2,7 +2,7 @@
 
 Purpose: the plan for one relay that lets AJ, signed in, put her own studio drawings on her public timeline and on the front page by a tap | Read when: before any leg of the `aj-public` run | Written: 8 Dec 2026, from the chat where Clive asked for it
 
-NOTHING IN THIS PLAN IS BUILT YET. It is a SAFE run from start to finish: it is the first time a drawing goes from a device to where everyone can see it.
+ALL FIVE LEGS ARE BUILT AND WALKED (8 Dec 2026), ON THE SIDE LINE `aj-public`. NOTHING IS LIVE: it waits for Clive's "Yes, go live". The checklist for Clive is at the foot. It is a SAFE run from start to finish: it is the first time a drawing goes from a device to where everyone can see it.
 
 ## What Clive said (8 Dec 2026)
 "AJ's timeline is empty. Can we have control on my timeline of what can be shown publicly on AJ's timeline, and can we have a main feed option also." Then: "can we do this as a one stop relay?" Then, to the sheet of nine questions and the standing yes: "Yes to all".
@@ -92,6 +92,10 @@ Leg 4:
 - "What is public" on the sign-in page names each drawing (a link to its replay), where it shows, and the day that copy went up, with Take down and "Really take it down?". Nothing can be put on show from that page.
 - TRIED in a test browser on this computer (the switch `post` on in this computer's copy only): one drawing on the timeline only and one on the feed only, each showing in its own place and not the other; the front page drawing the feed one by itself and listing it under "Draw along" with its two step cards; the lesson page, the replay and the pad stage reading a public drawing; Hide and Show again on a public drawing; the list on the sign-in page and Take down.
 - A SLIP, CAUGHT: leg 3 was saved a moment after the quick round printed FAILED. The round was right: test drawings from the browser try were still on this computer's test shelf, and the round refuses any shelf file in the project folder. They were cleared before the save, the saved leg passes, and from leg 4 on the rounds are run so that a FAIL stops the save.
+Leg 5 (the walk):
+- Walked on PHP's own server on this computer, as a visitor, as a sketchbook login and as AJ, computer-sized and phone-sized, with the switch `post` on and off. What was tried and what was not is in `STATUS.md`. Nothing needed mending.
+- One real drawing was made in the studio with a mouse and put on show, to see a true small picture on the front page. The drawings made by code show blank small pictures because their made-up strokes carry no colour.
+- NOT TRIED, and only the live site can say: whether 20i lets the program write in `shelf/` (it already writes `api/hidden.json`, so it should), how big a post 20i takes in one go, and that a retired copy answers 403 there.
 
 ## Decided for Clive and AJ by this plan (either can overrule any)
 1. "Main feed" means the front page's gallery and the sketchbook that draws itself.
@@ -106,7 +110,64 @@ Leg 4:
 10. The date shown on a public drawing is the day it was first drawn, as "My timeline" shows it.
 11. The newest public drawing on the feed is the one the front page draws first.
 
+## THE CHECKLIST FOR CLIVE (leg 5, 8 Dec 2026)
+Read this, then say "Yes, go live" or say what to change. Nothing is on the site until then.
+
+### What you are saying yes to
+1. AJ, signed in with her password, can put any of her studio drawings on her public timeline, on the front page, or both, by a switch. Nobody looks at it first.
+2. The server keeps a public copy of each one, one list, and a retired copy of each one taken down. Nothing else, and nothing about any visitor.
+3. The written rule now says her work gets onto the site "by Clive, or by AJ signed in, by a tap on My timeline".
+
+### Try it first, if you like (on this computer, about five minutes)
+1. In a terminal in the project folder: `git switch aj-public`, then open `public/js/core.js` and change `post: false` to `post: true` (do not save that to GitHub).
+2. Start the site: `php -S 127.0.0.1:8791 -t public`
+3. Open http://127.0.0.1:8791/signin.html and choose a made-up test password (this is the copy on your computer, not the real site).
+4. Draw something in the studio, then open the timeline, **My timeline**, and switch **On the main feed** on. Open the front page: it is there.
+5. Switch it off again, then change `post` back to `false`.
+
+### Everything decided for you, in one list (overrule any)
+From the plan, before the run:
+1. "Main feed" means the front page's gallery and the sketchbook that draws itself.
+2. Only the password sign-in guards posting. No passcode yet.
+3. Studio drawings only. No paper pieces.
+4. 3 MB a drawing, 200 public drawings.
+5. Both switches off takes the copy down and moves it to a retired folder on the server.
+6. After an edit the public copy stays as it was until "Show the newer one" is pressed.
+7. A PUBLIC tag, and one list of everything public on the sign-in page.
+8. The shelf from `door-leg1` was joined in, not built again.
+9. No mock was made.
+10. The date on a public drawing is the day it was first drawn.
+11. The newest public drawing on the feed is the one the front page draws first.
+
+By the legs, during the run:
+12. A retired copy is kept as a file the server refuses to read out, so a drawing taken down cannot be opened by anyone who kept its old address.
+13. The page sends the drawing's date with it, because the server does not know the time where the artist is.
+14. The public list keeps four things only. AJ's own list works out "which copy is up" and "when it went up" from the drawing and its file, so nothing more is stored.
+15. "Newest" on the feed means newest put up, not newest drawn. Changing where a drawing shows does not move it.
+16. Switching the last switch off takes the drawing down at once, with no "Really?". Take down on the sign-in page does ask.
+17. The switches are sliding switches under the title, and a line above the list says in capitals that EVERYONE can see a drawing that is switched on.
+18. A drawing taken down is taken off the hidden list too.
+19. A public drawing that carries step cards is listed under "Draw along" on the front page, if it is on the feed.
+20. The pad stage offers every public drawing, whichever place it is switched on for.
+21. With the switch `post` off, AJ's controls go but what is already public stays on show. The switch `shelf` is the one that stops the showing.
+22. One check in the quick round was re-counted (the places in the server code that read a file went from 4 to 5, and the new one is held to the shelf's folder), five checks were added, and the comment about who may put things in front of other people was reworded. No check was removed.
+23. The shelf's spare files end `.tmp`, a name the server never runs.
+24. Deleting a public drawing from the device leaves the public copy up, and the page says so and says where to take it down.
+25. On another device signed in as AJ the switches do not show for drawings that are not on that device. The list on the sign-in page is the way to take one down from anywhere.
+26. Leg 0 made no save of its own: there was nothing to save.
+27. The shelf's notes from `door-leg1` were folded into this line's `DECISIONS.md` in one line, and `STATUS.md` kept this line's words.
+
+### Watch out
+- A TABLET LEFT SIGNED IN AS AJ CAN POST. Sign out on any device that is shared. The passcode is the mend and is not built.
+- NOBODY CHECKS A DRAWING BEFORE IT IS PUBLIC. You chose that. It can only ever be a studio drawing, never a photo, so never a face.
+- THE FIRST REAL POST IS THE FIRST TRUE TEST of whether 20i lets the program write in `shelf/` and how big a post it takes. If the switch says "That didn't work", nothing has gone up and nothing is harmed.
+- A slip during the run, caught: leg 3 was saved a moment after the quick round printed FAILED. The round was right (test drawings were on this computer's test shelf), they were cleared before the save, and the saved leg passes.
+
 ## Cards (parked, not in this run)
+- AJ's own order for the gallery, and renaming or re-dating a public drawing (the rest of the door's leg 4).
+- A "Really?" before the last switch goes off, if AJ takes things down by accident.
+- The switches on the replay page or in the studio, as well as on "My timeline".
+- Clearing out `shelf/retired/` from the sign-in page, instead of 20i's File Manager.
 - Paper pieces on the public timeline (photos: nobody checks one before it is public).
 - The passcode and the rest of the artist's door (`docs/DOOR.md`, legs 2 and 4 to 7).
 - AJ's words on a public piece: what I used, what I learned, what I would change.

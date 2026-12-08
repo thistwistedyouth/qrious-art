@@ -15,19 +15,26 @@ The method is `RELAY-KIT.md` in the clive-hub repo. This file holds only what is
 ## Run: `aj-public` (AJ chooses what is public)
 The plan: `docs/ideas/aj-public.md`. Mode: SAFE. The side line: `aj-public`. Clive's standing yes: "Yes to all", 8 Dec 2026. It stops once, after leg 5, before anything goes live.
 
+ALL FIVE LEGS ARE DONE (8 Dec 2026) AND THE RUN HAS STOPPED. Nothing is live. The next step is not a leg: it is "going live", written at the foot of the plan, and it needs Clive's "Yes, go live". The baton below is spent; the one to paste for going live is at the foot of this section.
+
 | Leg | What | State |
 |---|---|---|
 | 0 | Catch up, make the branch | DONE 8 Dec 2026: `aj-public` made from `main` at `55d96a5`. No other session was part way through the same files |
 | 1 | The contract: join the shelf, the switch `post` off, the server tests written first | DONE 8 Dec 2026, save `5fc2906` |
 | 2 | The server: post, mark, take down, list | DONE 8 Dec 2026, save `17ad0a7`. 177 questions pass |
 | 3 | My timeline: the two switches, the PUBLIC tag | DONE 8 Dec 2026, save `926f395` |
-| 4 | What everyone sees: AJ's timeline, the front page, the list on the sign-in page | DONE 8 Dec 2026, the save "aj-public, leg 4" |
-| 5 | The walk, the notes, one checklist, STOP for Clive's yes | not started |
+| 4 | What everyone sees: AJ's timeline, the front page, the list on the sign-in page | DONE 8 Dec 2026, save `44471b2` |
+| 5 | The walk, the notes, one checklist, STOP for Clive's yes | DONE 8 Dec 2026, the save "aj-public, leg 5". STOPPED: waiting for Clive's "Yes, go live" |
 
 ### The baton
 Paste this into a fresh session:
 
 > QRIOUSART, the relay `aj-public`: AJ chooses what is public. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/RELAY.md` and `docs/ideas/aj-public.md` first. Run the legs in order from the first one not marked DONE in `docs/RELAY.md`, on the side line `aj-public`, one save a leg, marking each DONE. It is a SAFE run and I have given the standing yes ("Yes to all", 8 Dec 2026) for what the plan lists as stored and for the rule it changes. Decide small things yourself and list them. Do not ask me anything until leg 5 is done, unless the plan says STOP. Nothing goes live: after leg 5, stop and ask me for "Yes, go live". Never handle a real password: use made-up test ones on this computer only.
+
+### The baton for going live
+Paste this into a fresh session, only when the answer is yes:
+
+> QRIOUSART, `aj-public`: Yes, go live. Read `CLAUDE.md`, `STATUS.md`, `docs/RELAY.md` and `docs/ideas/aj-public.md` first. Do the step "GOING LIVE" in the plan and nothing more: set the switch `post` to on, join the side line `aj-public` onto `main`, watch the upload, read the live pages and the live refusals without signing in, and write it into `STATUS.md`. Never handle a real password.
 
 ## Run: `zoom` (infinite zoom)
 The plan: `docs/ideas/infinite-zoom.md`. Its legs and how it runs are written in the plan itself. Not started.

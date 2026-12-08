@@ -18,7 +18,7 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `public/css/site.css` | All the styling, including the four looks (night, day, magic, neon) |
 | `public/img/egg-0.svg` to `egg-5.svg` | The egg at each stage. Replace them with AJ's own drawings, same names. |
 | `public/art/` | AJ's published studio drawings |
-| `public/shelf/` | Only its rule (`.htaccess`). The shelf itself is on the server: what AJ posts through her door will be kept there (`docs/DOOR.md`). Never put a piece here |
+| `public/shelf/` | Only its rule (`.htaccess`). The shelf itself is on the server: the drawings AJ puts on show from "My timeline" are kept there, with their list (`docs/ideas/aj-public.md`). Never put a piece here |
 | `public/paper.html` + `js/paper-desk.js` | The paper desk: a video or photos of a paper drawing become a timelapse with notes and a voice note |
 | `public/paper-replay.html` + `js/paper-replay.js` | Watching a paper piece |
 | `public/timeline.html` + `js/timeline.js` | The timeline: every piece in date order, studio and paper together |
@@ -35,7 +35,7 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `public/js/aj.js` | AJ's sign-in button in the header, the list of hidden pieces every page reads, and the only script that talks to the server |
 | `public/api/aj.php` | The only code that runs on the server: AJ's password, her sign-in and her hidden pieces, and the sketchbook login. It says at the top what it keeps and how to reset a forgotten password |
 | `public/locker.html` + `js/locker.js` | The sketchbook login page: making a login with an invite word, signing in and out. Not linked from any page a visitor sees |
-| `tools/locker-test.sh` | Tries every door and every refusal of both sign-ins, on this computer only, with test passwords it makes up and never keeps |
+| `tools/locker-test.sh` | Tries every door and every refusal of both sign-ins and of AJ putting a drawing on show, on this computer only, with test passwords it makes up and never keeps |
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
 | `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
@@ -58,6 +58,18 @@ Every save to the `main` branch on GitHub runs the checks (`tools/check.sh`) and
 That is all. The list of drawings (`public/art/index.json`) is filled in for you. To change a title, the date shown or the order, edit that list with the pencil button on GitHub: lines already in it are left as you wrote them.
 
 File names may use letters, numbers, dots, dashes and underscores only.
+
+## How AJ puts a drawing on show from her tablet (built, NOT LIVE until Clive says "Yes, go live")
+
+This is the quick way, with no GitHub. It is for studio drawings only.
+
+1. On AJ's tablet, open https://qriousart.com/signin.html and sign in.
+2. Open the timeline and press **My timeline**. Each studio drawing has two switches: **On AJ's timeline** and **On the main feed** (the main feed is the front page).
+3. Switch one on. A copy of that drawing goes onto the site and EVERYONE can see it. It gets a **Public** tag. Switch the other on too if she wants it in both places.
+4. To take it down, switch both off, or press **Take down** in the list **What is public** on the sign-in page. The drawing on the tablet is not touched.
+5. If she changes the drawing afterwards, the site still shows the copy that went up. The tag says **Public: an older copy**, and **Show the newer one** puts the new one up.
+
+The most is 200 public drawings, each 3 MB at most. A drawing taken down is kept on the server in a folder nobody can open from a browser (`shelf/retired`); Clive can delete it for good in 20i's File Manager. To turn the whole thing off, set `post` to `false` in `public/js/core.js`: the switches and the list go, and what is already public stays on show until it is taken down (set `shelf` to `false` as well to stop showing it).
 
 ## How AJ makes a lesson
 
