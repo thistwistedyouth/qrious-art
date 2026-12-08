@@ -83,6 +83,10 @@ The plan in plain words, as Clive asked for it.
 7. WHAT DOES NOT TRAVEL: paper pieces, photos, sound, doodles, the pad set-up and the egg's count. Studio drawings only, as in leg 2.
 8. WHAT IT IS NOT: it does not keep two devices the same by itself. A change on one device reaches the other only by "Send the newer one" there and "Bring the newer one" here.
 
+## Built, not live: the tools on the picture and "Carry on drawing" (8 Dec 2026, switches `tools` and `ribbon`)
+- On "My timeline" each picture carries Edit, Replay, Save picture, Save file and Delete, and a tap on the picture opens it to carry on drawing.
+- The front page starts with a ribbon of the latest drawings on the device. A tap opens one in the studio.
+
 ## Built: Edit on the timeline (live since 8 Dec 2026, behind the switch `edit`)
 - Each piece on "My timeline" has Edit, which keeps the old version first and then opens the piece. Old versions show under their piece.
 

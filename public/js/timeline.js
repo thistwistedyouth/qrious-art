@@ -6,7 +6,10 @@
  * of the piece as it is (an "older version", shown under it) and then opens it in the studio or the paper desk.
  * Added 8 Dec 2026, the locker, leg 2 (the switch `lockerkeep`): on a device signed in to a sketchbook login,
  * each studio drawing on "My timeline" has "Keep a copy in my locker". A drawing is only ever sent by that tap.
- * A device that has never signed in to a sketchbook asks the server nothing and sees none of it. */
+ * A device that has never signed in to a sketchbook asks the server nothing and sees none of it.
+ * Added 8 Dec 2026, the tools on the picture (the switch `tools`): on "My timeline" each picture carries Edit,
+ * Replay, Save picture, Save file and Delete, and a tap on the picture itself opens it to carry on drawing
+ * (the old one is kept first, as Edit does). Saving is a download to the device: nothing is sent anywhere. */
 (function () {
   "use strict";
   var QA = window.QA, PP = QA.paper;
@@ -227,7 +230,7 @@
       if (e.snap) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Older version" }));
       var kept = who === "mine" && e.local && !e.snap && e.kind === "studio" ? inBox[e.local] : null;
       if (kept) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag lk", text: e.updated > kept.updated ? "In my locker: an older copy" : "In my locker" }));
-      list.appendChild(QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") }, [thumbFor(e), body]));
+      list.appendChild(QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") + (onPic(e) ? " has-tools" : "") }, [onPic(e) ? picFor(e) : thumbFor(e), body]));
     });
   }
 
@@ -266,6 +269,12 @@
         }, function () { del.disabled = false; QA.toast("That didn't work. Try again."); });
       });
       var row = QA.el("div", { class: "tl-acts" });
+      if (onPic(e)) {
+        // The tools sit on the picture (picFor). Only the locker's buttons stay down here.
+        if (!e.snap && e.kind === "studio" && box && LK) lockerBtns(e, row);
+        e.del = del;
+        return row.firstChild ? row : null;
+      }
       if (!e.snap && QA.isOn("edit")) row.appendChild(editBtn(e));
       if (!e.snap && e.kind === "studio" && box && LK) lockerBtns(e, row);
       row.appendChild(del);
@@ -275,18 +284,88 @@
   }
 
   // ---------- Edit: keep the old one first, then open it ----------
+  var opening = false;
+  function goEdit(e, b) {
+    if (opening) return;
+    opening = true;
+    if (b) { b.disabled = true; b.textContent = "Keeping the old one"; }
+    (e.kind === "paper" ? PP.store : QA.store).snapshot(e.local).then(function () {
+      location.href = (e.kind === "paper" ? "paper.html?id=" : "studio.html?id=") + encodeURIComponent(e.local);
+    }, function () {
+      opening = false;
+      if (b) { b.disabled = false; b.textContent = "Edit"; }
+      QA.toast("The old one couldn't be kept, so nothing was opened. Make some room on this device and try again.");
+    });
+  }
   function editBtn(e) {
     var b = QA.el("button", { class: "btn small", type: "button", text: "Edit" });
-    b.addEventListener("click", function () {
-      b.disabled = true; b.textContent = "Keeping the old one";
-      (e.kind === "paper" ? PP.store : QA.store).snapshot(e.local).then(function () {
-        location.href = (e.kind === "paper" ? "paper.html?id=" : "studio.html?id=") + encodeURIComponent(e.local);
-      }, function () {
-        b.disabled = false; b.textContent = "Edit";
-        QA.toast("The old one couldn't be kept, so nothing was opened. Make some room on this device and try again.");
+    b.addEventListener("click", function () { goEdit(e, b); });
+    return b;
+  }
+
+  // ---------- the tools on the picture (My timeline) ----------
+  function onPic(e) { return who === "mine" && !!e.local && QA.isOn("tools"); }
+  // Saving is a download to this device, as in the studio's More menu. Nothing is sent anywhere.
+  function savePicture(e) {
+    if (e.kind === "paper") {
+      return PP.store.get(e.local).then(function (p) {
+        var src = p && p.frames && p.frames[p.frames.length - 1];
+        if (!src) throw new Error("none");
+        return new Promise(function (res, rej) {
+          var im = new Image();
+          im.onload = function () {
+            var c = QA.el("canvas", { width: im.naturalWidth, height: im.naturalHeight });
+            c.getContext("2d").drawImage(im, 0, 0);
+            c.toBlob(function (b) { if (b) { QA.download(QA.slug(p.title || "paper-piece") + ".png", b); res(); } else rej(); }, "image/png");
+          };
+          im.onerror = rej; im.src = src;
+        });
+      });
+    }
+    return QA.store.get(e.local).then(function (d) {
+      if (!QA.isDoc(d)) throw new Error("none");
+      var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h });
+      P.render(full.getContext("2d")); P.reset();
+      return new Promise(function (res, rej) {
+        full.toBlob(function (b) { full.width = 0; if (b) { QA.download(QA.slug(d.title) + ".png", b); res(); } else rej(); }, "image/png");
       });
     });
+  }
+  function saveFile(e) {
+    if (e.kind === "paper") {
+      return PP.store.get(e.local).then(function (p) {
+        if (!p) throw new Error("none");
+        QA.download(PP.fileName(p), PP.toBlob(p));
+      });
+    }
+    return QA.store.get(e.local).then(function (d) {
+      if (!QA.isDoc(d)) throw new Error("none");
+      QA.download(QA.slug(d.title) + ".qriousart.json", new Blob([JSON.stringify(d)], { type: "application/json" }));
+    });
+  }
+  function saveBtn(word, job) {
+    var b = QA.el("button", { class: "btn small", type: "button", text: word });
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      job().then(function () { b.disabled = false; }, function () { b.disabled = false; QA.toast("That couldn't be saved. Try again."); });
+    });
     return b;
+  }
+  function picFor(e) {
+    var a = thumbFor(e), canEdit = !e.snap && QA.isOn("edit");
+    if (canEdit) {
+      // A tap on the picture opens it to carry on, with the old one kept first. Replay is a button now.
+      a.href = (e.kind === "paper" ? "paper.html?id=" : "studio.html?id=") + encodeURIComponent(e.local);
+      a.setAttribute("aria-label", "Open " + e.title + " to carry on with it");
+      a.addEventListener("click", function (ev) { ev.preventDefault(); goEdit(e, null); });
+    }
+    var tools = QA.el("div", { class: "tl-tools" });
+    if (canEdit) { var eb = editBtn(e); eb.classList.add("primary"); tools.appendChild(eb); }
+    tools.appendChild(QA.el("a", { class: "btn small", href: e.href, text: "Replay" }));
+    tools.appendChild(saveBtn("Save picture", function () { return savePicture(e); }));
+    tools.appendChild(saveBtn("Save file", function () { return saveFile(e); }));
+    if (e.del) tools.appendChild(e.del);
+    return QA.el("div", { class: "tl-pic" }, [a, tools]);
   }
 
   // ---------- the locker: a copy of a drawing goes to the server only by one of these taps ----------

@@ -41,6 +41,14 @@ Clive asked on 8 Dec 2026: "Plan in plain words how a drawing comes down from th
   - SIGN-UP IS OPEN: the live server says an invite word is set and not yet used. Whoever has the word can make one login. Clive: make AJ's login with it, or shut it on `signin.html`.
   - NOT tried live: signing in and bringing a real drawing down. That needs a password, and a session never handles one. That is Clive's or AJ's to do.
 
+## The tools on the picture, and "Carry on drawing": BUILT, NOT LIVE (switches `tools` and `ribbon`)
+Clive asked on 8 Dec 2026 for "all edit and save options to show on the image in my timeline", for Edit to load the image straight for editing, and for the latest drawings "previewed on home page ... a small carousel ribbon she clicks and it loads so she can continue working on them". Plain pages: nothing is sent anywhere. Built on the side line `claude/qriousart-login-leg-3-be2208`, waiting for Clive's yes.
+1. THE TOOLS ON THE PICTURE (switch `tools`). On "My timeline" each picture carries Edit, Replay, Save picture, Save file and Delete, along its bottom edge, and the picture is bigger. Save picture downloads a PNG and Save file the drawing or paper file, as the studio's More menu does. An older version has no Edit. The locker's buttons stay beside the picture, under the title.
+2. A TAP ON THE PICTURE OPENS IT TO DRAW. Edit already opened the studio with the drawing loaded (checked). What did not was the picture itself, which went to the replay. On "My timeline" it now does what Edit does: keeps the old one, then opens the studio or the paper desk. Replay is a button. The title still goes to the replay. "AJ's timeline" is as it was.
+3. CARRY ON DRAWING (switch `ribbon`). At the top of the front page, a ribbon of the twelve latest studio drawings on the device, newest first, then "New drawing". A tap opens one in the studio as it was left (no older version is kept: that is only for Edit on the timeline). Arrows show when there are more than fit; a finger can swipe it. With no drawings on the device there is no ribbon.
+- TRIED on 8 Dec 2026 in a test browser, with eight made-up drawings: the ribbon, its arrows, a tap opening the studio; the five tools on a picture and four on an older version; Save picture and Save file each handing over the right file (caught before the download, so nothing was written to disk); a tap on a picture keeping the old one and opening the studio; a phone-sized screen; the ribbon gone with no drawings. The test drawings were removed again.
+- NOT tried: a paper piece's Save picture and Save file; a real tablet; the switches set to off.
+
 ## Next
 1. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
 
@@ -155,6 +163,8 @@ With made-up test drawings, passwords and invite words, made by chance and never
   - NOT tried live: signing in to a sketchbook and keeping a real drawing. That needs a password, and a session never handles one. That is Clive's to do, and it is the first true test of how big a send 20i accepts.
 
 ## Known issues
+- THE TOOLS ON THE PICTURE cover the bottom strip of it, two rows deep on a narrow picture.
+- CARRY ON DRAWING shows studio drawings only, not paper pieces, and pushes the sketchbook that draws itself further down the front page on a device with drawings.
 - EDIT: each Edit after a change keeps another older version, and nothing clears them but Delete. A paper piece is big, so its older versions fill a device's space fastest.
 - EDIT: an older version opened by "Keep drawing" after its replay can be drawn on. It stays marked as an older version.
 - THE LOCKER: a copy does not follow the drawing. A drawing changed after it was sent shows "an older copy" until "Send the newer one" is pressed, and a drawing deleted from the device stays in the locker until it is taken out.

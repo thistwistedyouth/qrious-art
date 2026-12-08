@@ -38,6 +38,8 @@
     locker: true,   // the sketchbook login: locker.html and the invite word on AJ's sign-in page (8 Dec 2026)
     lockerkeep: true, // leg 2 of the sketchbook login: "Keep a copy in my locker" on My timeline, for a signed-in sketchbook (8 Dec 2026)
     lockerback: true, // leg 3 of the sketchbook login: "Bring to this device" on the login page, for a signed-in sketchbook (8 Dec 2026)
+    tools: true,    // My timeline: Edit, Replay, Save picture, Save file and Delete sit on the picture, and a tap on the picture opens it to draw (8 Dec 2026)
+    ribbon: true,   // the front page: "Carry on drawing", a ribbon of the latest drawings on this device (8 Dec 2026)
     edit: true,     // Edit on My timeline, which keeps the old version first (8 Dec 2026)
     signin: true    // AJ's sign-in: her button in the header, signin.html, and Hide on her timeline (8 Dec 2026)
   };

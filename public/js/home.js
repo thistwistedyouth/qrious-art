@@ -205,10 +205,45 @@
   })();
 
   // ---------- my sketchbook (this device) ----------
+  // "Carry on drawing": the latest drawings on this device, in a ribbon at the top. A tap opens one in the
+  // studio as it was left. Only shown when there is something to carry on with.
+  var RIBBON = 12;
+  function ribArrows() {
+    var s = $("ribStrip"), more = s.scrollWidth > s.clientWidth + 4;
+    $("ribBack").hidden = $("ribNext").hidden = !more;
+    $("ribBack").disabled = s.scrollLeft < 4;
+    $("ribNext").disabled = s.scrollLeft + s.clientWidth > s.scrollWidth - 4;
+  }
+  function buildRibbon(list) {
+    var sec = $("ribbon"), strip = $("ribStrip");
+    strip.textContent = "";
+    if (!QA.isOn("ribbon") || !list.length) { sec.hidden = true; return; }
+    list.slice(0, RIBBON).forEach(function (m) {
+      var name = m.title || "Untitled";
+      var pic = QA.el("span", { class: "rib-pic" });
+      if (m.thumb && /^data:image\//.test(m.thumb)) pic.appendChild(QA.el("img", { src: m.thumb, alt: "" }));
+      strip.appendChild(QA.el("a", { class: "rib-item", href: "studio.html?id=" + encodeURIComponent(m.id), "aria-label": "Carry on with " + name, title: name + ", " + QA.fmtDate(m.updated) }, [
+        pic, QA.el("span", { class: "rib-name", text: name })
+      ]));
+    });
+    strip.appendChild(QA.el("a", { class: "rib-item new", href: "studio.html", "aria-label": "Start a new drawing" }, [
+      QA.el("span", { class: "rib-pic", "aria-hidden": "true", text: "+" }), QA.el("span", { class: "rib-name", text: "New drawing" })
+    ]));
+    sec.hidden = false;
+    strip.scrollLeft = 0;
+    ribArrows();
+  }
+  function ribMove(dir) { var s = $("ribStrip"); s.scrollBy({ left: dir * Math.max(140, s.clientWidth * 0.8), behavior: "smooth" }); }
+  $("ribBack").addEventListener("click", function () { ribMove(-1); });
+  $("ribNext").addEventListener("click", function () { ribMove(1); });
+  $("ribStrip").addEventListener("scroll", ribArrows);
+  window.addEventListener("resize", ribArrows);
+
   function buildMine() {
     var box = $("mine");
     QA.store.list().then(function (list) {
       box.textContent = "";
+      buildRibbon(list);
       if (!list.length) {
         box.appendChild(QA.el("p", { class: "empty", text: "Nothing here yet. Open the studio and your drawings will be kept here, on this device." }));
         return;
@@ -239,10 +274,13 @@
       });
     }, function () {
       box.textContent = "";
+      $("ribbon").hidden = true;
       box.appendChild(QA.el("p", { class: "empty", text: "This browser won't let QriousArt save drawings. You can still draw and download your picture." }));
     });
   }
   buildMine();
+  // Coming back from the studio with the Back button: show the sketchbook and the ribbon as they are now.
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) buildMine(); });
 
   $("importFile").addEventListener("change", function (e) {
     var f = e.target.files && e.target.files[0];
