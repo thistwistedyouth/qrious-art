@@ -397,8 +397,8 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .lk-foot { text-align: center; border-top: 1px solid var(--line); padding-top: 12px; }
 .lk-left { justify-content: flex-start; }
 .lk-list { list-style: none; margin: 0 0 14px; padding: 0; text-align: left; }
-.lk-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
-.lk-what { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15px; }
+.lk-list li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.lk-what { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; font-size: 15px; }
 .lk-what strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* AJ's tools on the timeline */

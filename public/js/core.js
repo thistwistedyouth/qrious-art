@@ -37,6 +37,7 @@
     camera: true,   // the camera pad on the pad stage: the device's camera, live, on by a tap only (8 Dec 2026)
     locker: true,   // the sketchbook login: locker.html and the invite word on AJ's sign-in page (8 Dec 2026)
     lockerkeep: true, // leg 2 of the sketchbook login: "Keep a copy in my locker" on My timeline, for a signed-in sketchbook (8 Dec 2026)
+    lockerback: true, // leg 3 of the sketchbook login: "Bring to this device" on the login page, for a signed-in sketchbook (8 Dec 2026)
     edit: true,     // Edit on My timeline, which keeps the old version first (8 Dec 2026)
     signin: true    // AJ's sign-in: her button in the header, signin.html, and Hide on her timeline (8 Dec 2026)
   };

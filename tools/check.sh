@@ -118,11 +118,19 @@ if [ -f public/api/aj.php ]; then
   grep -q '^const LOCKER_ONE = 3145728;' public/api/aj.php && grep -q '^const LOCKER_COUNT = 40;' public/api/aj.php && grep -q '^const LOCKER_TOTAL = 41943040;' public/api/aj.php \
     && ok "The locker's limits are as Clive agreed: 3 MB a drawing, 40 drawings, 40 MB." \
     || say "The locker's limits were changed (public/api/aj.php). They are 3 MB a drawing, 40 drawings and 40 MB: ask Clive first."
-  # Leg 3 (a drawing coming back down) needs Clive's yes. Until then no question hands a drawing back.
-  ! grep -qE "locker-(get|read|fetch|down)" public/api/aj.php public/js/*.js && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "3" ] \
-    && ok "Nothing hands a locker drawing back yet (that is leg 3)." \
-    || say "Something may read a drawing back out of a locker. That is leg 3 and needs Clive's yes first."
+  # Leg 3 (8 Dec 2026, Clive: "if possible start next leg", after the plan): a drawing comes back down, from a
+  # sketchbook's own locker, by a tap on "Bring to this device" on the login page. One question on the server
+  # hands a drawing back, it finds the folder from the sign-in and never from the question, and nothing else reads one.
+  [ "$(grep -c "^    case 'locker-get':" public/api/aj.php)" = "1" ] && ! grep -qE "locker-(read|fetch|down)" public/api/aj.php public/js/*.js \
+    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "4" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "5" ] \
+    && ok "One question hands a locker drawing back, and only to the sketchbook signed in on that device." \
+    || say "The way a drawing is read back out of a locker has changed (public/api/aj.php). It is one question, locker-get, for the signed-in sketchbook's own folder: ask Clive first."
 fi
+found="$(grep -lE 'locker\.get|locker-get' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && ok "Only the sign-in's one script asks for a drawing back from a locker." || say "A drawing is asked back from the locker in: $found Only public/js/aj.js may ask."
+found="$(grep -lE 'LK\.get\(' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/locker\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && [ "$(grep -c 'LK\.get(' public/js/locker.js)" = "1" ] && ok "A drawing comes down from a locker in one place only, the tap on Bring to this device." || say "public/js/locker.js must call LK.get in exactly one place (the tap on Bring to this device), and no other script may: $found"
+
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
 found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'locker-book*' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "The server's own sign-in files are not in the project." || say "These belong to the server only and must not be in the project: $found"

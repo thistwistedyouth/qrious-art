@@ -71,6 +71,15 @@
  * Where: the private folder, in locker-book-NAME-NUMBER/ (the number is the day the login was made, so a
  * login made again under an old name starts with an empty locker). Each drawing is one file, ID.php, and
  * index.php holds the cards. Each starts with a line that makes the server show nothing if asked for it.
+ *
+ *
+ * THE LOCKER, LEG 3 OF 3 (8 Dec 2026, Clive: "if possible start next leg", after the plan): a drawing comes back down.
+ *   POST ?a=locker-get     hand back one drawing from this sketchbook's own locker: {id} (signed in only)
+ * This is the only question that hands a drawing back, and it only ever looks in the folder of the sketchbook
+ * the device is signed in to: the question names a drawing, never a sketchbook or a folder. A visitor, AJ's own
+ * sign-in and another sketchbook get nothing. The drawing goes back exactly as it was sent, and it is looked
+ * over once more on the way out, so nothing but a studio drawing can leave. The copy stays in the locker.
+ * The page asks only when "Bring to this device" is tapped on the login page: never by itself.
  */
 declare(strict_types=1);
 
@@ -686,5 +695,24 @@ switch ($a) {
             writeData($book . '/index', $index);
         }
         out(200, ['ok' => true, 'box' => lockerBox($book)]);
+
+    // ------------------------------------------------------------ the locker, leg 3: a drawing comes back down
+    case 'locker-get':
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        $id = lockerId($in['id'] ?? null);
+        if ($id === '') out(400, ['error' => 'drawing']);
+        $index = lockerIndex($book);
+        $file = privateDir() . '/' . $book . '/' . $id . '.php';
+        if (!isset($index[$id]) || !is_file($file)) out(404, ['error' => 'gone']);
+        $raw = (string) @file_get_contents($file);
+        $at = strpos($raw, "\n");
+        $doc = $at === false ? '' : substr($raw, $at + 1);
+        // Looked over once more on the way out: nothing but a studio drawing, with this very id, leaves.
+        $card = lockerDrawing($doc);
+        if ($card === null || $card['id'] !== $id) out(500, ['error' => 'store']);
+        http_response_code(200);
+        echo '{"ok":true,"doc":' . $doc . '}';
+        exit;
 }
 out(404, ['error' => 'unknown']);

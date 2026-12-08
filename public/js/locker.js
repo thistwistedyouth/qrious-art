@@ -2,6 +2,8 @@
  * Leg 1: signing up with an invite word, signing in and signing out.
  * Leg 2 (the switch `lockerkeep`): once signed in, the page lists what is in the locker and can take a
  * drawing out. It never sends a drawing: only the button on "My timeline" does that.
+ * Leg 3 (the switch `lockerback`): each drawing in the list has "Bring to this device". A drawing comes down
+ * only by that tap, never by itself, and it never silently replaces what the device already has.
  * The talking to the server is in js/aj.js. */
 (function () {
   "use strict";
@@ -119,8 +121,58 @@
     if (fresh) cheer();
     var keep = QA.isOn("lockerkeep");
     $("keepOff").hidden = keep; $("keepOn").hidden = !keep; $("mineLink").hidden = !keep || !QA.isOn("paper");
+    $("backOff").hidden = BACK; $("backOn").hidden = !BACK;
     if (keep) { $("boxCount").textContent = ""; $("boxList").textContent = ""; QA.aj.locker.box().then(showBox); }
   }
+
+  // ---------- bringing a drawing down to this device (leg 3) ----------
+  var BACK = QA.isOn("lockerkeep") && QA.isOn("lockerback"), LK = QA.aj.locker;
+  // What this device has already: each drawing's card by id. null if this browser will not keep drawings.
+  function onDevice() {
+    return QA.store.list().then(function (list) {
+      var m = {}; list.forEach(function (c) { m[c.id] = c; }); return m;
+    }, function () { return null; });
+  }
+  // Puts a drawing from the locker into this device's sketchbook, as it was sent. If the device has an older
+  // one under the same id, that one is kept first as an "Older version", so nothing is lost.
+  function keepHere(d, had) {
+    var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h }), strokes = 0;
+    P.render(full.getContext("2d"));
+    var t = QA.el("canvas", { width: 360, height: Math.round(360 * d.h / d.w) });
+    t.getContext("2d").drawImage(full, 0, 0, t.width, t.height);
+    d.log.forEach(function (op) { if (op.k === "s") strokes++; });
+    var card = { id: d.id, title: String(d.title || ""), created: d.created, updated: d.updated, w: d.w, h: d.h,
+      strokes: strokes, thumb: t.toDataURL("image/jpeg", 0.82), finished: QA.finished.ids().indexOf(d.id) !== -1 };
+    return (had ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () { return QA.store.save(d, card); });
+  }
+  function bringBtn(it, had) {
+    var word = had ? "Bring the newer one" : "Bring to this device";
+    var b = QA.el("button", { class: "btn small", type: "button", text: word });
+    b.addEventListener("click", function () {
+      b.disabled = true; b.textContent = "Bringing.";
+      LK.get(it.id).then(function (r) {
+        var d = r && r.doc;
+        if (!r.ok || !QA.isDoc(d) || d.id !== it.id || d.kind || !d.log.length) {
+          b.disabled = false; b.textContent = word;
+          QA.toast(r.status === 401 ? "You've been signed out. Sign in again."
+            : r.status === 404 ? "That drawing is no longer in your locker."
+            : r.status === 0 ? "The site can't be reached. Check the internet and try again."
+            : "That didn't work. Try again in a moment.");
+          if (r.status === 404) LK.box().then(showBox);
+          return;
+        }
+        return keepHere(d, had).then(function () {
+          QA.toast(had ? "The newer one is on this device. The one that was here is kept as an older version." : "It's on this device now. Look on My timeline.");
+          if (lastBox) showBox(lastBox);
+        }, function () {
+          b.disabled = false; b.textContent = word;
+          QA.toast("This browser wouldn't keep the drawing. It is still safe in your locker.");
+        });
+      });
+    });
+    return b;
+  }
+  var lastBox = null;
 
   // ---------- what is in the locker (leg 2) ----------
   function mb(n) { return n > 0 && n < 104858 ? Math.max(1, Math.round(n / 1024)) + " KB" : (Math.round(n / 104857.6) / 10) + " MB"; }
@@ -128,10 +180,26 @@
     var list = $("boxList");
     list.textContent = "";
     if (!r.ok) { say("boxCount", r.status === 401 ? "" : "The locker's list couldn't be read just now."); return; }
-    var b = r.box;
+    lastBox = r;
+    if (!BACK) { fillBox(r.box, null); return; }
+    onDevice().then(function (here) { if (lastBox === r) fillBox(r.box, here); });
+  }
+  function fillBox(b, here) {
+    var list = $("boxList");
+    list.textContent = "";
     say("boxCount", b.items.length
       ? "In your locker: " + b.items.length + " of " + b.max.count + " drawings, " + mb(b.bytes) + " of " + mb(b.max.total) + "."
       : "Your locker is empty. It has room for " + b.max.count + " drawings.");
+    // Beside each drawing: is it on this device too, or can it be brought down?
+    function back(it) {
+      if (!BACK || !here) return null;
+      var mine = here[it.id];
+      if (!mine) return bringBtn(it, false);
+      if ((mine.updated || 0) === it.updated) return QA.el("span", { class: "tag lk", text: "On this device too" });
+      if ((mine.updated || 0) > it.updated) return QA.el("span", { class: "tag lk", text: "This device has a newer one" });
+      return bringBtn(it, true);
+    }
+    if (BACK && !here && b.items.length) say("boxCount", $("boxCount").textContent + " This browser won't keep drawings, so none can be brought down here.");
     b.items.forEach(function (it) {
       var take = QA.el("button", { class: "btn small", type: "button", text: "Take out" }), armed = false;
       take.addEventListener("click", function () {
@@ -152,6 +220,7 @@
           QA.el("strong", { text: it.title || "Untitled" }),
           QA.el("span", { class: "soft", text: it.strokes + " stroke" + (it.strokes === 1 ? "" : "s") + ", " + mb(it.bytes) + ", kept on " + QA.fmtDate(it.sent * 1000) })
         ]),
+        back(it),
         take
       ]));
     });

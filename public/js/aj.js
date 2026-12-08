@@ -10,6 +10,9 @@
  * Leg 2 (8 Dec 2026, behind the switch `lockerkeep`): a signed-in sketchbook can put a copy of a studio drawing
  * in its locker, see what is there and take one out. A drawing is sent only by QA.aj.locker.put, and only
  * the button on "My timeline" calls it (tools/check.sh fails on any other). Nothing is ever sent by itself.
+ * Leg 3 (8 Dec 2026, behind the switch `lockerback`): a signed-in sketchbook can bring a drawing back down from
+ * its own locker. A drawing is fetched only by QA.aj.locker.get, and only the button "Bring to this device" on
+ * the login page calls it (tools/check.sh fails on any other). Nothing is ever fetched by itself.
  *
  * The button only shows on a device that has opened the sign-in page (signin.html) once. That is not the lock,
  * only tidiness, so visitors are not offered a sign-in that is not for them. The lock is her password,
@@ -188,6 +191,8 @@
       ONE: LOCKER_ONE,
       box: lockerBox,
       put: lockerPut,
+      // Leg 3: one drawing back from this sketchbook's own locker. The answer carries it as `doc`.
+      get: function (id) { return ask("locker-get", { id: id }); },
       take: function (id) { return ask("locker-take", { id: id }).then(boxNorm); },
       setInvite: function (word) { return ask("invite", { word: word }); }   // AJ's sign-in only
     }

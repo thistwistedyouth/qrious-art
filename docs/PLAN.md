@@ -72,6 +72,17 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - WHO CAN READ IT: nobody through the site yet. Only that sketchbook's login is told what is in its locker, and can take a drawing out for good. Clive, who keeps the server, can open the files.
 - LEG 3 (a drawing comes down on another device) needs Clive's yes.
 
+## Built, not live: the sketchbook login, leg 3 of 3 (8 Dec 2026, behind the switch `lockerback`)
+The plan in plain words, as Clive asked for it.
+1. WHERE: the login page. On the second device AJ signs in to her sketchbook, and the page already lists what is in her locker. Each drawing gets one button, "Bring to this device".
+2. WHAT A TAP DOES: the page asks the server for that one drawing. The server checks the device is signed in, looks only in that sketchbook's own folder, and hands the drawing back exactly as it was sent. The page puts it in the device's own sketchbook, with its small picture. From then on it is an ordinary drawing on that device: it shows on "My timeline", opens in the studio and replays.
+3. NEVER BY ITSELF: nothing comes down when signing in or opening a page. One tap, one drawing.
+4. NOTHING IS LOST: if the device already has that drawing, the page says which is newer. The same: no button. The device's is newer: no button (send the newer one up from "My timeline" instead). The locker's is newer: "Bring the newer one", and the device's one is kept first as an older version.
+5. THE COPY STAYS in the locker until "Take out" is pressed, so a third device can bring it down too.
+6. WHO CAN FETCH: only that sketchbook's login. Not a visitor, not AJ's own sign-in, not another sketchbook, not a link, not another website.
+7. WHAT DOES NOT TRAVEL: paper pieces, photos, sound, doodles, the pad set-up and the egg's count. Studio drawings only, as in leg 2.
+8. WHAT IT IS NOT: it does not keep two devices the same by itself. A change on one device reaches the other only by "Send the newer one" there and "Bring the newer one" here.
+
 ## Built: Edit on the timeline (live since 8 Dec 2026, behind the switch `edit`)
 - Each piece on "My timeline" has Edit, which keeps the old version first and then opens the piece. Old versions show under their piece.
 

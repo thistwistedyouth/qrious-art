@@ -82,7 +82,7 @@
       <p class="soft">You're signed in to your sketchbook on this device.</p>
       <p class="soft" id="keepOff">For now your drawings still live on each device, as before. Soon this login will carry your sketchbook from one device to another.</p>
       <div id="keepOn" hidden>
-        <p class="soft">Your drawings live on this device, as before. On <strong>My timeline</strong>, each studio drawing has a button, <strong>Keep a copy in my locker</strong>. Nothing goes there unless you press it, and only this login can reach it. Getting a copy back on another device comes next.</p>
+        <p class="soft">Your drawings live on this device, as before. On <strong>My timeline</strong>, each studio drawing has a button, <strong>Keep a copy in my locker</strong>. Nothing goes there unless you press it, and only this login can reach it. <span id="backOff">Getting a copy back on another device comes next.</span><span id="backOn" hidden>To get a drawing onto another device, sign in here on that device and press <strong>Bring to this device</strong>. The copy stays in your locker too.</span></p>
         <p class="soft" id="boxCount"></p>
         <ul class="lk-list" id="boxList"></ul>
       </div>
@@ -105,6 +105,7 @@
   </footer>
 </main>
 
+<script src="js/engine.js"></script>
 <script src="js/locker.js"></script>
 </body>
 </html>
