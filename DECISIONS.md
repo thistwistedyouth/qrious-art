@@ -24,6 +24,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, go live": the camera pad went onto qriousart.com on 8 Dec 2026.
 - "plan an artist's door just for AJ please so she can edit timelines etc and post pics and do admin" (8 Dec 2026): a plan was asked for and written, `docs/DOOR.md`. Not a yes to build it: every leg waits for his word.
 - The artist's door, his four answers (8 Dec 2026). Posts go straight up with no tick from him: "no is fine can trust" (he first pressed "Yes, my tick first", then wrote this; the later answer stands). "One login". AJ holds the switches: "aj". A door on the site: "ok site please but make as elegant as possible eg a passcode ?"
+- "Yes, run leg 0" (8 Dec 2026): the harmless look at what the server can do. No test page was put up in the end: AJ's sign-in went live from another session first, and reading it answered the questions.
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
 - "Yes, go live": AJ's sign-in went onto qriousart.com on 8 Dec 2026. Asked whether to hold it for the artist's door instead, Clive chose "Go live now anyway".
@@ -103,3 +104,5 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: the server keeps its private files in a folder beside the site's own folder (`qriousart-private`), or in `api/private/` if the server does not allow that, shut to browsers either way. The public list of hidden pieces is `api/hidden.json`, written by the server and never in the project.
 - 8 Dec 2026: "My timeline" got a Delete button on each piece (with "Really delete?"), the same as the sketchbook on the front page. It only touches the visitor's own device.
 - 8 Dec 2026: AJ's sign-in was built on the branch `aj-signin` and went live with Clive's yes. The artist's door, when it is built, replaces its password with the passcode and the tablet's key (`docs/DOOR.md`), and its Hide becomes the door's hide.
+- 8 Dec 2026 (the artist's door, still a plan): the door is built onto AJ's sign-in, not beside it. The password stays as the strong lock, used about once a month on a device; the passcode is the quick one, asked every time. 20i's own lock is not used.
+- 8 Dec 2026: leg 0's test page was not put up once the live sign-in had answered its questions. It is kept, unsent, on a branch on Clive's computer only (`door-leg0-unsent`).

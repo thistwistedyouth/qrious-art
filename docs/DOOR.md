@@ -2,7 +2,7 @@
 
 Purpose: how AJ gets her own way in to post her work, edit her gallery and timeline, and look after the site, without GitHub in the middle | Read when: before anything in this plan is built | Written: 8 Dec 2026, at Clive's word ("plan an artist's door just for AJ please so she can edit timelines etc and post pics and do admin"); rewritten the same night from his four answers
 
-NOTHING IN THIS PLAN IS BUILT. ONE THING CAME FIRST: AJ's password sign-in (`signin.html`, `public/api/aj.php`, live 8 Dec 2026) lets her hide and show her published pieces. It is the site's first server program and its one cookie. Once it has run on the live site, it answers most of leg 0 (does the server run PHP, can it keep a private folder, does the speed copy leave a list the server writes alone). Leg 2 replaces its password and cookie with the passcode and the tablet's key, and leg 4's "hide a piece" starts from its hidden list. It is a SAFE part from start to finish: it is the first time the site would accept anything from anyone. Every leg waits for Clive's yes.
+NOTHING IN THIS PLAN IS BUILT. ONE THING CAME FIRST: AJ's password sign-in (`signin.html`, `public/api/aj.php`, live 8 Dec 2026) lets her hide and show her published pieces. It is the site's first server program and its one cookie. Once it has run on the live site, it answers most of leg 0 (does the server run PHP, can it keep a private folder, does the speed copy leave a list the server writes alone). LEG 0 IS DONE (8 Dec 2026, below), from that live sign-in, with no test page put up. Leg 2 adds the passcode on top of the sign-in, and leg 4's "hide a piece" starts from its hidden list. It is a SAFE part from start to finish: it is the first time the site would accept anything from anyone. Every leg waits for Clive's yes.
 
 ## What it is, in one paragraph
 A page at `/door/` with a keypad on it. AJ opens it on her tablet, taps her passcode, and finds her own desk: her drawings, paper pieces and doodles from that device with a "Post to my gallery" button on each, her gallery and timeline to put in order, her daily prompts, and the switches for each part of the site. What she posts is public straight away. Nobody else has a door. Visitors still have no sign-up, no accounts and nothing kept about them.
@@ -16,13 +16,13 @@ A page at `/door/` with a keypad on it. AJ opens it on her tablet, taps her pass
 ## The passcode, and why it can be short
 A short passcode by itself is a weak lock: a stranger could sit and guess. So the door has two parts, the way a bank's app does, and AJ only ever sees the second.
 
-- A KEY THAT LIVES ON THE TABLET. The first time a device is used, it is given a long secret key, made by chance, far too long to guess. It is kept in that tablet's browser, where her drawings are kept. A device without a key cannot even try a passcode.
+- A KEY THAT LIVES ON THE TABLET. This is AJ's sign-in, which is already live. Signing in once with the password gives the device a long secret key, made by chance, far too long to guess, and kept where no script can read it. It lasts 30 days. A device without it cannot even try a passcode.
 - A PASSCODE AJ TAPS. Six numbers, on a keypad made for the site. It is chosen on the tablet, by AJ or Clive, and never said in a chat or written in a file. The server keeps only a scrambled fingerprint of it, which cannot be turned back into the numbers.
 - WRONG GUESSES RUN OUT. Five wrong tries and the door rests for fifteen minutes. Twenty and it stays shut until Clive opens it again.
 - THE DOOR SHUTS BEHIND HER. Closing the page, or half an hour of nothing, and the passcode is asked for again. So a tablet left on the sofa is not an open door.
-- NO COOKIE. The key is sent only by the door's own pages, never by itself. Another website cannot reach through her door, because it has no way to send the key.
+- ONE COOKIE, THE ONE THE SIGN-IN ALREADY HAS (Clive's yes, 8 Dec). The door adds none. It is never sent from another website, and the program answers only to the site's own pages, so another site cannot reach through her door.
 
-GIVING A DEVICE ITS KEY is the one job with a strong lock, and it is Clive's. One small page, `/door/setup/`, sits behind 20i's own lock (a name and a long password he sets in the 20i control panel, never in a file or a chat). He opens it on AJ's tablet once, and on any other device that should have a door. The same page chooses a new passcode, takes a key away from a lost tablet, and opens the door again after twenty wrong guesses.
+GIVING A DEVICE ITS KEY is signing in with the password, on `signin.html`, as it works today. So the password is the strong lock, used about once a month on each device, and the passcode is the quick one, used every time. Signed in with the password, the same page chooses a new passcode, signs a lost tablet out, and opens the door again after twenty wrong guesses. 20i's own lock is not needed. (The first draft of this plan had a set-up page behind 20i's lock. The sign-in went live first and does that job.)
 
 ONE LOGIN means one passcode. Each device still has its own key and a name ("tablet", "computer"), so the log can say which device a change came from, and a lost one can be shut out without changing anything else.
 
@@ -60,7 +60,7 @@ These lines in `CLAUDE.md` and the checks in `tools/check.sh` are rewritten in t
 - "No server code: the site is plain pages" becomes: one small program, in `/door/` only, and the check allows exactly that.
 - "Only AJ's work is public, and it gets there by a file being put in the project by Clive" becomes: by Clive, or by AJ through the artist's door.
 - "No passwords, keys or tokens in any file" does not change. The passcode and the keys are never in the project. Only their scrambled fingerprints exist, in the private drawer on the server, written by the program.
-- "No cookies" does not change.
+- "No cookies" stays as the sign-in left it: one cookie, AJ's, and no other.
 - "What a visitor makes stays on their device" does not change. A visitor has no door.
 - GO FAST does not apply. Every leg of this is SAFE: built on a side line, tested, Clive's yes, a look at the live site afterwards.
 
@@ -75,9 +75,15 @@ She is the artist and the client, so the door should be shaped by her answers, a
 ## The legs, small and in order
 Each leg is built on a side line, tried in a test browser, and waits for Clive's yes before it reaches the site.
 
-- LEG 0, LOOK BEFORE BUILDING. Four things nobody knows yet: whether this hosting package runs a small program (PHP), whether the program can keep a private drawer the server never hands out, whether 20i can put its own lock on one folder, and whether the server's speed copy leaves the shelf's lists alone. One harmless test page goes up and comes down again, with Clive's yes. If the first answer is no, this plan stops and is rewritten.
+- LEG 0, LOOK BEFORE BUILDING. DONE, 8 Dec 2026. Clive said "Yes, run leg 0". The test page was written and never put up: while it was being made another session put AJ's sign-in live, and the upload refused the test page because the main line had moved. Reading the live sign-in answered the questions instead, with nothing changed on the server:
+  - THE SERVER RUNS A SMALL PROGRAM: yes (PHP 8.3). `api/aj.php?a=ping` answers.
+  - IT CAN KEEP A PRIVATE DRAWER: yes. A password has been chosen and kept (`a=state` says ready), and `api/private/` answers 403, shut, to a browser. Which of its two places the drawer is in was not read.
+  - A FOLDER CAN BE SHUT TO BROWSERS: yes. The server obeys "Require all denied".
+  - THE SPEED COPY LEAVES THE PROGRAM'S ANSWERS ALONE: yes. The answer came straight from the server, marked not to be kept. Lists (`.json`) are already checked on every visit. Pictures are still kept, so a posted picture needs a new name each time, as before.
+  - 20i'S OWN LOCK ON A FOLDER: not looked at, and no longer needed.
+  - STILL NOT KNOWN: how big a post the server accepts in one go (a paper piece can be 12 MB). Leg 3 finds out with its first real post, and cuts a big piece into parts if it must.
 - LEG 1, THE SHELF, READ ONLY. No program yet. The site learns to read the shelf's lists as well as the project's. The upload learns to leave `/shelf/` alone. Tried with one test piece put on the shelf by hand and taken off again.
-- LEG 2, THE LOCK. The set-up page behind 20i's lock, the key, the keypad and the passcode, the wrong-guess count, and the door shutting by itself. Nothing can be posted yet: the door opens onto an empty desk. Every refusal is tested, and the security review happens here.
+- LEG 2, THE PASSCODE. Built onto AJ's sign-in (`public/api/aj.php`), not beside it: choosing the passcode, the keypad, the wrong-guess count, and the door shutting by itself. Nothing can be posted yet: the door opens onto an empty desk. Every refusal is tested, and the security review happens here, of the sign-in and the passcode together.
 - LEG 3, ONE KIND OF POST. A studio drawing, from the device to the gallery. Tested: too big, the wrong kind, a broken file, no key, a wrong passcode.
 - LEG 4, MY GALLERY. Titles, dates, order, hide, take down.
 - LEG 5, PAPER PIECES, DOODLES, THE EGG AND THE TIMELINE'S WORDS.
@@ -95,6 +101,7 @@ Each leg is built on a side line, tried in a test browser, and waits for Clive's
 ## Watch for
 - CLEARING THE TABLET'S BROWSER LOSES THE KEY, the same way it loses drawings that were not posted. Clive gives the tablet a new key at the set-up page. Nothing already posted is lost.
 - PRIVATE OR INCOGNITO BROWSING forgets the key when the window shuts.
-- THE SET-UP PAGE'S PASSWORD IS THE REAL LOCK. A long one, kept in Clive's own password keeper, and used rarely.
+- THE PASSWORD IS THE REAL LOCK. A long one, kept in a password keeper. The passcode is only safe because a device needs the password first.
+- ONE SESSION AT A TIME ON THIS. On 8 Dec two sessions worked on AJ's way in at once without seeing each other, and one built a sign-in while the other planned a door. Nothing broke, because the upload refuses a save that is behind. Start the next leg from one session, and let it read `STATUS.md` first.
 - TWO HOMES FOR HER WORK (the project and the shelf) means two places to look when something is missing. The nightly copy home is what keeps that honest.
 - NOBODY CHECKS A PHOTO BEFORE IT IS PUBLIC. That was chosen. If it ever worries anyone, the waiting shelf is the mend.
