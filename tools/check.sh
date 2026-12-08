@@ -67,6 +67,12 @@ if command -v node >/dev/null 2>&1; then
   [ $rc -eq 0 ] && ok "$out" || say "$out"
 fi
 
+# Infinite zoom (8 Dec 2026, docs/ideas/infinite-zoom.md): the rules for a drawing with levels, tried on made-up drawings.
+if command -v node >/dev/null 2>&1; then
+  out="$(node tools/zoom-test.js 2>&1)"; rc=$?
+  [ $rc -eq 0 ] && ok "$out" || say "$out"
+fi
+
 # ---------------------------------------------------------------- 3. the house rules
 dash=$'\xe2\x80\x94'
 found="$(scan -l -e "$dash" -e '&mdash;' -e '&#8212;' -e '&#x2014;' -e '\\u2014' public docs tools retired .github ./*.md 2>/dev/null | grep -v '^tools/check.sh$' | tr '\n' ' ')"

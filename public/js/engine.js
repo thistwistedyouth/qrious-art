@@ -535,8 +535,78 @@
     };
   };
 
-  QA.isDoc = function (d) {
+  function plainDoc(d) {
     return !!(d && d.app === "qriousart" && Array.isArray(d.log) && d.w > 0 && d.h > 0 && d.w <= 4000 && d.h <= 4000);
+  }
+  // Is this a drawing? Every level of a zoom drawing is looked at (the rules are at the top of this file).
+  QA.isDoc = function (d) {
+    if (!plainDoc(d)) return false;
+    var top = d, n = 1;
+    while (d.deeper != null) {
+      var z = d.deeper, b = z && z.box, nx = z && z.doc;
+      if (typeof z !== "object" || !Array.isArray(b) || b.length !== 3 || !plainDoc(nx)) return false;
+      if (++n > QA.MAX_LEVELS) return false;
+      if (nx.w !== top.w || nx.h !== top.h || nx.paper !== top.paper) return false;
+      var x = b[0], y = b[1], w = b[2], h = w * top.h / top.w;
+      if (typeof x !== "number" || typeof y !== "number" || typeof w !== "number" || !isFinite(x + y + w)) return false;
+      if (w < top.w * 0.1 - 0.01 || w > top.w * 0.5 + 0.01) return false;
+      if (x < -0.01 || y < -0.01 || x + w > top.w + 0.01 || y + h > top.h + 0.01) return false;
+      d = nx;
+    }
+    return true;
+  };
+
+  // ---------- infinite zoom: the levels of a drawing ----------
+  // 8 levels at most: deep enough to get lost in, and a zoom drawing still fits what the locker and the shelf
+  // accept (the server reads a drawing no more than 24 folds deep, and each level is two folds).
+  QA.MAX_LEVELS = 8;
+  QA.BOX_MIN = 0.1; QA.BOX_MAX = 0.5;     // a zoom box is between a tenth and a half of the page across
+  function strokesIn(doc) {
+    var n = 0, log = (doc && doc.log) || [];
+    for (var i = 0; i < log.length; i++) if (log[i] && log[i].k === "s") n++;
+    return n;
+  }
+  // The zoom box on this level, {x, y, w, h} in the level's own units, or null if nothing lies below it.
+  QA.zoomBox = function (doc) {
+    var z = doc && doc.deeper, b = z && z.box;
+    if (!z || !z.doc || !Array.isArray(b)) return null;
+    return { x: b[0], y: b[1], w: b[2], h: b[2] * doc.h / doc.w };
+  };
+  // Every level, the first on top. The studio works with this list.
+  QA.allLevels = function (doc) {
+    var out = [], d = doc;
+    while (d && out.length < QA.MAX_LEVELS) { out.push(d); d = d.deeper && d.deeper.doc; }
+    return out;
+  };
+  // The levels a replay shows. With the switch "zoom" off that is the first one only. A level at the bottom
+  // with nothing drawn on it yet is left out.
+  QA.levels = function (doc) {
+    if (QA.isOn && !QA.isOn("zoom")) return [doc];
+    var all = QA.allLevels(doc);
+    while (all.length > 1 && !strokesIn(all[all.length - 1])) all.pop();
+    return all;
+  };
+  // The strokes and the drawing time of all the levels a replay shows.
+  QA.journeyFacts = function (doc) {
+    var L = QA.levels(doc), out = { levels: L.length, strokes: 0, totalKeep: 0, totalSkip: 0 };
+    L.forEach(function (l) { var t = QA.timeline(l.log); out.strokes += t.strokes; out.totalKeep += t.totalKeep; out.totalSkip += t.totalSkip; });
+    return out;
+  };
+  // Draws the part of a level that is inside its zoom box, made big, onto a canvas the size of the page.
+  // opts.ink: the lines only, no paper. opts.P: a Painting of that level, already drawn (or it is drawn here).
+  QA.zoomGuide = function (doc, canvas, opts) {
+    opts = opts || {};
+    var b = QA.zoomBox(doc);
+    if (!b) return false;
+    var P = opts.P || QA.renderFinal(doc), full = makeCanvas(doc.w, doc.h), fx = full.getContext("2d");
+    if (opts.ink) P.renderInk(fx); else P.render(fx);
+    if (!opts.P) P.free();
+    canvas.width = doc.w; canvas.height = doc.h;
+    var x = canvas.getContext("2d");
+    x.imageSmoothingQuality = "high";
+    x.drawImage(full, b.x, b.y, b.w, b.h, 0, 0, doc.w, doc.h);
+    freeCanvas(full);
+    return true;
   };
 
   // Works out when each step happens in a replay, with long pauses kept (up to 10 s) or skipped.
@@ -573,7 +643,8 @@
     // (a lite Painting) and draws it where it likes. The pad stage does this.
     this.doc = doc; this.canvas = canvas || null; this.ctx = null;
     if (canvas) { canvas.width = doc.w; canvas.height = doc.h; this.ctx = canvas.getContext("2d"); }
-    this.P = new Painting(doc, !canvas);
+    // opts.paper: no canvas, but a whole Painting with its paper all the same (the zoom journey draws it itself).
+    this.P = new Painting(doc, !canvas && !opts.paper);
     this.tl = QA.timeline(doc.log);
     this.skip = !!opts.skip; this.speed = opts.speed || 1; this.sound = !!opts.sound;
     this.onframe = opts.onframe || null; this.onend = opts.onend || null;
@@ -663,4 +734,208 @@
   Player.prototype.destroy = function () { this.pause(); this.P.reset(); };
 
   QA.Player = Player;
+
+  // ---------- the journey: the replay of a zoom drawing ----------
+  // The first level draws itself, the view glides into its zoom box, the big blurry piece fades while the next
+  // level draws itself over it, and so on down. At the end the view comes all the way back out, each deeper
+  // picture sitting inside its box. It answers the same questions as a Player (play, pause, seek, duration,
+  // setSpeed, setSkip, clock, ended, playing, tl), so a page can use either.
+  // Memory: one level's Painting at a time, one still picture of the level being left, and one small picture
+  // of each level for the way back out.
+  var Z_HOLD = 1000, Z_GLIDE = 3000, Z_FADE = 2500, Z_END = 900, Z_OUT = 1000, Z_SMALL = 1024;
+  function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
+
+  function Journey(doc, canvas, opts) {
+    opts = opts || {};
+    this.doc = doc; this.levels = QA.levels(doc); this.canvas = canvas;
+    canvas.width = doc.w; canvas.height = doc.h; this.ctx = canvas.getContext("2d");
+    this.w = doc.w; this.h = doc.h;
+    this.skip = !!opts.skip; this.speed = opts.speed || 1; this.sound = !!opts.sound;
+    this.back = opts.back !== false;
+    this.onframe = opts.onframe || null; this.onend = opts.onend || null;
+    this.tls = this.levels.map(function (l) { return QA.timeline(l.log); });
+    this.tl = { strokes: 0, totalKeep: 0, totalSkip: 0, levels: this.levels.length };
+    for (var i = 0; i < this.tls.length; i++) {
+      this.tl.strokes += this.tls[i].strokes; this.tl.totalKeep += this.tls[i].totalKeep; this.tl.totalSkip += this.tls[i].totalSkip;
+    }
+    this.pl = null; this.cur = -1;            // the level being drawn
+    this.still = null; this.stillOf = -1;     // the finished picture of one level, full size
+    this.smalls = [];                         // a small finished picture of each level, made when first needed
+    this.clock = 0; this.playing = false; this.ended = false; this._raf = 0; this._last = 0;
+    this._plan();
+    this._draw(true);
+  }
+  // Lays the journey out as a row of parts, each with a start and a length.
+  Journey.prototype._plan = function () {
+    var n = this.levels.length, k = this.skip ? 0.5 : 1, t = 0, segs = [], self = this;
+    function add(kind, i, len, more) {
+      var s = { kind: kind, i: i, t0: t, len: len }, key;
+      for (key in (more || {})) s[key] = more[key];
+      segs.push(s); t += len;
+    }
+    for (var i = 0; i < n; i++) {
+      var dur = self.skip ? self.tls[i].totalSkip : self.tls[i].totalKeep, fade = i > 0 ? Z_FADE * k : 0;
+      add("draw", i, Math.max(dur, fade, 1), { dur: dur, fade: fade });
+      if (i < n - 1) { add("hold", i, self.skip ? 300 : Z_HOLD); add("glide", i, Z_GLIDE * k); }
+    }
+    if (this.back && n > 1) { add("hold", n - 1, self.skip ? 300 : Z_END); add("out", 0, (n - 1) * Z_OUT * k); }
+    this.segs = segs; this.total = t;
+  };
+  Journey.prototype.duration = function () { return this.total; };
+  Journey.prototype._seg = function (t) {
+    for (var i = 0; i < this.segs.length; i++) if (t < this.segs[i].t0 + this.segs[i].len) return this.segs[i];
+    return this.segs[this.segs.length - 1];
+  };
+  Journey.prototype._player = function (i) {
+    if (this.cur === i && this.pl) return this.pl;
+    if (this.pl) { this.pl.P.free(); QA.sound.stop(); }
+    this.pl = new Player(this.levels[i], null, { paper: true, skip: this.skip, speed: this.speed, sound: this.sound });
+    this.cur = i;
+    return this.pl;
+  };
+  // Moves a level's own replay to a time on its own clock.
+  Journey.prototype._to = function (pl, lt, quiet) {
+    lt = Math.max(0, Math.min(lt, pl.duration()));
+    if (lt < pl.clock) { pl.P.reset(); pl._zero(); quiet = true; }
+    if (lt > pl.clock || !pl.ended) pl._advance(lt, quiet);
+    if (quiet) QA.sound.stop();
+  };
+  Journey.prototype._small = function (i, from) {
+    if (this.smalls[i]) return;
+    var sw = i === 0 ? this.w : Math.min(this.w, Z_SMALL), sh = Math.round(sw * this.h / this.w), c = makeCanvas(sw, sh);
+    c.getContext("2d").drawImage(from, 0, 0, sw, sh);
+    this.smalls[i] = c;
+  };
+  // The finished picture of level i, full size, on this.still.
+  Journey.prototype._still = function (i) {
+    if (this.stillOf === i) return;
+    if (!this.still) this.still = makeCanvas(this.w, this.h);
+    var x = this.still.getContext("2d");
+    if (this.cur === i && this.pl) { this._to(this.pl, Infinity, true); this.pl.P.render(x); }
+    else { var P = QA.renderFinal(this.levels[i]); P.render(x); P.free(); }
+    this.stillOf = i;
+    this._small(i, this.still);
+  };
+  // Where the view is, part of the way (e, 0 to 1) from the whole page of a level into its zoom box.
+  Journey.prototype._view = function (i, e) {
+    var b = QA.zoomBox(this.levels[i]), W = this.w, H = this.h;
+    var s = Math.pow(W / b.w, e), f = b.w < W ? (1 - 1 / s) / (1 - b.w / W) : 0;
+    return { x: b.x * f, y: b.y * f, w: W / s, h: H / s };
+  };
+  // Level i laid into a rectangle of the canvas, with every deeper level inside its box.
+  Journey.prototype._nest = function (i, dx, dy, dw, dh) {
+    var ctx = this.ctx, W = this.w, H = this.h;
+    if (dw < 2 || dx > W || dy > H || dx + dw < 0 || dy + dh < 0) return;
+    ctx.drawImage(this.smalls[i], dx, dy, dw, dh);
+    if (i + 1 < this.levels.length) {
+      var b = QA.zoomBox(this.levels[i]);
+      this._nest(i + 1, dx + b.x / W * dw, dy + b.y / H * dh, b.w / W * dw, b.h / H * dh);
+    }
+  };
+  // Draws the journey as it stands at this.clock.
+  Journey.prototype._draw = function (quiet) {
+    var s = this._seg(this.clock), lt = Math.max(0, Math.min(s.len, this.clock - s.t0));
+    var ctx = this.ctx, W = this.w, H = this.h, pl, v, b, i;
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    if (s.kind === "draw") {
+      if (s.i > 0 && lt < s.fade) this._still(s.i - 1);     // made before the level below takes the Painting's place
+      pl = this._player(s.i);
+      this._to(pl, lt, quiet);
+      pl.P.render(ctx);
+      if (s.i > 0 && lt < s.fade && this.stillOf === s.i - 1) {
+        b = QA.zoomBox(this.levels[s.i - 1]);
+        ctx.globalAlpha = 1 - ease(lt / s.fade);
+        ctx.drawImage(this.still, b.x, b.y, b.w, b.h, 0, 0, W, H);
+        ctx.globalAlpha = 1;
+        pl.P.drawInk(ctx);                                   // the new lines stay on top of the fading piece
+      }
+    } else if (s.kind === "hold" || s.kind === "glide") {
+      this._still(s.i);
+      if (s.kind === "hold") {
+        ctx.drawImage(this.still, 0, 0);
+        if (s.i < this.levels.length - 1) {                  // the box shows where the view is about to go
+          b = QA.zoomBox(this.levels[s.i]);
+          ctx.globalAlpha = ease(lt / s.len) * 0.9; ctx.lineWidth = 5; ctx.strokeStyle = "#ffffff";
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.lineWidth = 2; ctx.strokeStyle = "#1f6fe0";
+          ctx.strokeRect(b.x, b.y, b.w, b.h);
+          ctx.globalAlpha = 1;
+        }
+      } else {
+        v = this._view(s.i, ease(lt / s.len));
+        ctx.drawImage(this.still, v.x, v.y, v.w, v.h, 0, 0, W, H);
+      }
+    } else {                                                 // the way back out
+      var n = this.levels.length;
+      for (i = 0; i < n; i++) if (!this.smalls[i]) { this._still(i); }
+      if (this.pl) { this.pl.P.free(); this.pl = null; this.cur = -1; QA.sound.stop(); }
+      var u = (n - 1) * (1 - ease(lt / s.len)), j = Math.min(n - 2, Math.floor(u));
+      v = this._view(j, u - j);
+      var k = W / v.w;
+      ctx.fillStyle = (QA.PAPERS[this.doc.paper] || QA.PAPERS.white).color; ctx.fillRect(0, 0, W, H);
+      this._nest(j, -v.x * k, -v.y * k, W * k, H * k);
+    }
+  };
+  Journey.prototype._tick = function (now) {
+    if (!this.playing) return;
+    var dt = Math.min(250, now - this._last); this._last = now;
+    this.clock = Math.min(this.total, this.clock + dt * this.speed);
+    this._draw(false);
+    if (this.onframe) this.onframe(this);
+    if (this.clock >= this.total) {
+      this.playing = false; this.ended = true; QA.sound.stop();
+      if (this.onend) this.onend(this);
+      return;
+    }
+    var self = this;
+    this._raf = requestAnimationFrame(function (t) { self._tick(t); });
+  };
+  Journey.prototype.play = function () {
+    if (this.playing) return;
+    if (this.ended) this.seek(0);
+    this.playing = true; this._last = performance.now();
+    var self = this;
+    this._raf = requestAnimationFrame(function (t) { self._tick(t); });
+  };
+  Journey.prototype.pause = function () { this.playing = false; cancelAnimationFrame(this._raf); QA.sound.stop(); };
+  Journey.prototype.seek = function (time) {
+    this.clock = Math.max(0, Math.min(time, this.total));
+    this.ended = false;
+    this._draw(true);
+    if (this.onframe) this.onframe(this);
+  };
+  Journey.prototype.setSpeed = function (sp) { this.speed = sp; if (this.pl) this.pl.speed = sp; if (sp > 4) QA.sound.stop(); };
+  // Keeps the place in the journey when the lengths of its parts change.
+  Journey.prototype._replan = function (change) {
+    var s = this._seg(this.clock), at = this.segs.indexOf(s), lt = this.clock - s.t0, f = s.len > 0 ? lt / s.len : 0, done = this.clock >= this.total;
+    var drawn = s.kind === "draw" && this.pl && this.cur === s.i && lt <= s.dur;
+    change.call(this);
+    if (this.pl) this.pl.setSkip(this.skip);
+    this._plan();
+    var ns = this.segs[Math.min(at, this.segs.length - 1)];
+    if (done && at >= this.segs.length) this.clock = this.total;
+    else this.clock = ns.t0 + (drawn ? Math.min(this.pl.clock, ns.len) : Math.min(1, f) * ns.len);
+    this.ended = this.ended && this.clock >= this.total;
+  };
+  Journey.prototype.setSkip = function (skip) {
+    skip = !!skip;
+    if (skip !== this.skip) this._replan(function () { this.skip = skip; });
+  };
+  // Whether the view comes back out to the first picture at the end.
+  Journey.prototype.setBack = function (on) {
+    on = !!on;
+    if (on !== this.back) this._replan(function () { this.back = on; });
+  };
+  Journey.prototype.destroy = function () {
+    this.pause();
+    if (this.pl) { this.pl.P.free(); this.pl = null; this.cur = -1; }
+    freeCanvas(this.still); this.still = null; this.stillOf = -1;
+    this.smalls.forEach(freeCanvas); this.smalls = [];
+  };
+  QA.Journey = Journey;
+
+  // The replay for a drawing on a canvas: a Journey if it has levels to zoom into, or else a plain Player.
+  QA.replayer = function (doc, canvas, opts) {
+    return QA.levels(doc).length > 1 ? new Journey(doc, canvas, opts) : new Player(doc, canvas, opts);
+  };
 })();

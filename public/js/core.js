@@ -43,6 +43,7 @@
     edit: true,     // Edit on My timeline, which keeps the old version first (8 Dec 2026)
     signin: true,   // AJ's sign-in: her button in the header, signin.html, and Hide on her timeline (8 Dec 2026)
     shelf: true,    // the shelf: pieces kept on the server in shelf/, read beside the project's own (8 Dec 2026)
+    zoom: true,     // infinite zoom: Zoom into in the studio, the levels strip, and the journey in a replay (8 Dec 2026, docs/ideas/infinite-zoom.md)
     blend: true,    // the blend tools in the studio: the Blender and Smudge (8 Dec 2026)
     post: true      // AJ chooses what is public: the two switches on My timeline and the list on her sign-in page, for AJ signed in (8 Dec 2026, docs/ideas/aj-public.md)
   };

@@ -6,6 +6,10 @@ const fs = require('fs');
 const path = require('path');
 const root = path.join(__dirname, '..', 'public');
 const problems = [];
+// The site's own engine says what a drawing is, so this check and the site can never disagree.
+global.window = {};
+require(path.join(root, 'js', 'engine.js'));
+const QA = global.window.QA;
 let count = 0;
 
 function readJson(file) {
@@ -31,7 +35,14 @@ function checkFolder(folder, ending) {
     listed.add(name);
     const file = path.join(dir, name);
     if (!fs.existsSync(file)) { problems.push(folder + '/index.json lists ' + name + ' but that file is not in the folder'); continue; }
-    if (readJson(file)) count++;
+    const piece2 = readJson(file);
+    if (piece2) {
+      count++;
+      // A zoom drawing: every level is held to the rules at the top of public/js/engine.js.
+      if (folder === 'art' && piece2.deeper != null && !QA.isDoc(piece2)) {
+        problems.push(name + ' is a zoom drawing with a level that breaks the rules (too many levels, a different shape or paper, or a zoom box off the page or the wrong size)');
+      }
+    }
     if (piece.thumb != null && (typeof piece.thumb !== 'string' || !/^[A-Za-z0-9._-]+\.jpg$/.test(piece.thumb) || !fs.existsSync(path.join(dir, piece.thumb)))) {
       problems.push(folder + '/index.json asks for the small picture ' + JSON.stringify(piece.thumb) + ' which is not in the folder. Run: node tools/build-index.js');
     }
