@@ -34,6 +34,12 @@ Clive asked on 8 Dec 2026: "Plan in plain words how a drawing comes down from th
 - It lives in the same two files (`public/api/aj.php`, question `locker-get`; `public/js/aj.js`, `QA.aj.locker.get`), and the button is in `public/js/locker.js`. `tools/check.sh` was changed: the check "nothing hands a drawing back" became "one question does, for the signed-in sketchbook only, asked from one tap".
 - TRIED on 8 Dec 2026, on PHP's own server on this computer, with made-up test drawings, passwords and invite words: 116 questions to the server code (`tools/locker-test.sh`: the 98 from before, less two that leg 3 replaces, and 20 new), all as they should be. In a test browser: a drawing kept in the locker, removed from the device (standing in for a second device), then "Bring to this device" brought it back with its small picture and it showed on "My timeline"; "On this device too"; "Bring the newer one" kept the device's one as an older version first; "This device has a newer one"; signed out, a fetch was refused. The test files were removed again.
 - NOT tried: two real devices; a real long drawing by AJ; the live server; the switch `lockerback` set to off; a browser that will not keep drawings.
+- AFTER THE GO-LIVE on 8 Dec 2026, read from the live site and looked at in a browser. Nobody signed in, and nothing was sent, fetched or changed.
+  - The upload's run was green, the live login page asks for the new save's scripts (`178b4fa4`), and the live `locker.js` has the new button. The page opened with no errors.
+  - The live server refused a fetch: at a plain address (404), not signed in (401), without the site's header (403), from another website (403). It gave no cookie. The locker's list is still refused when not signed in (401). `api/private/` and `api/.htaccess` still answer 403.
+  - AJ's password is still there (`a=state` says ready). No page a visitor sees links to the login.
+  - SIGN-UP IS OPEN: the live server says an invite word is set and not yet used. Whoever has the word can make one login. Clive: make AJ's login with it, or shut it on `signin.html`.
+  - NOT tried live: signing in and bringing a real drawing down. That needs a password, and a session never handles one. That is Clive's or AJ's to do.
 
 ## Next
 1. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
