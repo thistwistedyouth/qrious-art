@@ -312,6 +312,13 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .along-acts label { display: inline-flex; align-items: center; gap: 6px; }
 #ghost { pointer-events: none; opacity: .6; }
 #ghost.showing { opacity: 1; }
+/* infinite zoom: the levels strip in the studio */
+#ghost.zoomguide { opacity: .42; }
+.levels-strip { flex: 1 1 200px; min-width: 0; display: flex; gap: 6px; overflow-x: auto; padding: 2px; }
+.level-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 3px 8px 3px 3px; border: 2px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; cursor: pointer; }
+.level-chip canvas { display: block; width: 52px; height: auto; border-radius: 5px; }
+.level-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--bg); }
+.level-chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 
 /* ---------- the pad stage ---------- */
 .stage-frame { background: var(--stage); border: 1px solid var(--line); border-radius: 16px; padding: 12px; display: grid; place-items: center; }

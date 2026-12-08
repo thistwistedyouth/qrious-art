@@ -17,6 +17,7 @@
   <button class="btn" id="undoBtn" type="button">Undo</button>
   <button class="btn" id="redoBtn" type="button">Redo</button>
   <button class="btn" id="layersBtn" type="button">Layers</button>
+  <button class="btn" id="zoomInto" type="button" data-switch="zoom">Zoom into</button>
   <button class="btn" id="moreBtn" type="button" aria-expanded="false">More</button>
   <button class="btn primary" id="finishBtn" type="button">Finish and replay</button>
   <div class="along" id="alongBar" hidden>
@@ -33,6 +34,27 @@
           <option value="off">Hidden</option>
         </select>
       </label>
+    </span>
+  </div>
+  <div class="along levels" id="levelsBar" hidden>
+    <strong id="levelsNum"></strong>
+    <span class="levels-strip" id="levelsStrip"></span>
+    <span class="along-acts">
+      <label for="zoomGuide" class="small" id="zoomGuideLab">Guide
+        <select id="zoomGuide">
+          <option value="true">Its own colours</option>
+          <option value="blue">Blue</option>
+          <option value="off">Hidden</option>
+        </select>
+      </label>
+      <button class="btn small danger" id="levelRemove" type="button">Remove this level</button>
+    </span>
+  </div>
+  <div class="along" id="pickBar" hidden>
+    <span class="along-cap" id="pickCap"></span>
+    <span class="along-acts">
+      <button class="btn small" id="pickCancel" type="button">Cancel</button>
+      <button class="btn small primary" id="pickGo" type="button">Go in</button>
     </span>
   </div>
 </header>
