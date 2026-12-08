@@ -37,4 +37,15 @@ Paste this into a fresh session, only when the answer is yes:
 > QRIOUSART, `aj-public`: Yes, go live. Read `CLAUDE.md`, `STATUS.md`, `docs/RELAY.md` and `docs/ideas/aj-public.md` first. Do the step "GOING LIVE" in the plan and nothing more: set the switch `post` to on, join the side line `aj-public` onto `main`, watch the upload, read the live pages and the live refusals without signing in, and write it into `STATUS.md`. Never handle a real password.
 
 ## Run: `zoom` (infinite zoom)
-The plan: `docs/ideas/infinite-zoom.md`. Its legs and how it runs are written in the plan itself. Not started.
+The plan: `docs/ideas/infinite-zoom.md`. Its legs and how it runs are written in the plan itself. Mode: GO FAST (a plain page part). The side line: `zoom`. Clive's one-shot yes is in the plan.
+
+ALL THE LEGS ARE DONE AND IT IS LIVE (8 Dec 2026). What was tried is in `STATUS.md`.
+
+| Leg | What | State |
+|---|---|---|
+| 0 | Catch up, make the branch | DONE 8 Dec 2026: `zoom` made from `main` at `92f7149`. No other session was part way through the same files |
+| (extra) | The blend tools, asked for in the same message | DONE 8 Dec 2026, save `7d2b1ba`. Switched off: no go-live yes yet |
+| 1 | The contract: `deeper`, the rules, the switch, the tests | DONE 8 Dec 2026, save `5262694` |
+| 2 | The studio | DONE 8 Dec 2026, save `7bedadc` |
+| 3 and 4 | The replay, and the rest of the site | DONE 8 Dec 2026, save `9569e14` |
+| 5 | The walk, the notes, go-live | DONE 8 Dec 2026, the save after `9569e14` |

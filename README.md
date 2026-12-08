@@ -132,6 +132,12 @@ Where the copies are: in the same private folder, one folder for each login (`lo
 
 On **My timeline** each piece has **Edit**. It first keeps a copy of the piece as it is, then opens it in the studio or the paper desk. The copy shows straight under the piece, marked **Older version**, and can be watched or deleted. Pressing Edit again with nothing changed keeps no second copy. AJ's published pieces have no Edit: they are files in the project.
 
+## Zooming into a drawing (infinite zoom)
+
+In the studio, press **Zoom into**. A box appears on the picture: drag it onto the part to zoom into and pull its round corner to size it. Press **Go in** and a new page opens, with that part lying over it as a faint guide. Draw on it, and zoom in again if you like (8 levels at most). The small pictures above the paper go between the levels. **Finish and replay** plays the whole journey: it glides into each box and, at the end, comes back out. A zoom drawing is still one drawing and one file. To turn it off, set `zoom` to `false` in `public/js/core.js`: the button goes and a zoom drawing shows its first level only (the deeper levels stay inside it).
+
+The **Blender** and **Smudge** tools are built but switched off (`blend` in the same list) until Clive says yes.
+
 ## Turning a part off
 
 Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home. Set `signin` to `false` and AJ's button and the sign-in page go away; pieces she has hidden stay hidden. Set `edit` to `false` and the Edit buttons go (older versions already kept stay). Set `lockerkeep` to `false` and the locker buttons go from My timeline and the login page (the server would still answer: to shut that too, take the save off the site). Set `locker` to `false` and the sketchbook login page and the invite word box go away; logins already made are kept on the server. Set `doodles` to `false` and the doodle desk and the doodle trail brush go away, and the egg goes back to its picture. Drawings already made with the doodle trail still replay.

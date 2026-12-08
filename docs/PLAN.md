@@ -96,6 +96,15 @@ The plan in plain words, as Clive asked for it.
 ## Built: Edit on the timeline (live since 8 Dec 2026, behind the switch `edit`)
 - Each piece on "My timeline" has Edit, which keeps the old version first and then opens the piece. Old versions show under their piece.
 
+## Built: infinite zoom (live since 8 Dec 2026, the relay `zoom`, behind the switch `zoom`)
+- In the studio, ZOOM INTO puts a box on the picture and GO IN opens a new page for what is inside it, with that piece lying over the page as a faint guide. Up to 8 levels, each with its own undo, shown on a strip above the paper.
+- In a replay the view glides into the box and the next picture draws itself over the blurry piece, level after level, then comes all the way back out.
+- A drawing carries its levels inside itself (`deeper`), so one file is still one drawing. The plan and what was decided are in `docs/ideas/infinite-zoom.md`.
+
+## Built, not live: the blend tools (8 Dec 2026, behind the switch `blend`, off)
+- The Blender rubs what is on the paper smooth. Smudge pushes it along. Neither lays colour of its own.
+- Switched off until Clive says "Yes, go live".
+
 ## Next, in this order
 1. (done, above)
 2. (done, above, apart from sticker reactions)

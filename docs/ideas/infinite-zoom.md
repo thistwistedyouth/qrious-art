@@ -2,7 +2,7 @@
 
 Purpose: the plan for one relay that builds infinite zoom in the studio and the replay | Read when: before any leg of the zoom run | Written: 8 Dec 2026, from the chat where Clive asked for it
 
-NOTHING IN THIS PLAN IS BUILT YET.
+BUILT AND LIVE (8 Dec 2026, the side line `zoom`). What was tried and not tried is in `STATUS.md`. Where the build differs from this plan is listed at the foot, with ONE CHECKLIST for Clive and AJ.
 
 ## What Clive said (8 Dec 2026)
 "Can we make an infinite zoom feature in qrious art where my daughter say zooms into a dog's eye she has started to draw and selects an area and then expands that to a new canvas? So on playback it zooms into that area and the new picture." Then: "Plan this as a one shot for after the current session."
@@ -78,6 +78,25 @@ Built on the side line (branch) `zoom`. The last leg joins it onto `main`, which
 4. Up to 12 levels.
 5. The guide on a new level starts in the picture's own colours, not blue.
 6. Pads and step cards show the first level only, for now.
+
+## What the build decided (8 Dec 2026), for Clive or AJ to overrule
+1. 8 levels at most, not 12. The server reads a drawing no more than 24 folds deep, and each level is two folds. 8 fits the locker and the shelf with room to spare, and the server code was not touched.
+2. The box is moved by dragging it and sized by one round corner (bottom right). A tap outside brings the box there.
+3. ZOOM INTO needs something drawn on the level first.
+4. The guide is the LINES of the level above (no paper), faint. Its choice (own colours, blue, hidden) is remembered apart from Draw along's.
+5. In the replay, the box shows for a second before the glide, so the eye knows where it is going.
+6. The speed is for the drawing. A hold or a glide is never more than four times quicker, so a fast replay still shows the zoom.
+7. An empty level at the bottom is left out of the replay.
+8. On the way back out each deeper level is a small copy (1024 across); the first level stays sharp.
+9. "Remove this level" cannot be undone, and takes the levels below with it.
+10. Step cards on a zoom drawing are for its first level, and "Draw along" follows the first level only.
+
+## One checklist for Clive and AJ
+1. Open https://qriousart.com/studio.html and draw something. Press ZOOM INTO, drag the box onto a small part, press GO IN.
+2. Draw over the faint guide. Press ZOOM INTO again if you like.
+3. Tap the small pictures above the paper to go between levels.
+4. Press Finish and replay. Watch it glide in and come back out. Try the switch "Zoom back out at the end".
+5. On a tablet: is the glide smooth? Is the round corner easy to catch with a finger or the pencil?
 
 ## Cards (parked, not in this run)
 - A loop: the deepest picture has a box that leads back to the first, so it zooms forever. (In `IDEAS.md` already in spirit; add one line.)
