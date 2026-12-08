@@ -49,7 +49,7 @@
     try { back = localStorage.getItem("qa-zoomback") !== "off"; } catch (e) {}
     $("zback").checked = back;
     player = QA.replayer(d, $("canvas"), {
-      speed: 1, skip: false, sound: true, back: back,
+      speed: 1, skip: false, sound: true, back: back, keys: true,
       onframe: function (p) {
         if (!scrubbing) $("scrub").value = String(Math.round(1000 * p.clock / Math.max(1, p.duration())));
         $("clock").textContent = clockFmt(p.clock) + " / " + clockFmt(p.duration());
@@ -95,12 +95,22 @@
   $("againBtn").addEventListener("click", function () {
     $("endcard").hidden = true; player.seek(0); player.play(); $("playBtn").textContent = "Pause";
   });
+  // Dragging the bar: the picture is redrawn once for each frame the screen shows, at the bar's latest place,
+  // not once for every small move of the finger (8 Dec 2026: that queued up more drawing than a tablet can do).
+  var scrubTo = -1, scrubRaf = 0;
+  function scrubNow() {
+    scrubRaf = 0;
+    if (!player || scrubTo < 0) return;
+    var v = scrubTo; scrubTo = -1;
+    player.seek(player.duration() * v / 1000);
+  }
   $("scrub").addEventListener("input", function (e) {
     if (!player) return;
     scrubbing = true; $("endcard").hidden = true;
-    player.seek(player.duration() * Number(e.target.value) / 1000);
+    scrubTo = Number(e.target.value);
+    if (!scrubRaf) scrubRaf = requestAnimationFrame(scrubNow);
   });
-  $("scrub").addEventListener("change", function () { scrubbing = false; });
+  $("scrub").addEventListener("change", function () { scrubbing = false; if (scrubTo >= 0) { cancelAnimationFrame(scrubRaf); scrubNow(); } });
   $("speed").addEventListener("input", function (e) {
     var sp = Math.pow(2, Number(e.target.value));
     $("speedOut").textContent = sp === 1 ? "Real speed" : sp + " times faster";

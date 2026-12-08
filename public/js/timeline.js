@@ -13,7 +13,15 @@
  * Added 8 Dec 2026, AJ chooses what is public (the switch `post`; docs/ideas/aj-public.md): on a device signed in
  * as AJ, each studio drawing on "My timeline" has two switches, ON AJ'S TIMELINE and ON THE MAIN FEED. Switching
  * one on sends a copy to the server, where everyone can see it; both off takes the copy down. A drawing is only
- * ever put on show by one of those taps. A device not signed in as AJ sees none of it and asks nothing more. */
+ * ever put on show by one of those taps. A device not signed in as AJ sees none of it and asks nothing more.
+ * Added 8 Dec 2026, tidying (the switch `tidy`): on "My timeline", Choose puts a tick box on every piece, with
+ * "Tick all older versions", and Delete ticked removes the ticked ones from this device. Duplicate makes a
+ * second copy of a piece on this device, to try something on without touching the first.
+ * Added 8 Dec 2026, Save to camera roll (the switch `roll`): hands the picture to the device's own share sheet,
+ * where "Save Image" puts it with the photos. The site sends it nowhere itself. Only shown where a device has one.
+ * Added 8 Dec 2026: on "AJ's timeline" a drawing that is also on this device has Edit, as on "My timeline".
+ * Added 8 Dec 2026, speed (the switch `quick`): a published drawing's small picture is kept on the device once
+ * drawn (QA.piece in js/core.js), so AJ's timeline does not open and redraw every drawing on every visit. */
 (function () {
   "use strict";
   var QA = window.QA, PP = QA.paper;
@@ -37,6 +45,9 @@
     if (pub) pub.items.forEach(function (it) { isPub[it.id] = it; });
   }
   function canPost(e) { return !!(PO && pub && ajIn && who === "mine" && e.local && !e.snap && e.kind === "studio"); }
+  var onDevice = {};            // the studio drawings on this device, by id (for Edit on AJ's timeline)
+  var picking = false, ticked = {}, tickEls = {}, shownNow = [];   // Choose: the ticked pieces, by kind:id
+  function keyOf(e) { return e.kind + ":" + e.local; }
   function mb(n) { return n > 0 && n < 104858 ? Math.max(1, Math.round(n / 1024)) + " KB" : (Math.round(n / 104857.6) / 10) + " MB"; }
 
   function getJson(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
@@ -63,14 +74,14 @@
     return publishedList("art").then(function (all) {
       var list = all.filter(function (p) { return p && PP.okFile(p.file); });
       return Promise.all(list.map(function (p) {
-        return getJson(QA.pieceUrl("art", p.file)).then(function (d) {
-          if (!QA.isDoc(d)) return null;
-          var tl = QA.journeyFacts(d), day = PP.isDay(p.day) ? p.day : PP.dayOf(d.created || Date.now());
+        // The small picture and the facts come from the device's own speed copy when the drawing has not changed.
+        return QA.piece("art", p.file).then(function (pc) {
+          var c = pc.card, day = PP.isDay(p.day) ? p.day : PP.dayOf(c.created || Date.now());
           return {
-            kind: "studio", day: day, time: PP.dayTime(day), tie: d.created || 0,
-            title: String(p.title || d.title || "Untitled"), href: "replay.html?art=" + encodeURIComponent(p.file),
-            facts: "Drawn in " + QA.fmtTime(tl.totalKeep) + ", " + plural(tl.strokes, "stroke") + (tl.levels > 1 ? ", zooms " + tl.levels + " deep" : ""),
-            notes: [], voice: false, doc: d, w: d.w, h: d.h, folder: "art", file: p.file, hidden: !!p.hidden
+            kind: "studio", day: day, time: PP.dayTime(day), tie: c.created || 0,
+            title: String(p.title || c.title || "Untitled"), href: "replay.html?art=" + encodeURIComponent(p.file),
+            facts: "Drawn in " + QA.fmtTime(c.totalKeep) + ", " + plural(c.strokes, "stroke") + (c.levels > 1 ? ", zooms " + c.levels + " deep" : ""),
+            notes: [], voice: false, img: c.img, doc: pc.doc, piece: pc, w: c.w, h: c.h, folder: "art", file: p.file, hidden: !!p.hidden
           };
         }, function () { return null; });
       }));
@@ -160,11 +171,13 @@
       a.appendChild(c);
       // The finished picture, drawn one piece at a time so the page stays smooth.
       setTimeout(function () {
-        if (!c.isConnected) return;
+        if (!c.isConnected || !e.doc) return;
         var P = QA.renderFinal(e.doc), full = QA.el("canvas", { width: e.doc.w, height: e.doc.h });
         P.render(full.getContext("2d"));
         c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
-        P.reset(); full.width = 0;
+        P.free(); full.width = 0;
+        // Kept for next time, and the drawing itself is let go: the list only needs its small picture now.
+        if (e.piece) { QA.pieceKeep(e.piece, c); if (e.piece.card.img) { e.img = e.piece.card.img; e.doc = e.piece.doc = null; } }
       }, 300 + (drawn++) * 350);
     }
     return a;
@@ -190,6 +203,17 @@
         "Switch one on and EVERYONE can see that drawing. Switch both off and it comes down. " + pub.items.length + " of " + pub.max.count + " are public now.";
     }
     $("orderBtn").hidden = entries.length < 2;
+    var canPick = who === "mine" && QA.isOn("tidy") && entries.some(function (e) { return e.local; });
+    if (!canPick) picking = false;
+    $("pickBtn").hidden = !canPick || picking;
+    $("pickBar").hidden = !picking;
+    $("pickOld").hidden = !olds;
+    tickEls = {}; shownNow = entries.filter(function (e) { return e.local; });
+    if (picking) {   // a piece that has gone since it was ticked is no longer ticked
+      var here = {};
+      shownNow.forEach(function (e) { here[keyOf(e)] = true; });
+      Object.keys(ticked).forEach(function (k) { if (!here[k]) delete ticked[k]; });
+    }
     if (!entries.length) {
       list.appendChild(QA.el("p", { class: "empty", text: who === "aj"
         ? "AJ's first pieces are on their way. Every one she finishes, in the studio or on paper, will be kept here in order. The old ones stay too."
@@ -241,21 +265,122 @@
         body.appendChild(dl);
       }
       var up = canPost(e) ? isPub[e.local] : null, stale = !!(up && e.updated > up.updated);
-      if (canPost(e)) body.appendChild(postRow(e, up, stale));
-      var acts = actsFor(e);
+      var choose = picking && e.local;
+      if (canPost(e) && !picking) body.appendChild(postRow(e, up, stale));
+      var acts = picking ? null : actsFor(e);
       if (acts) body.appendChild(acts);
       if (up) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag pub", text: stale ? "Public: an older copy" : "Public" }));
       if (e.hidden) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Hidden: only you can see it" }));
       if (e.snap) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Older version" }));
       var kept = who === "mine" && e.local && !e.snap && e.kind === "studio" ? inBox[e.local] : null;
       if (kept) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag lk", text: e.updated > kept.updated ? "In my locker: an older copy" : "In my locker" }));
-      list.appendChild(QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") + (onPic(e) ? " has-tools" : "") }, [onPic(e) ? picFor(e) : thumbFor(e), body]));
+      var art = QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") + (onPic(e) ? " has-tools" : "") },
+        [choose ? tickPic(e) : onPic(e) ? picFor(e) : thumbFor(e), body]);
+      if (choose) {
+        var tick = QA.el("input", { type: "checkbox", "aria-label": "Tick " + e.title });
+        tick.addEventListener("change", function () { setTick(e, tick.checked); });
+        body.querySelector(".tl-top").insertBefore(QA.el("label", { class: "tl-tick" }, [tick, " Tick"]), body.querySelector(".tl-top").firstChild);
+        tickEls[keyOf(e)] = { box: tick, art: art };
+        if (ticked[keyOf(e)]) { tick.checked = true; art.classList.add("is-ticked"); }
+      }
+      list.appendChild(art);
     });
+    if (picking) tickCount();
+  }
+
+  // ---------- Choose: tick pieces on this device, then delete the ticked ones ----------
+  function tickCount() {
+    var n = Object.keys(ticked).length, del = $("pickDel");
+    $("pickCount").textContent = n ? plural(n, "piece") + " ticked" : "Tick the pieces to delete. A tap on a picture ticks it too.";
+    del.disabled = !n; del.textContent = "Delete ticked"; del.classList.remove("danger"); pickArmed = false;
+  }
+  function setTick(e, on) {
+    var k = keyOf(e), t = tickEls[k];
+    if (on) ticked[k] = e; else delete ticked[k];
+    if (t) { t.box.checked = !!on; t.art.classList.toggle("is-ticked", !!on); }
+    tickCount();
+  }
+  // In Choose, a tap on the picture ticks it. Nothing opens.
+  function tickPic(e) {
+    var a = thumbFor(e);
+    a.setAttribute("aria-label", "Tick " + e.title);
+    a.addEventListener("click", function (ev) { ev.preventDefault(); setTick(e, !ticked[keyOf(e)]); });
+    return a;
+  }
+  var pickArmed = false, pickTimer = 0;
+  $("pickBtn").addEventListener("click", function () { picking = true; ticked = {}; refresh(); });
+  $("pickDone").addEventListener("click", function () { picking = false; ticked = {}; refresh(); });
+  $("pickOld").addEventListener("click", function () { shownNow.forEach(function (e) { if (e.snap) setTick(e, true); }); });
+  $("pickAll").addEventListener("click", function () { shownNow.forEach(function (e) { setTick(e, true); }); });
+  $("pickNone").addEventListener("click", function () { shownNow.forEach(function (e) { setTick(e, false); }); });
+  $("pickDel").addEventListener("click", function () {
+    var del = $("pickDel"), list = Object.keys(ticked).map(function (k) { return ticked[k]; });
+    if (!list.length) return;
+    if (!pickArmed) {
+      pickArmed = true; del.textContent = "Really delete " + plural(list.length, "piece") + "?"; del.classList.add("danger");
+      clearTimeout(pickTimer);
+      pickTimer = setTimeout(function () { if (pickArmed) tickCount(); }, 5000);
+      return;
+    }
+    clearTimeout(pickTimer);
+    del.disabled = true; del.textContent = "Deleting";
+    var gone = 0, failed = 0, stays = false, chain = Promise.resolve();
+    list.forEach(function (e) {
+      chain = chain.then(function () {
+        if (e.kind === "studio" && !e.snap && (isPub[e.local] || inBox[e.local])) stays = true;
+        return (e.kind === "paper" ? PP.store : QA.store).remove(e.local).then(function () { gone++; }, function () { failed++; });
+      });
+    });
+    chain.then(function () {
+      picking = false; ticked = {};
+      QA.toast(plural(gone, "piece") + " deleted from this device." + (failed ? " " + failed + " could not be deleted." : "") +
+        (stays ? " A copy that is public or in your locker is still there." : ""));
+      refresh();
+    });
+  });
+
+  // ---------- Duplicate: a second copy of a piece on this device ----------
+  function copyName(t) { return (String(t || "Untitled").slice(0, 100) + " (copy)"); }
+  function duplicate(e) {
+    if (e.kind === "paper") {
+      return PP.store.get(e.local).then(function (p) {
+        if (!p) throw new Error("none");
+        var c = PP.clean(p);
+        c.id = PP.newId(); delete c.snapOf; c.title = copyName(c.title); c.updated = Date.now();
+        return PP.store.save(c);
+      });
+    }
+    return Promise.all([QA.store.get(e.local), QA.store.list(true)]).then(function (r) {
+      var doc = r[0], meta = null, card = {}, k;
+      if (!QA.isDoc(doc)) throw new Error("none");
+      r[1].forEach(function (m) { if (m.id === e.local) meta = m; });
+      var copy = JSON.parse(JSON.stringify(doc));
+      copy.id = QA.newDoc().id; delete copy.snapOf; copy.title = copyName(copy.title); copy.updated = Date.now();
+      for (k in (meta || {})) card[k] = meta[k];
+      delete card.snapOf;
+      card.id = copy.id; card.title = copy.title; card.created = copy.created; card.updated = copy.updated;
+      card.w = copy.w; card.h = copy.h; card.finished = false;
+      return QA.store.save(copy, card);
+    });
+  }
+  function dupBtn(e) {
+    var b = QA.el("button", { class: "btn small", type: "button", text: "Duplicate" });
+    b.addEventListener("click", function () {
+      b.disabled = true;
+      duplicate(e).then(function () { QA.toast("A copy is on this device, called \"" + copyName(e.title) + "\"."); refresh(); },
+        function () { b.disabled = false; QA.toast("The copy couldn't be made. Make some room on this device and try again."); });
+    });
+    return b;
   }
 
   // ---------- AJ's Hide and Show again, and Delete on this device ----------
   function actsFor(e) {
-    if (who === "aj" && ajIn && e.file) {
+    if (who === "aj" && e.file) {
+      var ajRow = QA.el("div", { class: "tl-acts" });
+      // A drawing AJ put on show from this very device can be opened straight from here (the old one is kept first).
+      var sh = /^shelf_([A-Za-z][A-Za-z0-9_-]{0,63})\.json$/.exec(e.file);
+      if (sh && onDevice[sh[1]] && QA.isOn("edit")) ajRow.appendChild(editBtn({ kind: "studio", local: sh[1], title: e.title }));
+      if (!ajIn) return ajRow.firstChild ? ajRow : null;
       var b = QA.el("button", { class: "btn small", type: "button", text: e.hidden ? "Show again" : "Hide" });
       b.addEventListener("click", function () {
         b.disabled = true;
@@ -271,7 +396,8 @@
           QA.toast("That didn't work. Try again in a moment.");
         });
       });
-      return QA.el("div", { class: "tl-acts" }, [b]);
+      ajRow.appendChild(b);
+      return ajRow;
     }
     if (who === "mine" && e.local) {
       var del = QA.el("button", { class: "btn small", type: "button", text: "Delete" }), armed = false;
@@ -291,11 +417,13 @@
       var row = QA.el("div", { class: "tl-acts" });
       if (onPic(e)) {
         // The tools sit on the picture (picFor). Only the locker's buttons stay down here.
+        if (QA.isOn("tidy")) row.appendChild(dupBtn(e));
         if (!e.snap && e.kind === "studio" && box && LK) lockerBtns(e, row);
         e.del = del;
         return row.firstChild ? row : null;
       }
       if (!e.snap && QA.isOn("edit")) row.appendChild(editBtn(e));
+      if (QA.isOn("tidy")) row.appendChild(dupBtn(e));
       if (!e.snap && e.kind === "studio" && box && LK) lockerBtns(e, row);
       row.appendChild(del);
       return row;
@@ -326,7 +454,9 @@
   // ---------- the tools on the picture (My timeline) ----------
   function onPic(e) { return who === "mine" && !!e.local && QA.isOn("tools"); }
   // Saving is a download to this device, as in the studio's More menu. Nothing is sent anywhere.
-  function savePicture(e) {
+  function savePicture(e) { return pictureBlob(e).then(function (o) { QA.download(o.name, o.blob); }); }
+  // The finished picture of a piece on this device, as a PNG: {name, blob}.
+  function pictureBlob(e) {
     if (e.kind === "paper") {
       return PP.store.get(e.local).then(function (p) {
         var src = p && p.frames && p.frames[p.frames.length - 1];
@@ -336,7 +466,7 @@
           im.onload = function () {
             var c = QA.el("canvas", { width: im.naturalWidth, height: im.naturalHeight });
             c.getContext("2d").drawImage(im, 0, 0);
-            c.toBlob(function (b) { if (b) { QA.download(QA.slug(p.title || "paper-piece") + ".png", b); res(); } else rej(); }, "image/png");
+            c.toBlob(function (b) { if (b) res({ name: QA.slug(p.title || "paper-piece") + ".png", blob: b }); else rej(); }, "image/png");
           };
           im.onerror = rej; im.src = src;
         });
@@ -347,7 +477,7 @@
       var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h });
       P.render(full.getContext("2d")); P.reset();
       return new Promise(function (res, rej) {
-        full.toBlob(function (b) { full.width = 0; if (b) { QA.download(QA.slug(d.title) + ".png", b); res(); } else rej(); }, "image/png");
+        full.toBlob(function (b) { full.width = 0; if (b) res({ name: QA.slug(d.title) + ".png", blob: b }); else rej(); }, "image/png");
       });
     });
   }
@@ -362,6 +492,34 @@
       if (!QA.isDoc(d)) throw new Error("none");
       QA.download(QA.slug(d.title) + ".qriousart.json", new Blob([JSON.stringify(d)], { type: "application/json" }));
     });
+  }
+  // Save to camera roll: the picture is handed to the device's own share sheet, where "Save Image" puts it with
+  // the photos. The site sends it nowhere. Some devices only open the sheet straight from a tap, and making the
+  // picture takes a moment, so if the sheet will not open the button asks for a second tap with the picture ready.
+  var canRoll = false;
+  try {
+    canRoll = QA.isOn("roll") && !!navigator.share && !!navigator.canShare && typeof File === "function" &&
+      navigator.canShare({ files: [new File(["x"], "picture.png", { type: "image/png" })] });
+  } catch (err) { canRoll = false; }
+  function rollBtn(e) {
+    var word = "Save to camera roll", b = QA.el("button", { class: "btn small", type: "button", text: word }), ready = null;
+    function hand(f) {
+      return navigator.share({ files: [f] }).then(function () { ready = null; b.textContent = word; }, function (err) {
+        if (err && err.name === "AbortError") { ready = null; b.textContent = word; return; }   // closed without saving
+        if (!ready) { ready = f; b.textContent = "Tap again to save"; return; }
+        ready = null; b.textContent = word;
+        QA.toast("This device wouldn't open its share sheet. Use Save picture instead.");
+      });
+    }
+    b.addEventListener("click", function () {
+      if (ready) { hand(ready); return; }
+      b.disabled = true;
+      pictureBlob(e).then(function (o) {
+        b.disabled = false;
+        return hand(new File([o.blob], o.name, { type: "image/png" }));
+      }, function () { b.disabled = false; QA.toast("That couldn't be saved. Try again."); });
+    });
+    return b;
   }
   function saveBtn(word, job) {
     var b = QA.el("button", { class: "btn small", type: "button", text: word });
@@ -383,12 +541,16 @@
     if (canEdit) { var eb = editBtn(e); eb.classList.add("primary"); tools.appendChild(eb); }
     tools.appendChild(QA.el("a", { class: "btn small", href: e.href, text: "Replay" }));
     tools.appendChild(saveBtn("Save picture", function () { return savePicture(e); }));
+    if (canRoll) tools.appendChild(rollBtn(e));
     tools.appendChild(saveBtn("Save file", function () { return saveFile(e); }));
     if (e.del) tools.appendChild(e.del);
     return QA.el("div", { class: "tl-pic" }, [a, tools]);
   }
 
   // ---------- AJ chooses what is public: a drawing goes on show only by one of these taps ----------
+  // Found on 8 Dec 2026: the hosting company's own guard turns away a drawing bigger than a small one before
+  // the site's code sees it (a plain 403 with no words from the site). Only Clive can change that, at the host.
+  var GUARD = "The hosting company's guard turned this drawing away before the site could look at it, because it is a big one. Tell Clive: it is a setting at the host.";
   function postTrouble(r) {
     if (r.status === 401) { ajIn = false; setPub(null); cache.aj = null; refresh(); return "You've been signed out. Sign in again to choose what is public."; }
     if (r.status === 413 || r.error === "big") return "This drawing is too big to put on show. The most is " + mb(PO.ONE) + " for one drawing.";
@@ -396,7 +558,8 @@
     if (r.error === "drawing") return "The site couldn't read this drawing, so it wasn't put on show.";
     if (r.error === "gone") return "That drawing isn't public any more.";
     if (r.status === 0) return "The site can't be reached. Check the internet and try again.";
-    return "That didn't work. Try again in a moment.";
+    if (r.status === 403 && !r.error) return GUARD;
+    return "That didn't work (the site answered " + r.status + "). Try again in a moment.";
   }
   function postDone(r, good, undo) {
     if (r.ok) {
@@ -456,7 +619,8 @@
     if (r.error === "space") return "Your locker has no room left for this one. Take a drawing out first.";
     if (r.error === "drawing") return "The locker couldn't read this drawing, so it wasn't kept.";
     if (r.status === 0) return "The site can't be reached. Check the internet and try again.";
-    return "That didn't work. Try again in a moment.";
+    if (r.status === 403 && !r.error) return GUARD;
+    return "That didn't work (the site answered " + r.status + "). Try again in a moment.";
   }
   function lockerBtns(e, row) {
     var kept = inBox[e.local];
@@ -499,10 +663,11 @@
     $("tabMine").setAttribute("aria-pressed", who === "mine" ? "true" : "false");
     $("orderBtn").textContent = newestFirst ? "Oldest first" : "Newest first";
     var asked = who;
-    load(who).then(function (entries) { if (asked === who) render(entries.slice()); });
+    var mine = QA.store.list().then(function (l) { onDevice = {}; l.forEach(function (m) { onDevice[m.id] = true; }); }, function () { onDevice = {}; });
+    Promise.all([load(who), mine]).then(function (r) { if (asked === who) render(r[0].slice()); });
   }
 
-  $("tabAJ").addEventListener("click", function () { who = "aj"; refresh(); });
+  $("tabAJ").addEventListener("click", function () { who = "aj"; picking = false; refresh(); });
   $("tabMine").addEventListener("click", function () { who = "mine"; refresh(); });
   $("orderBtn").addEventListener("click", function () { newestFirst = !newestFirst; refresh(); });
 

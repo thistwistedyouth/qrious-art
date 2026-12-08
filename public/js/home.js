@@ -126,17 +126,24 @@
       ]);
       box.appendChild(card);
       // Draw the finished picture for the thumbnail, one piece at a time so the page stays smooth.
-      setTimeout(function () {
-        getDoc(piece).then(function (d) {
-          noteSteps(piece, d);
+      // The small picture: from the device's own speed copy if the drawing has not changed (QA.piece, js/core.js).
+      // Otherwise the finished picture is drawn here, one piece at a time so the page stays smooth, and kept.
+      QA.piece("art", piece.file).then(function (pc) {
+        var k = pc.card;
+        if (piece.shelf && !(Number(piece.steps) > 0) && k.steps > 0) { piece.steps = k.steps; clearTimeout(lessonTimer); lessonTimer = setTimeout(buildLessons, 300); }
+        c.parentNode.style.aspectRatio = k.w + " / " + k.h;
+        if (k.img) { c.parentNode.replaceChild(QA.el("img", { src: k.img, alt: "" }), c); return; }
+        var d = pc.doc;
+        if (!cache[piece.file]) cache[piece.file] = d;
+        setTimeout(function () {
           var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h });
           P.render(full.getContext("2d"));
           c.width = 400; c.height = Math.round(400 * d.h / d.w);
           c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
-          c.parentNode.style.aspectRatio = d.w + " / " + d.h;
-          P.reset(); full.width = 0;
-        }, function () { card.remove(); });
-      }, 600 + i * 400);
+          P.free(); full.width = 0;
+          QA.pieceKeep(pc, c);
+        }, 600 + i * 400);
+      }, function () { card.remove(); });
     });
   }
 

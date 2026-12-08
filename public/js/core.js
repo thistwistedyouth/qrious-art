@@ -45,6 +45,9 @@
     shelf: true,    // the shelf: pieces kept on the server in shelf/, read beside the project's own (8 Dec 2026)
     zoom: true,     // infinite zoom: Zoom into in the studio, the levels strip, and the journey in a replay (8 Dec 2026, docs/ideas/infinite-zoom.md)
     blend: true,    // the blend tools in the studio: the Blender and Smudge (8 Dec 2026)
+    tidy: true,     // My timeline: Choose (tick pieces, then delete the ticked ones) and Duplicate (8 Dec 2026)
+    roll: true,     // My timeline: Save to camera roll, through the device's own share sheet, where the device has one (8 Dec 2026)
+    quick: true,    // speed: a replay keeps places to jump back to, and a published drawing's small picture is kept on the device (8 Dec 2026)
     post: true      // AJ chooses what is public: the two switches on My timeline and the list on her sign-in page, for AJ signed in (8 Dec 2026, docs/ideas/aj-public.md)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
@@ -95,6 +98,72 @@
       });
       return up.concat(mine);
     });
+  };
+
+  // ---------- small pictures of published drawings, kept on the device (the switch `quick`, 8 Dec 2026) ----------
+  // A published drawing has no small picture of its own: a page opens the whole drawing and draws every stroke
+  // to make one. That is slow, so the picture and the few facts a list shows are kept here once made, in a
+  // browser store of their own (qriousart-pics). The file's own stamp from the server (when it last changed)
+  // is kept beside them: a drawing that has changed is drawn afresh. Only what is already public is kept,
+  // nothing about the visitor, and nothing is sent anywhere.
+  var picDb = null;
+  function picOpen() {
+    if (picDb) return picDb;
+    picDb = new Promise(function (res, rej) {
+      var rq;
+      try { rq = indexedDB.open("qriousart-pics", 1); } catch (e) { rej(e); return; }
+      rq.onupgradeneeded = function () { if (!rq.result.objectStoreNames.contains("pics")) rq.result.createObjectStore("pics", { keyPath: "url" }); };
+      rq.onsuccess = function () { res(rq.result); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+    return picDb;
+  }
+  QA.pics = {
+    get: function (url) {
+      if (!QA.isOn("quick")) return Promise.resolve(null);
+      return picOpen().then(function (db) {
+        return new Promise(function (res) {
+          var rq = db.transaction("pics", "readonly").objectStore("pics").get(url);
+          rq.onsuccess = function () { res(rq.result || null); };
+          rq.onerror = function () { res(null); };
+        });
+      }).catch(function () { return null; });
+    },
+    put: function (rec) {
+      if (!QA.isOn("quick") || !rec || !rec.url || !rec.tag) return;
+      picOpen().then(function (db) { db.transaction("pics", "readwrite").objectStore("pics").put(rec); }).catch(function () {});
+    }
+  };
+  // One published drawing, for a list: {url, tag, card, doc}. card is {img, w, h, title, created, strokes,
+  // totalKeep, levels, steps}. If the small picture is already kept and the file has not changed, the drawing
+  // itself is not read at all (doc is null). Otherwise doc is the drawing, card.img is "", and whoever draws
+  // the small picture hands it back with QA.pieceKeep.
+  QA.piece = function (folder, file) {
+    var url = QA.pieceUrl(folder, file);
+    return Promise.all([fetch(url, { cache: "no-cache" }), QA.pics.get(url)]).then(function (r) {
+      var res = r[0], rec = r[1];
+      if (!res.ok) throw new Error("missing");
+      var tag = res.headers.get("ETag") || res.headers.get("Last-Modified") || "";
+      if (rec && tag && rec.tag === tag && rec.card && rec.card.img) {
+        try { if (res.body && res.body.cancel) res.body.cancel(); } catch (e) {}
+        return { url: url, tag: tag, card: rec.card, doc: null };
+      }
+      return res.json().then(function (d) {
+        if (!QA.isDoc(d)) throw new Error("not a drawing");
+        var f = QA.journeyFacts(d);
+        return { url: url, tag: tag, doc: d, card: {
+          img: "", w: d.w, h: d.h, title: String(d.title || ""), created: Number(d.created) || 0,
+          strokes: f.strokes, totalKeep: f.totalKeep, levels: f.levels,
+          steps: Array.isArray(d.steps) ? Math.min(24, d.steps.length) : 0
+        } };
+      });
+    });
+  };
+  // The small picture just drawn on a canvas is kept for next time.
+  QA.pieceKeep = function (piece, canvas) {
+    if (!piece || !piece.tag || !QA.isOn("quick")) return;
+    try { piece.card.img = canvas.toDataURL("image/jpeg", 0.82); } catch (e) { return; }
+    QA.pics.put({ url: piece.url, tag: piece.tag, card: piece.card, at: Date.now() });
   };
 
   // ---------- helpers ----------

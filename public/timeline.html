@@ -39,7 +39,16 @@
     </div>
     <span class="soft" id="tlCount"></span>
     <span class="spacer"></span>
+    <button class="btn small" id="pickBtn" type="button" hidden>Choose</button>
     <button class="btn small" id="orderBtn" type="button">Oldest first</button>
+  </div>
+  <div class="tl-pickbar" id="pickBar" hidden>
+    <span class="tl-pickcount" id="pickCount" aria-live="polite"></span>
+    <button class="btn small" id="pickOld" type="button">Tick all older versions</button>
+    <button class="btn small" id="pickAll" type="button">Tick all</button>
+    <button class="btn small" id="pickNone" type="button">Untick all</button>
+    <button class="btn small" id="pickDel" type="button" disabled>Delete ticked</button>
+    <button class="btn small primary" id="pickDone" type="button">Done</button>
   </div>
   <p class="soft aj-note" id="lockerNote" hidden></p>
   <p class="soft aj-note" id="postNote" hidden></p>
@@ -48,7 +57,7 @@
   <div class="timeline" id="timeline" aria-live="polite"></div>
 
   <footer class="foot">
-    <p>"My timeline" is made from what is saved on this device. Nobody else can see it. Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost. Save picture and Save file put a copy in this device's downloads.</p>
+    <p>"My timeline" is made from what is saved on this device. Nobody else can see it. Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost. Save picture and Save file put a copy in this device's downloads. On a tablet or a phone, Save to camera roll opens the device's own share sheet: choose Save Image there and the picture goes with your photos. Choose lets you tick several pieces and delete them together. Duplicate makes a second copy to try something on.</p>
   </footer>
 </main>
 

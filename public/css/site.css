@@ -456,3 +456,10 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .rib-pic img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .rib-name { padding: 5px 8px 7px; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rib-item.new .rib-pic { background: var(--glow); color: var(--accent); font-size: 40px; font-weight: 300; }
+
+/* My timeline: Choose, tick and delete together (8 Dec 2026, the switch `tidy`) */
+.tl-pickbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 12px; background: var(--bg); }
+.tl-pickcount { flex: 1 1 200px; min-width: 0; font-size: 15px; }
+.tl-tick { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }
+.tl-tick input { width: 24px; height: 24px; accent-color: var(--accent); }
+.tl-item.is-ticked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }

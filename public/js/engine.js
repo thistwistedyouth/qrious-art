@@ -650,8 +650,85 @@
     this.onframe = opts.onframe || null; this.onend = opts.onend || null;
     this._zero();
     this.playing = false; this._raf = 0; this._last = 0;
+    // opts.keys (the replay page, 8 Dec 2026, the switch `quick`): places to jump back to. Without them, dragging
+    // the bar backwards draws the whole drawing again from its first stroke, every time the bar moves.
+    this._keys = opts.keys && !this.P.lite && (!QA.isOn || QA.isOn("quick")) ? [] : null;
+    if (this._keys) {
+      // How much drawing lies before each step, counted in points, so the places are spread by work, not by time.
+      var S = this.tl.steps, work = [0];
+      for (var i = 0; i < S.length; i++) work.push(work[i] + (S[i].op.k === "s" ? S[i].op.p.length : 0) + 5);
+      this._work = work; this._gap = Math.max(400, work[S.length] / 9); this._keyBytes = 0;
+    }
     this._show();
   }
+  // A place to jump back to is a copy of every layer as it stands between two steps, with the undo lists.
+  // They are never part of the picture: a replay that jumps to one and carries on draws exactly what a
+  // replay from the first stroke draws. Together they are held to KEY_BYTES of memory: when they pass it,
+  // every other one is let go and they are taken half as often.
+  var KEY_BYTES = 64 * 1024 * 1024;
+  Player.prototype._keep = function () {
+    var K = this._keys, P = this.P;
+    if (!K || this.inStroke || P.live || this.i <= 0 || this.i >= this.tl.steps.length) return;
+    var at = this._work[this.i], j;
+    for (j = 0; j < K.length; j++) if (Math.abs(this._work[K[j].i] - at) < this._gap) return;
+    if (at < this._gap) return;
+    var bytes = P.layers.length * P.w * P.h * 4;
+    if (bytes > KEY_BYTES / 2) return;
+    var vis = {}, id;
+    for (id in P.vis) vis[id] = P.vis[id];
+    K.push({
+      i: this.i, bytes: bytes, active: P.active.slice(), redo: P.redo.slice(), vis: vis,
+      layers: P.layers.map(function (l) {
+        var c = makeCanvas(P.w, P.h);
+        c.getContext("2d").drawImage(l.canvas, 0, 0);
+        return { id: l.id, n: l.n, canvas: c };
+      })
+    });
+    K.sort(function (a, b) { return a.i - b.i; });
+    this._keyBytes += bytes;
+    while (this._keyBytes > KEY_BYTES && K.length > 1) {
+      for (j = K.length - 2; j >= 0; j -= 2) {
+        this._keyBytes -= K[j].bytes;
+        K[j].layers.forEach(function (l) { freeCanvas(l.canvas); });
+        K.splice(j, 1);
+      }
+      this._gap *= 2;
+    }
+  };
+  Player.prototype._keyTime = function (k) {
+    var e = this.tl.steps[k.i - 1];
+    return e[this._key()] + e.dur;
+  };
+  // Goes to the latest kept place at or before a time, if that is a shorter way than the one given by "from"
+  // (a step number: the replay is already that far). Answers true if it went there.
+  Player.prototype._jump = function (time, from) {
+    var K = this._keys, best = null, P = this.P;
+    if (!K) return false;
+    for (var j = 0; j < K.length; j++) if (K[j].i > from && this._keyTime(K[j]) <= time) best = K[j];
+    if (!best) return false;
+    P.reset();
+    P.layers.forEach(function (l) { freeCanvas(l.canvas); });
+    P.layers = best.layers.map(function (l) {
+      var c = makeCanvas(P.w, P.h), x = c.getContext("2d");
+      x.drawImage(l.canvas, 0, 0);
+      return { id: l.id, canvas: c, ctx: x, n: l.n };
+    });
+    P.active = best.active.slice(); P.redo = best.redo.slice();
+    P.vis = {};
+    for (var id in best.vis) P.vis[id] = best.vis[id];
+    this._zero();
+    this.i = best.i; this.clock = this._keyTime(best);
+    return true;
+  };
+  // Back to an earlier time: from the nearest kept place, or else from the first stroke.
+  Player.prototype._back = function (time) {
+    if (!this._jump(time, -1)) { this.P.reset(); this._zero(); }
+  };
+  Player.prototype._dropKeys = function () {
+    if (!this._keys) return;
+    this._keys.forEach(function (k) { k.layers.forEach(function (l) { freeCanvas(l.canvas); }); });
+    this._keys = []; this._keyBytes = 0;
+  };
   Player.prototype._show = function () { if (this.ctx) this.P.render(this.ctx); };
   Player.prototype._zero = function () { this.i = 0; this.clock = 0; this.inStroke = false; this.pi = 0; this.pt = 0; this.ended = false; };
   Player.prototype._key = function () { return this.skip ? "ts" : "tk"; };
@@ -679,10 +756,10 @@
           this.pi += STRIDE;
         }
         if (!quiet && this.sound && this.speed <= 4 && moved > 0) QA.sound.move(moved / 14, 0.7);
-        if (this.pi >= p.length) { P.endStroke(); this.inStroke = false; this.i++; }
+        if (this.pi >= p.length) { P.endStroke(); this.inStroke = false; this.i++; this._keep(); }
         else break;
       } else {
-        P.apply(op); this.i++;
+        P.apply(op); this.i++; this._keep();
       }
     }
     this.clock = target;
@@ -714,7 +791,8 @@
   };
   Player.prototype.seek = function (time) {
     time = Math.max(0, Math.min(time, this.duration()));
-    if (time < this.clock || this.ended) { this.P.reset(); this._zero(); }
+    if (time < this.clock || this.ended) this._back(time);
+    else this._jump(time, this.i);          // a long way forward: a kept place further on is a shorter way
     this._advance(time, true);
     this._show();
     if (this.onframe) this.onframe(this);
@@ -731,7 +809,7 @@
     else this.clock = 0;
     this.skip = skip;
   };
-  Player.prototype.destroy = function () { this.pause(); this.P.reset(); };
+  Player.prototype.destroy = function () { this.pause(); this._dropKeys(); this.P.reset(); };
 
   QA.Player = Player;
 
@@ -751,7 +829,7 @@
     canvas.width = doc.w; canvas.height = doc.h; this.ctx = canvas.getContext("2d");
     this.w = doc.w; this.h = doc.h;
     this.skip = !!opts.skip; this.speed = opts.speed || 1; this.sound = !!opts.sound;
-    this.back = opts.back !== false;
+    this.back = opts.back !== false; this.keys = !!opts.keys;
     this.onframe = opts.onframe || null; this.onend = opts.onend || null;
     this.tls = this.levels.map(function (l) { return QA.timeline(l.log); });
     this.tl = { strokes: 0, totalKeep: 0, totalSkip: 0, levels: this.levels.length };
@@ -788,15 +866,16 @@
   };
   Journey.prototype._player = function (i) {
     if (this.cur === i && this.pl) return this.pl;
-    if (this.pl) { this.pl.P.free(); QA.sound.stop(); }
-    this.pl = new Player(this.levels[i], null, { paper: true, skip: this.skip, speed: this.speed, sound: this.sound });
+    if (this.pl) { this.pl._dropKeys(); this.pl.P.free(); QA.sound.stop(); }
+    this.pl = new Player(this.levels[i], null, { paper: true, skip: this.skip, speed: this.speed, sound: this.sound, keys: this.keys });
     this.cur = i;
     return this.pl;
   };
   // Moves a level's own replay to a time on its own clock.
   Journey.prototype._to = function (pl, lt, quiet) {
     lt = Math.max(0, Math.min(lt, pl.duration()));
-    if (lt < pl.clock) { pl.P.reset(); pl._zero(); quiet = true; }
+    if (lt < pl.clock) { pl._back(lt); quiet = true; }
+    else if (quiet) pl._jump(lt, pl.i);
     if (lt > pl.clock || !pl.ended) pl._advance(lt, quiet);
     if (quiet) QA.sound.stop();
   };
@@ -868,7 +947,7 @@
     } else {                                                 // the way back out
       var n = this.levels.length;
       for (i = 0; i < n; i++) if (!this.smalls[i]) { this._still(i); }
-      if (this.pl) { this.pl.P.free(); this.pl = null; this.cur = -1; QA.sound.stop(); }
+      if (this.pl) { this.pl._dropKeys(); this.pl.P.free(); this.pl = null; this.cur = -1; QA.sound.stop(); }
       var u = (n - 1) * (1 - ease(lt / s.len)), j = Math.min(n - 2, Math.floor(u));
       v = this._view(j, u - j);
       var k = W / v.w;
@@ -933,7 +1012,7 @@
   };
   Journey.prototype.destroy = function () {
     this.pause();
-    if (this.pl) { this.pl.P.free(); this.pl = null; this.cur = -1; }
+    if (this.pl) { this.pl._dropKeys(); this.pl.P.free(); this.pl = null; this.cur = -1; }
     freeCanvas(this.still); this.still = null; this.stillOf = -1;
     this.smalls.forEach(freeCanvas); this.smalls = [];
   };

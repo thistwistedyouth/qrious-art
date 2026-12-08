@@ -228,8 +228,10 @@
     if (bar.hidden) return;
     $("levelsNum").textContent = "Level " + (lv + 1) + " of " + n;
     $("zoomGuideLab").hidden = lv === 0;
+    // On the first level the button takes out the picture zoomed into (8 Dec 2026: it used to show only once
+    // that picture was opened, so there seemed to be no way to remove one).
     var rm = $("levelRemove");
-    rm.hidden = lv === 0; rm.textContent = "Remove this level"; clearTimeout(Z.removeTimer);
+    rm.hidden = false; rm.textContent = removeWord(); clearTimeout(Z.removeTimer);
     strip.textContent = "";
     chain.forEach(function (d, k) {
       var c = Z.chips[k];
@@ -426,17 +428,18 @@
   }
   $("pickUse").addEventListener("click", openUse);
   $("useCancel").addEventListener("click", closeUse);
+  function removeWord() { return lv === 0 ? "Remove the zoom picture" : "Remove this level"; }
   function removeLevel() {
-    if (lv === 0 || drawing) return;
-    var rm = $("levelRemove");
+    if (drawing || chain.length < 2) return;
+    var rm = $("levelRemove"), from = Math.max(1, lv);   // on the first level: the level below it, and all below that
     if (rm.textContent !== "Really remove?") {
       rm.textContent = "Really remove?";
       clearTimeout(Z.removeTimer);
-      Z.removeTimer = setTimeout(function () { rm.textContent = "Remove this level"; }, 4000);
+      Z.removeTimer = setTimeout(function () { rm.textContent = removeWord(); }, 4000);
       return;
     }
-    var gone = chain.length - lv;
-    delete chain[lv - 1].deeper;
+    var gone = chain.length - from;
+    delete chain[from - 1].deeper;
     chain = QA.allLevels(root);
     Z.chips.length = chain.length;
     root.updated = Date.now();
