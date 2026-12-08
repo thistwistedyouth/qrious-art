@@ -6,11 +6,13 @@
  *   a paper piece its timelapse pictures, one melting into the next
  *   words         typed by the visitor, written out letter by letter
  *   a beat        made by code, heard through the speakers and seen as a ring that jumps
+ *   the camera    what the device's camera sees, live, switched on only by a tap on its pad (8 Dec 2026,
+ *                 behind the switch 'camera')
  * Each frame the stage lays what the pads hold over one sheet of paper, each at its pad's strength: paper
- * pieces at the bottom, then drawings, then beats, then words. The effect (plain, mirror or kaleidoscope)
+ * pieces and the camera at the bottom, then drawings, then beats, then words. The effect (plain, mirror or kaleidoscope)
  * is made from that mix, and "Shatter" breaks the result into pieces that fly apart and come back.
  * Nothing is recorded or sent anywhere. The set-up is remembered in "qa-pads" on this device: one line for
- * each pad, {what:"draw"|"paper"|"words"|"beat", level, speed} and what it holds (a line with no "what" is a
+ * each pad, {what:"draw"|"paper"|"words"|"beat"|"camera", level, speed} and what it holds (a line with no "what" is a
  * drawing, as first saved).
  */
 (function () {
@@ -252,6 +254,66 @@
     };
   }
 
+  // The camera pad shows what the device's camera sees, live. The camera is asked for only when the pad is
+  // tapped, and every way of stopping the pad switches it off again. Nothing it sees is kept or sent: each
+  // frame is drawn on the stage and forgotten.
+  var camOK = QA.isOn("camera") && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+  function cameraItem(changed) {
+    var on = false, stream = null, video = null, live = false, go = 0;
+    function off() {
+      on = false; live = false; go++;
+      if (stream) { stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }   // the camera goes off here
+      if (video) { try { video.pause(); } catch (e) {} video.srcObject = null; video = null; }
+    }
+    function failed(msg) { off(); QA.toast(msg); changed(); }
+    return {
+      what: "camera", layer: 0, title: "The camera, live", verb: "Live", bg: "#2a2c3a", keep: {}, noSpeed: true,
+      playing: function () { return on; }, ended: function () { return false; }, begun: function () { return false; },
+      state: function () { return on ? (live ? "Live" : "Starting") : "Tap to switch on"; },
+      play: function () {
+        if (on) return;
+        on = true;
+        var mine = ++go;
+        navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 }, height: { ideal: 960 } }, audio: false })
+          .then(function (s) {
+            if (mine !== go || !on) { s.getTracks().forEach(function (t) { t.stop(); }); return; }   // stopped while it was starting
+            stream = s;
+            s.getTracks().forEach(function (t) { t.addEventListener("ended", function () { if (stream === s) { off(); changed(); } }); });
+            video = document.createElement("video");
+            video.muted = true; video.playsInline = true; video.setAttribute("playsinline", "");
+            video.srcObject = s;
+            var v = video;
+            v.addEventListener("playing", function () { if (video === v) { live = true; changed(); } });
+            var pr = v.play();
+            if (pr && pr.catch) pr.catch(function () { if (video === v) failed("The camera's picture couldn't be shown."); });
+          }, function () {
+            if (mine !== go) return;
+            failed("The camera was not switched on. You can allow it for this site in the browser's settings.");
+          });
+      },
+      pause: off, restart: function () {},
+      setSpeed: function () {}, speedText: function () { return "Live"; },
+      tick: function () { return live; },
+      draw: function (ctx, w, h, onStage) {
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        if (live && video && video.videoWidth) {
+          // The camera's picture fills the space, cut at the edges if its shape is different.
+          var s = Math.max(w / video.videoWidth, h / video.videoHeight), dw = video.videoWidth * s, dh = video.videoHeight * s;
+          ctx.save(); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+          ctx.drawImage(video, (w - dw) / 2, (h - dh) / 2, dw, dh);
+          ctx.restore();
+        } else if (!onStage) {                                    // on the pad's own face: a small camera, switched off
+          var m = Math.min(w, h), cx = w / 2, cy = h / 2;
+          ctx.strokeStyle = ctx.fillStyle = "#c9cbe0"; ctx.lineWidth = m * 0.03; ctx.lineJoin = "round";
+          ctx.strokeRect(cx - m * 0.26, cy - m * 0.15, m * 0.52, m * 0.34);
+          ctx.fillRect(cx - m * 0.1, cy - m * 0.22, m * 0.2, m * 0.07);
+          ctx.beginPath(); ctx.arc(cx, cy + m * 0.02, m * 0.09, 0, 6.2832); ctx.stroke();
+        }
+      },
+      free: off
+    };
+  }
+
   // ---------- remembering the set-up ----------
   function keep() {
     var o = { fx: S.fx, slices: S.slices, turn: S.turn, paper: S.paper, loop: S.loop };
@@ -309,7 +371,7 @@
   }
   function label(p) {
     var it = p.item, t = "Empty";
-    if (it) t = it.playing() ? it.verb : (it.ended() ? "Finished" : (it.begun() ? "Paused" : "Tap to play"));
+    if (it) t = it.state ? it.state() : (it.playing() ? it.verb : (it.ended() ? "Finished" : (it.begun() ? "Paused" : "Tap to play")));
     p.state.textContent = t;
     p.btn.setAttribute("aria-pressed", it && it.playing() ? "true" : "false");
     p.btn.setAttribute("aria-label", "Pad " + (p.i + 1) + ": " + (it ? it.title + ". " + t + "." : "empty. Choose something for it."));
@@ -320,7 +382,7 @@
     clearTimeout(p.timer);
     if (p.item) p.item.free();
     p.item = null; p.on = false;
-    p.name.textContent = "Nothing on this pad yet"; p.speedOut.textContent = "";
+    p.name.textContent = "Nothing on this pad yet"; p.speedOut.textContent = ""; p.speedIn.disabled = false;
     dirty = true; label(p);
   }
   function put(p, item) {
@@ -328,7 +390,7 @@
     p.item = item;
     item.setSpeed(p.speed);
     if (item.setLevel) item.setLevel(p.level);
-    p.name.textContent = item.title; p.speedOut.textContent = item.speedText(p.speed);
+    p.name.textContent = item.title; p.speedOut.textContent = item.speedText(p.speed); p.speedIn.disabled = !!item.noSpeed;
     dirty = true; label(p);
   }
   // What a pad does when the thing on it reaches its end.
@@ -348,6 +410,9 @@
       job = t ? Promise.resolve(wordsItem(t, atEnd(p))) : Promise.reject(new Error("no words"));
     } else if (what === "beat") {
       job = BEATS[o.beat] ? Promise.resolve(beatItem(o.beat)) : Promise.reject(new Error("no beat"));
+    } else if (what === "camera") {
+      // Putting the camera on a pad does not switch it on. Only a tap on the pad does.
+      job = camOK ? Promise.resolve(cameraItem(function () { if (p.item && !p.item.playing()) p.on = false; dirty = true; label(p); })) : Promise.reject(new Error("no camera"));
     } else if (what === "paper") {
       if (!paperOn) job = Promise.reject(new Error("off"));
       else {
@@ -461,6 +526,15 @@
       beats.appendChild(QA.el("button", { class: "btn", type: "button", text: BEATS[k].name, onclick: function () { choose({ what: "beat", beat: k }); } }));
     });
     body.appendChild(beats);
+
+    // the camera
+    if (camOK) {
+      body.appendChild(QA.el("h3", { text: "The camera" }));
+      body.appendChild(QA.el("p", { class: "small soft", style: "margin:0 0 8px", text: "Shows what this device's camera sees, live, mixed with the rest. The camera is switched on only when you tap the pad, and off again when you stop it. Nothing it sees is saved or sent." }));
+      body.appendChild(QA.el("div", { class: "choose-row" }, [
+        QA.el("button", { class: "btn", type: "button", text: "Put the camera on the pad", onclick: function () { choose({ what: "camera" }); } })
+      ]));
+    }
 
     if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
   }
@@ -651,6 +725,7 @@
     if (!document.hidden) { lastT = 0; return; }
     stopAll();
   });
+  window.addEventListener("pagehide", stopAll);                  // leaving the page switches the camera and the beat off
 
   // ---------- start ----------
   for (var i = 0; i < 4; i++) pads.push(makePad(i));

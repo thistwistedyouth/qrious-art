@@ -20,6 +20,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, go live": the pad stage, first part, went onto qriousart.com on 8 Dec 2026.
 - "More for the pads": the second part of the pad stage comes before the podcast player (8 Dec 2026).
 - "Yes, go live": the pad stage, second part, went onto qriousart.com on 8 Dec 2026.
+- "camera pad": Clive asked for the live camera pad (8 Dec 2026).
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
@@ -79,4 +80,9 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: Shatter is one press for one go (apart, a pause, back together, about three seconds), with the button or the S key. It breaks the whole stage picture, not one pad.
 - 8 Dec 2026: the live camera pad was left for later, and audience voting still waits with the SAFE parts.
 - 8 Dec 2026: the second part was built on the branch `pads-two` and waited for Clive's yes before it went onto the live site.
+- 8 Dec 2026 (the camera pad): it has its own switch, `camera`, so it can be taken away without touching the rest of the pad stage.
+- 8 Dec 2026: the camera is asked for only by a tap on its pad, never by putting it on a pad or by a remembered set-up. No sound is taken, no frame is kept, and there is no button that records.
+- 8 Dec 2026: it asks for the back camera, the one that points at paper. There is no front or back choice yet.
+- 8 Dec 2026: the camera's picture fills the stage and is cut at the edges if its shape is different. It lies at the bottom, with the paper pieces.
+- 8 Dec 2026: the camera pad was built on the branch `camera-pad` and waits for Clive's yes before it goes onto the live site.
 - 7 Dec 2026: the upload puts the save's number on the end of every script and style address (`tools/stamp.sh`), because the server's speed copy handed out old scripts after the tiny-doodle save. The server's own settings were left alone.

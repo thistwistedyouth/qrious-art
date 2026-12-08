@@ -29,7 +29,7 @@ It is a plain website: no build step, no sign-up, no server code. The site is th
 | `public/lesson.html` + `js/lesson.js` | A drawing shown as step cards, with the way in to drawing along |
 | `public/steps.html` + `js/steps-desk.js` | The step card maker: move the cuts in a drawing and add words to each step |
 | `public/js/steps.js` | What step cards are, the site's own cuts, the pictures on the cards and the ghost lines |
-| `public/pads.html` + `js/pads.js` | The pad stage: four pads that each play a drawing, a paper piece, words or a beat, mixed on one stage, with a mirror, a kaleidoscope and Shatter |
+| `public/pads.html` + `js/pads.js` | The pad stage: four pads that each play a drawing, a paper piece, words, a beat or the live camera, mixed on one stage, with a mirror, a kaleidoscope and Shatter |
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
 | `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |

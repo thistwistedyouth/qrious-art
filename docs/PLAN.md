@@ -46,13 +46,19 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - The speed slider means what suits each kind: times real speed for a drawing, pictures a second for a paper piece, letters a second for words, beats a minute for a beat. Strength is the loudness of a beat.
 - A beat follows "Drawing sounds" in Settings: switched off, the ring still keeps time and the page says the beat is silent. No sound file is used and nothing is recorded.
 - The words are kept with the set-up on the device and go nowhere else.
-- NOT BUILT YET, from AJ's list: a live camera pad; the audience voting (that one needs the server, so it is a SAFE part and waits for Clive's yes).
+
+## Built: the camera pad (8 Dec 2026, behind its own switch `camera`)
+- A FIFTH KIND OF PAD: the camera. It shows what the device's camera sees, live, at the bottom of the stage with the paper pieces, so drawings, beats and words lie over it. The mirror, the kaleidoscope and Shatter work on it too.
+- ON BY A TAP ONLY. Putting the camera on a pad does not switch it on, and a remembered set-up never switches it on. Only a tap on the pad does, and the browser asks the visitor first. A second tap, Stop all, Empty the pad, putting the tab away or leaving the page each switch it off.
+- NOTHING IS KEPT. Each frame is drawn on the stage and forgotten. No sound is taken. The one way a camera picture leaves the stage is the visitor pressing Download picture, which saves a file to their own device.
+- It asks for the camera at the back of a phone or tablet (for pointing at paper), and takes whichever camera there is on a computer.
+- NOT BUILT YET, from AJ's list: the audience voting (that one needs the server, so it is a SAFE part and waits for Clive's yes).
 
 ## Next, in this order
 1. (done, above)
 2. (done, above, apart from sticker reactions)
 3. (done, above. AJ's own lesson on shading and light is hers to draw.)
-4. (the first and second parts are done, above.) THE PAD STAGE, WHAT IS LEFT: a live camera pad. Audience voting waits with the SAFE parts.
+4. (done, above: both parts and the camera pad.) Audience voting waits with the SAFE parts.
 5. THE PODCAST PLAYER. "Listen while you draw", our own audio only: the Qrious Coding episodes about building the site, and later AJ talking about her pieces.
 6. THE CLASS WALL, "FINISH THIS" AND THE STORY RELAY. The first parts where a visitor's work is seen by others. Approval first. SAFE rules.
 7. SIGN-UP. Sync across devices and a permanent portfolio. Anyone under 13 sits under a parent's account.
