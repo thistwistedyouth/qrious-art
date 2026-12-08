@@ -39,7 +39,7 @@ Paste this into a fresh session, only when the answer is yes:
 ## Run: `zoom` (infinite zoom)
 The plan: `docs/ideas/infinite-zoom.md`. Its legs and how it runs are written in the plan itself. Mode: GO FAST (a plain page part). The side line: `zoom`. Clive's one-shot yes is in the plan.
 
-ALL THE LEGS ARE DONE BUT IT IS NOT LIVE (8 Dec 2026). The join onto `main` was stopped by the session's own safety check, so it waits for Clive's "Yes, go live". What was tried is in `STATUS.md`.
+ALL THE LEGS ARE DONE AND IT IS LIVE (8 Dec 2026, Clive: "Yes, go live", save `233c69b`). The baton below is spent. What the live site showed is in `STATUS.md`.
 
 | Leg | What | State |
 |---|---|---|
@@ -48,7 +48,7 @@ ALL THE LEGS ARE DONE BUT IT IS NOT LIVE (8 Dec 2026). The join onto `main` was 
 | 1 | The contract: `deeper`, the rules, the switch, the tests | DONE 8 Dec 2026, save `5262694` |
 | 2 | The studio | DONE 8 Dec 2026, save `7bedadc` |
 | 3 and 4 | The replay, and the rest of the site | DONE 8 Dec 2026, save `9569e14` |
-| 5 | The walk, the notes, go-live | The walk and the notes DONE 8 Dec 2026, save `de93af6` and the one after. GO-LIVE NOT DONE: waits for Clive |
+| 5 | The walk, the notes, go-live | DONE 8 Dec 2026, save `de93af6`. Then live, save `233c69b` |
 
 ### The baton for going live
 Paste this into a fresh session, only when the answer is yes:
