@@ -32,7 +32,7 @@
   function load() {
     if (localId) return QA.store.get(localId);
     if (art && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(art)) {
-      return fetch("art/" + art).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); });
+      return fetch(QA.pieceUrl("art", art)).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); });
     }
     return Promise.resolve(QA.demoDoc());
   }

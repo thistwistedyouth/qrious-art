@@ -48,10 +48,7 @@
   // AJ's published pieces in one folder ("art" or "paper"), with the hidden ones left out.
   // With all = true (AJ signed in) they stay in, each marked hidden: true.
   function published(folder, all) {
-    var list = fetch(folder + "/index.json", { cache: "no-cache" })
-      .then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
-      .then(function (j) { return j && Array.isArray(j.pieces) ? j.pieces.filter(function (p) { return p && typeof p.file === "string"; }) : []; },
-        function () { return []; });
+    var list = QA.published(folder);                              // the project's pieces and the shelf's (js/core.js)
     return Promise.all([list, hidden()]).then(function (r) {
       var gone = r[1][folder] || [];
       return r[0].filter(function (p) { p.hidden = gone.indexOf(p.file) >= 0; return all || !p.hidden; });

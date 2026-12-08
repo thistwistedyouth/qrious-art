@@ -145,6 +145,18 @@ if [ -f public/api/aj.php ]; then
   [ -f public/api/.htaccess ] && grep -q 'Require all denied' public/api/.htaccess && ok "The api/ folder is shut apart from the sign-in and the hidden list." || say "public/api/.htaccess must shut the api/ folder (Require all denied)."
 fi
 
+# The shelf (docs/DOOR.md): what AJ posts will be kept in shelf/ on the server and never in the project, or an
+# upload would overwrite her work with an old copy. The project holds the folder's rule and nothing else.
+found="$(find public/shelf -type f ! -path public/shelf/.htaccess 2>/dev/null | tr '
+' ' ')"
+[ -z "$found" ] && ok "Nothing on the shelf is in the project." || say "These belong to the server only and must not be in the project: $found"
+if [ -d public/shelf ]; then
+  grep -q 'Require all denied' public/shelf/.htaccess 2>/dev/null && ok "The shelf hands out lists, pieces and small pictures only." || say "public/shelf/.htaccess must shut the shelf to everything but its lists, pieces and small pictures (Require all denied)."
+fi
+found="$(find public/art public/paper -type f -iname 'shelf_*' 2>/dev/null | tr '
+' ' ')"
+[ -z "$found" ] && ok "No piece in the project has a name kept for the shelf." || say "A name that starts shelf_ is kept for the shelf on the server: $found"
+
 # ---------------------------------------------------------------- 4. the weight
 bytes="$(find public -type f ! -path 'public/art/*' ! -path 'public/paper/*' ! -path 'public/doodles/*' -exec cat {} + | wc -c | tr -d ' ')"
 kb=$(( (bytes + 1023) / 1024 ))

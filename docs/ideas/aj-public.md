@@ -64,6 +64,15 @@ Built on a new side line, `aj-public`, made from the newest `main`. NOTHING GOES
 
 GOING LIVE, after Clive's yes, is its own short step: set the switch `post` to on, join `aj-public` onto `main`, watch the upload, read the live pages and the live refusals without signing in, write it into `STATUS.md`.
 
+## Found out and decided by the legs (8 Dec 2026)
+Leg 1:
+- THE UPLOAD LEAVES `shelf/` ALONE. Read in `.github/workflows/publish.yml`: the upload tool keeps its own list of what it put up (`.qrious-art-uploaded.json`) and only ever changes or removes what is on that list. It is not asked to clear the server first. The shelf's drawings and list are never in the project (`.gitignore`, and the quick round fails on one), so they are never on that list. It is the same reason `api/hidden.json` has been left alone since the sign-in went live. The one file the project does put in `shelf/` is its rule, `.htaccess`.
+- The shelf's save (`12e5715`) joined on with three clashes, settled by hand: the list of switches, and the notes in `STATUS.md` and `DECISIONS.md` (this line's notes were kept). Everything the main line gained since is still there: the 116 questions all pass.
+- The new server tests are 61 lines in `tools/locker-test.sh`. 48 fail until leg 2, as they should. 13 pass already, because the refusal is one the server makes for every question (no header, another website) or because "nothing was kept" is true while nothing can be.
+- A RETIRED COPY IS A FILE THE SERVER WILL NOT READ OUT. The shelf's rule hands out any file named `shelf_....json`, in any folder under it, so a copy moved to `shelf/retired/` under its old name would still open. A retired copy is therefore named `gone_ID_TIME_xxxx.php` and starts with the same first line as a locker drawing: the real server refuses it (403, the rule), this computer's test server answers "not found" (404), and it can never run.
+- THE DATE COMES WITH THE POST. The page sends the day as "My timeline" shows it (`&day=2026-12-08`), because the server does not know what the time is where the artist is. The server only accepts the shape of a date.
+- THE LIST KEEPS FOUR THINGS AND NO MORE: file name, title, date, where it shows. To say "an older copy", AJ's own list (`post-list`) reads each public drawing's "last changed" out of the drawing itself, and the day it went up from the file's own date. Nothing extra is stored.
+
 ## Decided for Clive and AJ by this plan (either can overrule any)
 1. "Main feed" means the front page's gallery and the sketchbook that draws itself.
 2. Only the password sign-in guards posting. The six-number passcode of `docs/DOOR.md` is not in this run.

@@ -41,7 +41,9 @@
     tools: true,    // My timeline: Edit, Replay, Save picture, Save file and Delete sit on the picture, and a tap on the picture opens it to draw (8 Dec 2026)
     ribbon: true,   // the front page: "Carry on drawing", a ribbon of the latest drawings on this device (8 Dec 2026)
     edit: true,     // Edit on My timeline, which keeps the old version first (8 Dec 2026)
-    signin: true    // AJ's sign-in: her button in the header, signin.html, and Hide on her timeline (8 Dec 2026)
+    signin: true,   // AJ's sign-in: her button in the header, signin.html, and Hide on her timeline (8 Dec 2026)
+    shelf: true,    // the shelf: pieces kept on the server in shelf/, read beside the project's own (8 Dec 2026)
+    post: false     // AJ chooses what is public: the two switches on My timeline and the list on her sign-in page. OFF until walked and Clive's yes (docs/ideas/aj-public.md)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
   document.addEventListener("DOMContentLoaded", function () {
@@ -49,6 +51,43 @@
       if (!QA.isOn(e.getAttribute("data-switch"))) e.hidden = true;
     });
   });
+
+  // ---------- the shelf (leg 1 of docs/DOOR.md, 8 Dec 2026) ----------
+  // What AJ posts through her door will live on the server in shelf/, never in the project, so that an upload
+  // from the project cannot touch it. One list, shelf/index.json, says what is on it: {art:[...], paper:[...]},
+  // each line shaped like a line of art/index.json or paper/index.json. Nothing writes to the shelf yet.
+  // A piece on the shelf has a name that starts "shelf_", which no piece in the project may. So a name says
+  // where a piece is, and every link to a piece works for both without knowing which it is.
+  var SHELF_PIECE = /^shelf_[a-z0-9][a-z0-9._-]{0,150}\.json$/i, SHELF_PIC = /^shelf_[a-z0-9][a-z0-9._-]{0,150}\.jpg$/i;
+  QA.onShelf = function (name) { return typeof name === "string" && /^shelf_/i.test(name); };
+  // Where a published piece, or its small picture, is: QA.pieceUrl("art", "egg.qriousart.json").
+  QA.pieceUrl = function (folder, name) { return (QA.onShelf(name) && QA.isOn("shelf") ? "shelf/" : "") + folder + "/" + name; };
+  function getList(url) {
+    return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); });
+  }
+  var shelfP = null;
+  QA.shelf = function () {
+    if (!QA.isOn("shelf")) return Promise.resolve({});
+    if (!shelfP) shelfP = getList("shelf/index.json").then(function (j) { return j && typeof j === "object" ? j : {}; }, function () { return {}; });
+    return shelfP;
+  };
+  // AJ's published pieces in one folder ("art" or "paper"): the shelf's first, then the project's.
+  QA.published = function (folder) {
+    var own = getList(folder + "/index.json").then(function (j) { return j && Array.isArray(j.pieces) ? j.pieces : []; }, function () { return []; });
+    return Promise.all([own, QA.shelf()]).then(function (r) {
+      var mine = r[0].filter(function (p) { return p && typeof p.file === "string" && !QA.onShelf(p.file); });
+      var up = (Array.isArray(r[1][folder]) ? r[1][folder] : []).filter(function (p) {
+        return p && typeof p === "object" && typeof p.file === "string" && SHELF_PIECE.test(p.file);
+      }).slice(0, 2000).map(function (p) {
+        var q = {}, k;
+        for (k in p) if (Object.prototype.hasOwnProperty.call(p, k)) q[k] = p[k];
+        if (!(typeof q.thumb === "string" && SHELF_PIC.test(q.thumb))) delete q.thumb;
+        q.shelf = true;
+        return q;
+      });
+      return up.concat(mine);
+    });
+  };
 
   // ---------- helpers ----------
   QA.el = function (tag, attrs, kids) {

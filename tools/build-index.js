@@ -52,6 +52,7 @@ function stepCount(doc) {
   for (const name of fs.readdirSync(dir).sort()) {
     if (!name.endsWith('.qriousart.json') || listed.has(name)) continue;
     if (!OK_NAME.test(name)) { said.push('art/' + name + ' was left out: its name may use letters, numbers, dots, dashes and underscores only'); continue; }
+    if (/^shelf_/i.test(name)) { said.push('art/' + name + ' was left out: a name that starts "shelf_" is kept for the shelf on the server. Give it another name'); continue; }
     let doc;
     try { doc = read(path.join(dir, name)); } catch (e) { said.push('art/' + name + ' cannot be read, so it was left out'); continue; }
     if (!doc || doc.app !== 'qriousart' || !Array.isArray(doc.log)) { said.push('art/' + name + ' is not a QriousArt drawing, so it was left out'); continue; }
@@ -82,6 +83,7 @@ function stepCount(doc) {
   for (const name of fs.readdirSync(dir).sort()) {
     if (!name.endsWith('.qriouspaper.json')) continue;
     if (!OK_NAME.test(name)) { said.push('paper/' + name + ' was left out: its name may use letters, numbers, dots, dashes and underscores only'); continue; }
+    if (/^shelf_/i.test(name)) { said.push('paper/' + name + ' was left out: a name that starts "shelf_" is kept for the shelf on the server. Give it another name'); continue; }
     let p;
     try { p = read(path.join(dir, name)); } catch (e) { said.push('paper/' + name + ' cannot be read, so it was left out'); continue; }
     if (!p || p.app !== 'qriousart' || p.kind !== 'paper' || !Array.isArray(p.frames) || !p.frames.length) {

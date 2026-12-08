@@ -29,11 +29,10 @@
   function mb(n) { return n > 0 && n < 104858 ? Math.max(1, Math.round(n / 1024)) + " KB" : (Math.round(n / 104857.6) / 10) + " MB"; }
 
   function getJson(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
-  function listOf(j) { return j && Array.isArray(j.pieces) ? j.pieces : []; }
   // AJ's published list for one folder, hidden pieces left out unless she is signed in.
   function publishedList(folder) {
     if (QA.aj) return QA.aj.published(folder, ajIn);
-    return getJson(folder + "/index.json").then(listOf, function () { return []; });
+    return QA.published(folder);
   }
   function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 
@@ -53,7 +52,7 @@
     return publishedList("art").then(function (all) {
       var list = all.filter(function (p) { return p && PP.okFile(p.file); });
       return Promise.all(list.map(function (p) {
-        return getJson("art/" + p.file).then(function (d) {
+        return getJson(QA.pieceUrl("art", p.file)).then(function (d) {
           if (!QA.isDoc(d)) return null;
           var tl = QA.timeline(d.log), day = PP.isDay(p.day) ? p.day : PP.dayOf(d.created || Date.now());
           return {
@@ -76,12 +75,12 @@
           return {
             kind: "paper", day: p.day, time: PP.dayTime(p.day), tie: Number(p.created) || 0,
             title: String(p.title || "Untitled"), href: href, facts: paperFacts(Number(p.frames), Number(p.took)),
-            notes: paperNotes(p), voice: !!p.voice, img: "paper/" + p.thumb, w: Number(p.w) || 4, h: Number(p.h) || 3,
+            notes: paperNotes(p), voice: !!p.voice, img: QA.pieceUrl("paper", p.thumb), w: Number(p.w) || 4, h: Number(p.h) || 3,
             folder: "paper", file: p.file, hidden: !!p.hidden
           };
         }
         // Otherwise open the piece itself and read them from there.
-        return getJson("paper/" + p.file).then(function (d) {
+        return getJson(QA.pieceUrl("paper", p.file)).then(function (d) {
           if (!PP.isPiece(d)) return null;
           d = PP.clean(d);
           return {

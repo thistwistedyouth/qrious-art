@@ -19,7 +19,7 @@
   function load() {
     if (localId) return PP.store.get(localId);
     if (file && PP.okFile(file)) {
-      return fetch("paper/" + file).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); });
+      return fetch(QA.pieceUrl("paper", file)).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); });
     }
     return Promise.resolve(null);
   }

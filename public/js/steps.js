@@ -158,7 +158,7 @@
     var p;
     if (src.kind === "art") {
       if (!OK_FILE.test(src.ref)) return Promise.reject(new Error("name"));
-      p = fetch("art/" + src.ref).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); });
+      p = fetch(QA.pieceUrl("art", src.ref)).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); });
     } else if (src.kind === "local") p = QA.store.get(src.ref);
     else p = Promise.resolve(QA.demoDoc ? QA.demoDoc() : null);
     return p.then(function (d) { if (!QA.isDoc(d)) throw new Error("not a drawing"); return d; });

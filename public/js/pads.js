@@ -417,7 +417,7 @@
       if (!paperOn) job = Promise.reject(new Error("off"));
       else {
         job = (o.kind === "local" ? PP.store.get(String(o.ref || ""))
-          : (PP.okFile(o.ref) ? fetch("paper/" + o.ref).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }) : Promise.reject(new Error("name"))))
+          : (PP.okFile(o.ref) ? fetch(QA.pieceUrl("paper", o.ref)).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }) : Promise.reject(new Error("name"))))
           .then(function (piece) {
             if (!PP.isPiece(piece)) throw new Error("not a paper piece");
             return PP.loadFrames(piece).then(function (images) { return paperItem(piece, images, { kind: o.kind === "local" ? "local" : "pub", ref: o.ref }, atEnd(p)); });
@@ -497,7 +497,7 @@
           papers.appendChild(thumbCard(m.title, m.thumb && /^data:image\//.test(m.thumb) ? m.thumb : "", { what: "paper", kind: "local", ref: m.id }));
         });
         r[1].forEach(function (x) {
-          var img = typeof x.thumb === "string" && /^[a-z0-9][a-z0-9._-]*\.jpg$/i.test(x.thumb) ? "paper/" + x.thumb : "";
+          var img = typeof x.thumb === "string" && /^[a-z0-9][a-z0-9._-]*\.jpg$/i.test(x.thumb) ? QA.pieceUrl("paper", x.thumb) : "";
           papers.appendChild(thumbCard((x.title || "Untitled") + ", by AJ", img, { what: "paper", kind: "pub", ref: x.file }));
         });
         if (!r[0].length && !r[1].length) papers.appendChild(QA.el("p", { class: "empty", text: "No paper pieces yet. The paper desk turns a video of a paper drawing into one." }));

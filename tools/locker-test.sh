@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# The sketchbook login, its locker (legs 2 and 3) and AJ's sign-in: every door and every refusal, asked straight of the server code.
+# The sketchbook login, its locker (legs 2 and 3), AJ's sign-in, and AJ choosing what is public (the questions
+# that start "post"): every door and every refusal, asked straight of the server code.
 # ON THIS COMPUTER ONLY. It never touches the live site: the address below is this computer's own.
 # First start the site with PHP's own server, from the project folder:
 #     php -S 127.0.0.1:8791 -t public
 # then, in another window:
 #     bash tools/locker-test.sh
 # The passwords and invite words are made up by chance on each run, held in memory and never printed or kept.
-# It EMPTIES this computer's test folder (qriousart-private/, which is never saved) before and after.
+# It EMPTIES this computer's test folder (qriousart-private/, which is never saved) and this computer's test
+# shelf (public/shelf/, all but its rule, never saved either) before and after.
 # Each line it prints is PASS or FAIL.
 set -u
 cd "$(dirname "$0")/.."
@@ -16,7 +18,8 @@ curl -sS --max-time 5 "$B?a=ping" 2>/dev/null | grep -q '"app":"qriousart"' || {
 HERE="$(mktemp -d)"
 PRIV="$PROJ/qriousart-private"
 JA="$HERE/jar-admin.txt"; JL="$HERE/jar-locker.txt"; JV="$HERE/jar-visitor.txt"; JL2="$HERE/jar-locker2.txt"
-rm -rf "$PRIV"
+SHELF="$PROJ/public/shelf"; S="http://127.0.0.1:8791/shelf"
+rm -rf "$PRIV" "$SHELF/art" "$SHELF/retired"; rm -f "$SHELF/index.json"
 
 AJPW="t-$(openssl rand -hex 9)"; INV1="Word $(openssl rand -hex 5)"; INV2="word $(openssl rand -hex 5)"
 PW="t-$(openssl rand -hex 9)"; BAD="nope-$(openssl rand -hex 5)"
@@ -202,6 +205,98 @@ check "It is gone from the server for good" '[ ! -e "$(BOOK)/dtest1.php" ] && ! 
 back '{"id":"dtest1"}' "$JL";                           want "A drawing taken out cannot be brought down any more" 404 '"error":"gone"'
 check "A visitor still has no cookie after all of that" '! grep -q qa_ "$JN" 2>/dev/null'
 
+echo "== AJ chooses what is public: who may not (made-up test drawings)"
+post() { # $1 the drawing (text), $2 where it shows (what follows on=), $3 cookie jar, [$4 extra header]
+  local out; printf '%s' "$1" > "$HERE/post.json"
+  out="$(curl -sS -D "$HERE/post-hdr.txt" -X POST "$B?a=post-put&on=$2" -H 'Content-Type: application/json' -H "${4:-X-QriousArt: 1}" -b "$3" -c "$3" --data-binary "@$HERE/post.json" -w '\n%{http_code}')"
+  CODE="${out##*$'\n'}"; RES="${out%$'\n'*}"
+}
+web() { # $1 an address on the shelf, as any browser would ask for it
+  CODE="$(curl -sS -o "$HERE/web.out" "$S/$1" -w '%{http_code}')"; RES="$(head -c 600 "$HERE/web.out")"
+}
+GONE() { ls "$SHELF"/retired/gone_"$1"_*.php 2>/dev/null | head -1; }
+post "$(doc dpub1 'Test egg' 5)" "timeline" "$JN";      want "A visitor cannot put a drawing on show" 401 '"error":"signed-out"'
+post "$(doc dpub1 'Test egg' 5)" "timeline" "$JL";      want "A sketchbook login cannot put a drawing on show" 401 '"error":"signed-out"'
+post "$(doc dpub1 'Test egg' 5)" "timeline" "$JA" "X-Nothing: 1"; want "A drawing posted without the site's own header is refused" 403 'forbidden'
+out="$(curl -sS -X POST "$B?a=post-put&on=timeline" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -H 'Origin: https://elsewhere.example' -b "$JA" --data "$(doc dpub1 'Test egg' 5)" -w '\n%{http_code}')"
+CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A drawing posted from another website is refused" 403 'forbidden'
+get post-list "$JN";                                    want "A visitor is not given AJ's list of what is public" 401 '"error":"signed-out"'
+get post-list "$JL";                                    want "A sketchbook login is not given it either" 401 '"error":"signed-out"'
+ask post-mark '{"id":"dpub1","timeline":true,"feed":true}' "$JN"; want "A visitor cannot change where a drawing shows" 401 '"error":"signed-out"'
+ask post-mark '{"id":"dpub1","timeline":true,"feed":true}' "$JL"; want "A sketchbook login cannot change where a drawing shows" 401 '"error":"signed-out"'
+ask post-take '{"id":"dpub1"}' "$JN";                   want "A visitor cannot take a drawing down" 401 '"error":"signed-out"'
+ask post-take '{"id":"dpub1"}' "$JL";                   want "A sketchbook login cannot take a drawing down" 401 '"error":"signed-out"'
+ask post-take '{"id":"dpub1"}' "$JA" "X-Nothing: 1";    want "A take-down without the site's own header is refused" 403 'forbidden'
+
+echo "== AJ chooses what is public: what is refused even from AJ"
+post '{"app":"qriousart","kind":"paper","v":1,"id":"ppub1","w":4,"h":3,"frames":["data:image/jpeg;base64,AAAA"],"log":[{"k":"s"}]}' "timeline" "$JA"; want "A paper piece is refused" 400 '"error":"drawing"'
+post 'not a drawing at all' "timeline" "$JA";           want "Something that is not a drawing file is refused" 400 '"error":"drawing"'
+post '{"app":"qriousart","id":"dpub2","w":1600,"h":1200,"log":[]}' "timeline" "$JA"; want "An empty drawing is refused" 400 '"error":"drawing"'
+post "$(doc '../../x' 'Bad id' 5)" "timeline" "$JA";    want "A drawing whose id is shaped like a path is refused" 400 '"error":"drawing"'
+post "$(doc dpub3 "$(head -c 3000 /dev/zero | tr '\0' 'A')" 5)" "timeline" "$JA"; want "A drawing with a very long piece of text in it is refused (a photo would be one)" 400 '"error":"drawing"'
+out="$(curl -sS -X POST "$B?a=post-put&on=timeline" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -b "$JA" --data-binary "@$HERE/big.json" -w '\n%{http_code}')"
+CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A drawing over 3 MB is refused" 413 '"error":"big"'
+post "$(doc dpub1 'Test egg' 5)" "everywhere" "$JA";    want "A place that is not the timeline or the feed is refused" 400 '"error":"on"'
+post "$(doc dpub1 'Test egg' 5)" "timeline,wall" "$JA"; want "A real place and a made-up one together are refused" 400 '"error":"on"'
+post "$(doc dpub1 'Test egg' 5)" "" "$JA";              want "No place at all is refused" 400 '"error":"on"'
+check "Nothing was put on the shelf by any of those" '[ ! -e "$SHELF/index.json" ] && [ ! -d "$SHELF/art" ] && [ ! -d "$SHELF/retired" ]'
+
+echo "== AJ chooses what is public: a drawing goes up"
+post "$(doc dpub1 'Test egg' 5)" "timeline&day=2026-12-01" "$JA"; want "AJ, signed in, puts a studio drawing on her timeline" 200 '"id":"dpub1","file":"shelf_dpub1.json","title":"Test egg","day":"2026-12-01","on":{"timeline":true,"feed":false}'
+cp "$HERE/post.json" "$HERE/pub1.json"
+check "The answer is the card only, never the drawing" '! echo "$RES" | grep -q "\"log\""'
+check "The answer names the limits: 3 MB a drawing, 200 drawings" 'echo "$RES" | grep -qF "\"max\":{\"one\":3145728,\"count\":200}"'
+check "No cookie came with it" '! grep -qi "^set-cookie:" "$HERE/post-hdr.txt"'
+check "The public copy is exactly as it was sent, under a name the server chose" 'cmp -s "$SHELF/art/shelf_dpub1.json" "$HERE/pub1.json"'
+check "The shelf holds the list, that one drawing and nothing else" '[ "$(find "$SHELF" -type f ! -name .htaccess | wc -l | tr -d " ")" = "2" ]'
+web index.json;                                         want "Any browser can read the shelf's list" 200 '"file": "shelf_dpub1.json"'
+check "The list keeps only the file name, the title, the date and where it shows" 'php -r "\$j=json_decode(file_get_contents(\$argv[1]),true); \$k=array_keys(\$j[\"art\"][0]); sort(\$k); exit(array_keys(\$j)===[\"art\"] && \$k===[\"day\",\"file\",\"on\",\"title\"] && array_keys(\$j[\"art\"][0][\"on\"])===[\"timeline\",\"feed\"] ? 0 : 1);" "$SHELF/index.json"'
+web art/shelf_dpub1.json;                               want "Any browser can read the public drawing" 200 '"title":"Test egg"'
+check "It reads exactly as it was sent" 'cmp -s "$HERE/web.out" "$HERE/pub1.json"'
+get post-list "$JA";                                    want "AJ's list of what is public shows it, and which copy it is" 200 '"on":{"timeline":true,"feed":false},"updated":5'
+
+echo "== AJ chooses what is public: changing where it shows"
+ask post-mark '{"id":"dpub1","timeline":true,"feed":true}' "$JA"; want "The feed is switched on too" 200 '"on":{"timeline":true,"feed":true}'
+check "Only the list changed: the drawing was not sent or written again" 'cmp -s "$SHELF/art/shelf_dpub1.json" "$HERE/pub1.json" && [ "$(find "$SHELF" -type f ! -name .htaccess | wc -l | tr -d " ")" = "2" ]'
+web index.json;                                         want "The public list says so" 200 '"feed": true'
+ask post-mark '{"id":"dpub1","timeline":false,"feed":true}' "$JA"; want "The timeline is switched off, the feed stays" 200 '"on":{"timeline":false,"feed":true}'
+ask post-mark '{"id":"../x","timeline":true,"feed":true}' "$JA"; want "A badly shaped id is refused" 400 '"error":"drawing"'
+ask post-mark '{"id":"dnever","timeline":true,"feed":true}' "$JA"; want "A drawing that is not public cannot be marked" 404 '"error":"gone"'
+ask post-mark '{"id":"dpub1","timeline":"yes","feed":1}' "$JA"; want "A mark that is not a plain yes or no is refused" 400 '"error":"on"'
+ask post-mark '{"id":"dpub1","wall":true}' "$JA";       want "A mark for a made-up place is refused" 400 '"error":"on"'
+post "$(doc dpub1 'Test egg' 9)" "feed&day=2026-12-01" "$JA"; want "Show the newer one: a newer copy replaces the public one" 200 '"updated":9'
+cp "$HERE/post.json" "$HERE/pub1.json"
+check "There is still one public drawing" '[ "$(echo "$RES" | grep -o "\"id\"" | grep -c .)" = "1" ]'
+ask hide '{"kind":"art","file":"shelf_dpub1.json"}' "$JA"; want "Hide works on a public drawing from the shelf" 200 '"art":["shelf_dpub1.json"]'
+ask show '{"kind":"art","file":"shelf_dpub1.json"}' "$JA"; want "Show again works on it too" 200 '"art":[]'
+
+echo "== AJ chooses what is public: the limit of 200"
+cp "$SHELF/index.json" "$HERE/index-keep.json" 2>/dev/null
+php -r '$f=$argv[1]; $j=is_file($f) ? json_decode(file_get_contents($f),true) : ["art"=>[]]; for($i=1;$i<200;$i++){ $j["art"][]=["file"=>"shelf_dfake$i.json","title"=>"Fake $i","day"=>"2026-12-01","on"=>["timeline"=>true,"feed"=>false]]; } file_put_contents($f, json_encode($j));' "$SHELF/index.json"
+post "$(doc dpub4 'One too many' 5)" "timeline" "$JA";  want "With 200 public drawings (the test fakes the list), a 201st is refused" 409 '"error":"full"'
+check "The 201st was not kept" '[ ! -e "$SHELF/art/shelf_dpub4.json" ]'
+post "$(doc dpub1 'Test egg' 10)" "feed&day=2026-12-01" "$JA"; want "A full shelf still takes a newer copy of one it has" 200 '"updated":10'
+cp "$HERE/post.json" "$HERE/pub1.json"
+if [ -f "$HERE/index-keep.json" ]; then cp "$HERE/index-keep.json" "$SHELF/index.json"; else rm -f "$SHELF/index.json"; fi
+
+echo "== AJ chooses what is public: taking a drawing down"
+post "$(doc dpub2 'Second test' 5)" "timeline,feed&day=2026-12-02" "$JA"; want "A second drawing goes on the timeline and the feed at once" 200 '"id":"dpub2","file":"shelf_dpub2.json","title":"Second test","day":"2026-12-02","on":{"timeline":true,"feed":true}'
+cp "$HERE/post.json" "$HERE/pub2.json"
+ask post-mark '{"id":"dpub2","timeline":false,"feed":false}' "$JA"; want "Both marks off is a take-down" 200 '"ok":true'
+check "It is gone from AJ's list" '! echo "$RES" | grep -q "\"id\":\"dpub2\""'
+check "Its public copy is gone and a retired copy is kept" '[ ! -e "$SHELF/art/shelf_dpub2.json" ] && [ -n "$(GONE dpub2)" ] && tail -n +2 "$(GONE dpub2)" | cmp -s - "$HERE/pub2.json"'
+ask post-take '{"id":"../x"}' "$JA";                    want "A badly shaped id cannot be taken down" 400 '"error":"drawing"'
+ask post-take '{"id":"dpub1"}' "$JA";                   want "AJ takes the first drawing down" 200 '"items":[]'
+check "The copy was moved to the retired folder, not wiped" '[ ! -e "$SHELF/art/shelf_dpub1.json" ] && [ -n "$(GONE dpub1)" ] && tail -n +2 "$(GONE dpub1)" | cmp -s - "$HERE/pub1.json"'
+web art/shelf_dpub1.json;                               want "The public address of a drawing taken down answers: not found" 404 ''
+web index.json;                                         want "The public list is empty again" 200 '"art": []'
+web "retired/$(basename "$(GONE dpub1)" 2>/dev/null)"
+check "A retired copy cannot be opened from a browser (403 on the real server, 404 on this computer's)" '[ -n "$(GONE dpub1)" ] && { [ "$CODE" = "403" ] || [ "$CODE" = "404" ]; } && ! grep -q "qriousart" "$HERE/web.out"'
+check "A retired copy can never run: its first line stops the server reading any further" '[ -n "$(GONE dpub1)" ] && head -1 "$(GONE dpub1)" | grep -q "http_response_code(404); exit; __halt_compiler();"'
+ask post-take '{"id":"dpub1"}' "$JA";                   want "Taking down what is not up changes nothing" 200 '"items":[]'
+get locker-list "$JL";                                  want "The sketchbook's locker was not touched by any of it" 200 '"name":"Robin Red"'
+check "A visitor still has no cookie after all of that" '! grep -q qa_ "$JN" 2>/dev/null'
+
 echo "== AJ's own sign-in still works as before"
 get state "$JA";                                        want "AJ's sign-in is still signed in" 200 '"ready":true,"signedIn":true'
 ask hide '{"kind":"art","file":"test-piece.json"}' "$JA"; want "Hide still works for AJ" 200 '"art":["test-piece.json"]'
@@ -213,6 +308,6 @@ ask setup "{\"password\":\"$AJPW\"}" "$JV";            want "AJ's password still
 
 echo
 echo "$pass passed, $fail failed."
-rm -rf "$HERE" "$PRIV"
-rm -f "$PROJ/public/api/hidden.json"
+rm -rf "$HERE" "$PRIV" "$SHELF/art" "$SHELF/retired"
+rm -f "$PROJ/public/api/hidden.json" "$SHELF/index.json"
 [ "$fail" -eq 0 ]
