@@ -65,11 +65,11 @@
       return Promise.all(list.map(function (p) {
         return getJson(QA.pieceUrl("art", p.file)).then(function (d) {
           if (!QA.isDoc(d)) return null;
-          var tl = QA.timeline(d.log), day = PP.isDay(p.day) ? p.day : PP.dayOf(d.created || Date.now());
+          var tl = QA.journeyFacts(d), day = PP.isDay(p.day) ? p.day : PP.dayOf(d.created || Date.now());
           return {
             kind: "studio", day: day, time: PP.dayTime(day), tie: d.created || 0,
             title: String(p.title || d.title || "Untitled"), href: "replay.html?art=" + encodeURIComponent(p.file),
-            facts: "Drawn in " + QA.fmtTime(tl.totalKeep) + ", " + plural(tl.strokes, "stroke"),
+            facts: "Drawn in " + QA.fmtTime(tl.totalKeep) + ", " + plural(tl.strokes, "stroke") + (tl.levels > 1 ? ", zooms " + tl.levels + " deep" : ""),
             notes: [], voice: false, doc: d, w: d.w, h: d.h, folder: "art", file: p.file, hidden: !!p.hidden
           };
         }, function () { return null; });
@@ -114,7 +114,7 @@
         return {
           kind: "studio", day: day, time: PP.dayTime(day), tie: t,
           title: m.title || "Untitled", href: "replay.html?local=" + encodeURIComponent(m.id),
-          facts: plural(m.strokes || 0, "stroke") + (m.finished ? ", finished" : "") + oldFacts(m.snapOf),
+          facts: plural(m.strokes || 0, "stroke") + (m.levels > 1 && QA.isOn("zoom") ? ", zooms " + m.levels + " deep" : "") + (m.finished ? ", finished" : "") + oldFacts(m.snapOf),
           notes: [], voice: false, img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3,
           local: m.id, updated: m.updated || 0, snap: m.snapOf || null
         };

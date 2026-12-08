@@ -44,8 +44,12 @@
     $("rBy").textContent = art ? "by AJ" : (d.demo ? "an example made by code" : "");
     document.title = (d.title || "Replay") + " · QriousArt";
 
-    player = new QA.Player(d, $("canvas"), {
-      speed: 1, skip: false, sound: true,
+    // A drawing with levels to zoom into plays its whole journey. Any other drawing plays as it always has.
+    var back = true;
+    try { back = localStorage.getItem("qa-zoomback") !== "off"; } catch (e) {}
+    $("zback").checked = back;
+    player = QA.replayer(d, $("canvas"), {
+      speed: 1, skip: false, sound: true, back: back,
       onframe: function (p) {
         if (!scrubbing) $("scrub").value = String(Math.round(1000 * p.clock / Math.max(1, p.duration())));
         $("clock").textContent = clockFmt(p.clock) + " / " + clockFmt(p.duration());
@@ -53,6 +57,7 @@
       onend: function () { showEnd(); $("playBtn").textContent = "Play"; }
     });
     $("clock").textContent = "0:00 / " + clockFmt(player.duration());
+    $("zbackLab").hidden = !player.setBack;
     fitCanvas();
     if (QA.steps && QA.isOn("lessons")) {
       var src = QA.steps.fromQuery(q), qs = QA.steps.query(src);
@@ -69,7 +74,7 @@
     var tl = player.tl;
     $("endHead").textContent = justDone ? "Finished" : "The end";
     $("endTime").textContent = "Drawn in " + QA.fmtTime(tl.totalKeep);
-    $("endStrokes").textContent = tl.strokes + (tl.strokes === 1 ? " stroke" : " strokes");
+    $("endStrokes").textContent = tl.strokes + (tl.strokes === 1 ? " stroke" : " strokes") + (tl.levels > 1 ? ", " + tl.levels + " levels deep" : "");
     if (justDone) {
       var n = QA.finished.count();
       $("endNote").hidden = false;
@@ -105,6 +110,13 @@
     if (!player) return;
     player.setSkip(e.target.checked);
     $("clock").textContent = clockFmt(player.clock) + " / " + clockFmt(player.duration());
+  });
+  $("zback").addEventListener("change", function (e) {
+    try { localStorage.setItem("qa-zoomback", e.target.checked ? "on" : "off"); } catch (err) {}
+    if (!player || !player.setBack) return;
+    player.setBack(e.target.checked);
+    $("clock").textContent = clockFmt(player.clock) + " / " + clockFmt(player.duration());
+    if (!player.playing) player.seek(player.clock);
   });
   $("pngBtn").addEventListener("click", function () {
     if (!doc) return;

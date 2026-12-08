@@ -879,7 +879,12 @@
   Journey.prototype._tick = function (now) {
     if (!this.playing) return;
     var dt = Math.min(250, now - this._last); this._last = now;
-    this.clock = Math.min(this.total, this.clock + dt * this.speed);
+    // The speed is for the drawing. A hold or a glide is never more than four times quicker, and a fast
+    // replay stops at the end of a level's drawing, so the glide that follows is always seen.
+    var s = this._seg(this.clock), to;
+    if (s.kind === "draw") to = Math.min(this.clock + dt * this.speed, s.t0 + s.len);
+    else to = this.clock + dt * Math.min(this.speed, 4);
+    this.clock = Math.min(this.total, to);
     this._draw(false);
     if (this.onframe) this.onframe(this);
     if (this.clock >= this.total) {

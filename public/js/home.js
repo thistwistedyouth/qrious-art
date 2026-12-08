@@ -79,8 +79,8 @@
       $("heroTitle").textContent = piece.title || d.title || "Untitled";
       $("heroBy").textContent = piece.demo ? "An example made by code. AJ's first piece will go here." : "by AJ" + (piece.date ? ", " + piece.date : "");
       $("heroLink").href = piece.demo ? "replay.html" : "replay.html?art=" + encodeURIComponent(piece.file);
-      var tl = QA.timeline(d.log);
-      hero = new QA.Player(d, $("heroCanvas"), {
+      var tl = QA.journeyFacts(d);   // a zoom drawing plays its whole journey here
+      hero = QA.replayer(d, $("heroCanvas"), {
         skip: true, speed: Math.max(1, tl.totalSkip / 38000), sound: false,
         onend: function () { heroTimer = setTimeout(turnPage, 4000); }
       });
@@ -280,7 +280,7 @@
           thumb,
           QA.el("div", { class: "meta" }, [
             QA.el("div", { class: "name", text: m.title || "Untitled" }),
-            QA.el("div", { class: "when", text: QA.fmtDate(m.updated) + " · " + (m.strokes || 0) + " strokes" + (m.finished ? " · finished" : "") }),
+            QA.el("div", { class: "when", text: QA.fmtDate(m.updated) + " · " + (m.strokes || 0) + " strokes" + (m.levels > 1 && QA.isOn("zoom") ? " · zooms " + m.levels + " deep" : "") + (m.finished ? " · finished" : "") }),
             QA.el("div", { class: "acts" }, [
               QA.el("a", { class: "btn small", href: "studio.html?id=" + encodeURIComponent(m.id), text: "Open" }),
               QA.el("a", { class: "btn small", href: "replay.html?local=" + encodeURIComponent(m.id), text: "Replay" }),
