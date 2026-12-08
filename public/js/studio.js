@@ -274,7 +274,8 @@
     $("pickCap").textContent = b
       ? "Move the box, or pull its round corner to change its size. The level below may then not line up with its guide."
       : "Drag the box onto the part you want to zoom into. Pull its round corner to make it bigger or smaller.";
-    $("pickGo").textContent = b ? "Keep the box here" : "Go in";
+    $("pickGo").textContent = b ? "Keep the box here" : "Draw a new page";
+    $("pickUse").hidden = !!b;   // a box that already has a level below is only being moved
     $("pickBar").hidden = false;
     fit(); drawGuides(); updateButtons();
   }
@@ -319,16 +320,68 @@
     }
     var nd = QA.newDoc(root.shape, root.paper, "", "");
     nd.shape = root.shape; nd.w = root.w; nd.h = root.h; nd.paper = root.paper;
+    goIn(nd, "A new page. The faint picture is what was in the box, made big. Draw over it.");
+  }
+  // Puts a level below this one, inside the box that is being chosen, and opens it.
+  function goIn(nd, say) {
+    var b = Z.box, box = [b.x, b.y, b.w];
     if (lv === 0) rootThumb = thumb();
     paintChip(lv);
     doc.deeper = { box: box, doc: nd };
     chain = QA.allLevels(root);
     endPick();
     doc.updated = root.updated = Date.now();
+    Z.chips.length = lv + 1;
     showLevel(lv + 1);
     save();
-    QA.toast("A new page. The faint picture is what was in the box, made big. Draw over it.");
+    QA.toast(say);
   }
+  // "Use a drawing I have": a drawing already on this device becomes the level inside the box. A COPY goes in,
+  // so the drawing it came from is not touched. It must be the same shape as this one; it is shown on this
+  // drawing's paper. If it has levels of its own they come too, as far as the drawing may go deep.
+  function closeUse() { var d = $("useDlg"); if (d.close) d.close(); else d.removeAttribute("open"); }
+  function openUse() {
+    if (!Z.pick || doc.deeper) return;
+    QA.store.list().then(function (metas) {
+      var fit = metas.filter(function (m) { return m.id !== root.id && m.w === root.w && m.h === root.h && (m.strokes || 0) > 0; });
+      if (!fit.length) {
+        QA.toast("There are no other drawings of this shape on this device yet. Draw a new page instead.");
+        return;
+      }
+      var list = $("useList");
+      list.textContent = "";
+      $("useNote").textContent = "A copy of the drawing you pick goes inside the box, and the replay zooms into it. Only drawings of the same shape as this one are shown.";
+      fit.slice(0, 60).forEach(function (m) {
+        list.appendChild(QA.el("button", { class: "use-pick", type: "button", onclick: function () { useDrawing(m.id); } }, [
+          m.thumb ? QA.el("img", { src: m.thumb, alt: "" }) : QA.el("span", { class: "blank" }),
+          m.title || "Untitled drawing"
+        ]));
+      });
+      var d = $("useDlg");
+      if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
+    }, function () { QA.toast("The drawings on this device couldn't be read."); });
+  }
+  function useDrawing(id) {
+    QA.store.get(id).then(function (src) {
+      closeUse();
+      if (!Z.pick || doc.deeper) return;
+      if (!QA.isDoc(src) || src.w !== root.w || src.h !== root.h) { QA.toast("That drawing can't be used here."); return; }
+      var nd = JSON.parse(JSON.stringify(src)), room = QA.MAX_LEVELS - (lv + 1), cut = false, d = nd, n = 1;
+      nd.id = QA.newDoc(root.shape, root.paper, "", "").id;
+      nd.title = ""; nd.prompt = "";
+      delete nd.along; delete nd.steps; delete nd.snapOf;
+      // Every level that comes in takes this drawing's paper, and no more levels come than there is room for.
+      while (d) {
+        d.paper = root.paper; d.shape = root.shape;
+        if (d.deeper && n >= room) { delete d.deeper; cut = true; }
+        d = d.deeper && d.deeper.doc; n++;
+      }
+      goIn(nd, cut ? "The drawing is in, but only as deep as this one may go (" + QA.MAX_LEVELS + " levels)."
+        : "A copy of that drawing is inside the box now. You can draw on it here too.");
+    }, function () { closeUse(); QA.toast("That drawing couldn't be opened."); });
+  }
+  $("pickUse").addEventListener("click", openUse);
+  $("useCancel").addEventListener("click", closeUse);
   function removeLevel() {
     if (lv === 0 || drawing) return;
     var rm = $("levelRemove");

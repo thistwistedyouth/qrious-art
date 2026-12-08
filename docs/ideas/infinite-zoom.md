@@ -91,6 +91,8 @@ Built on the side line (branch) `zoom`. The last leg joins it onto `main`, which
 9. "Remove this level" cannot be undone, and takes the levels below with it.
 10. Step cards on a zoom drawing are for its first level, and "Draw along" follows the first level only.
 
+11. (Added later on 8 Dec 2026, Clive: "select a pic from the gallery or to draw one"; on the side line `zoom-pick`.) GO IN became two buttons: "Draw a new page" and "Use a drawing I have". The second puts a copy of a drawing from this device inside the box: same shape only, on this drawing's paper.
+
 ## One checklist for Clive and AJ
 1. Open https://qriousart.com/studio.html and draw something. Press ZOOM INTO, drag the box onto a small part, press GO IN.
 2. Draw over the faint guide. Press ZOOM INTO again if you like.
