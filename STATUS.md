@@ -1,16 +1,12 @@
 # Status
 
-## Now (7 Dec 2026)
-LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), and step cards and drawing along (behind the switch `lessons`; `docs/PLAN.md` says what they do). Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
-
-BUILT, NOT YET LIVE: the pad stage, first part, on the branch `pad-stage` (`docs/PLAN.md` says what it does). Behind the switch `pads`. It goes live when that branch is saved to `main`, which waits for Clive's yes.
+## Now (8 Dec 2026)
+LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), step cards and drawing along (behind the switch `lessons`), and the pad stage, first part (behind the switch `pads`, live since 8 Dec 2026). `docs/PLAN.md` says what each does. Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
 
 ## Next
-1. Clive says yes, and `pad-stage` goes onto `main`.
-2. The podcast player (`docs/PLAN.md`, step 5), or the second part of the pad stage. Clive or AJ chooses.
+1. The podcast player (`docs/PLAN.md`, step 5), or the second part of the pad stage. Clive or AJ chooses.
 
 ## Waiting for Clive or AJ
-- The yes for the pad stage to go live.
 - Which comes next: the podcast player, or more for the pads (shatter, paper pieces, words and sounds on a pad).
 - AJ's first lesson, on shading and light. Until then the example egg stands in, with captions a session wrote.
 - GO FAST or SAFE? A session chose GO FAST for plain pages (`CLAUDE.md`, "The mode"), but has asked before each go-live so far. If GO FAST is right, say so and sessions will save straight to `main`.
@@ -70,6 +66,6 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - Step cards never touch the strokes: they are a list of places in the recording, with words. The ghost choice is kept in `qa-ghost` in the browser's simple storage.
 - The lists (`art/index.json` and the others) are now asked for afresh on every visit, so a browser cannot show an old list after AJ adds a piece.
 - `public/.htaccess` tells browsers to check pages and lists with the server on every visit (7 Dec 2026, Clive said yes). Before that, a visitor's own browser could go on showing an old page after a save; a browser that visited before that day may still do so for a short while. If the site ever shows an error 500 straight after a change to that file, take the new lines out again.
-- The branches `first-upload`, `tiny-doodle` and `step-cards` on GitHub are all already on `main` and are no longer needed.
+- The branches `first-upload`, `tiny-doodle`, `step-cards` and `pad-stage` on GitHub are all already on `main` and are no longer needed.
 - After a save, look at the live site in a browser, not only at the green tick: the tick on 7 Dec was green while the Doodles page was broken.
 - No `docs/MAP.md` yet. The README's table is the map for now.
