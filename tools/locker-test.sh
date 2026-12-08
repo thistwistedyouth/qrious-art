@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The sketchbook login and AJ's sign-in: every door and every refusal, asked straight of the server code.
+# The sketchbook login, its locker (leg 2) and AJ's sign-in: every door and every refusal, asked straight of the server code.
 # ON THIS COMPUTER ONLY. It never touches the live site: the address below is this computer's own.
 # First start the site with PHP's own server, from the project folder:
 #     php -S 127.0.0.1:8791 -t public
@@ -111,6 +111,67 @@ ask invite '{"word":""}' "$JA";                         want "AJ's sign-in shuts
 echo "== when the rest is over (the test winds the clock back in the test folder)"
 php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); foreach($v as &$t){$t["t"]-=1000;} file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$PRIV/locker-tries.php"
 ask locker-in "{\"name\":\"Robin Red\",\"password\":\"$PW\"}" "$JV";    want "After the rest the right password signs in again" 200 '"signedIn":true'
+
+echo "== the locker, leg 2: keeping a copy of a drawing (made-up test drawings)"
+JN="$HERE/jar-nobody.txt"; JW="$HERE/jar-wren.txt"; INV3="word $(openssl rand -hex 5)"
+doc() { # $1 id, $2 title, $3 updated
+  printf '{"app":"qriousart","v":1,"id":"%s","title":"%s","w":1600,"h":1200,"created":1,"updated":%s,"log":[{"k":"s","tool":"pencil","t":0,"p":[10,10,128,0,0]},{"k":"undo","t":5}],"stamps":{}}' "$1" "$2" "$3"
+}
+put() { # $1 the drawing (text), $2 cookie jar, [$3 extra header]
+  local out; printf '%s' "$1" > "$HERE/put.json"
+  out="$(curl -sS -X POST "$B?a=locker-put" -H 'Content-Type: application/json' -H "${3:-X-QriousArt: 1}" -b "$2" -c "$2" --data-binary "@$HERE/put.json" -w '\n%{http_code}')"
+  CODE="${out##*$'\n'}"; RES="${out%$'\n'*}"
+}
+BOOK() { ls -d "$PRIV"/locker-book-robin.red-* 2>/dev/null | head -1; }
+get locker-list "$JN";                                  want "A visitor is not told what is in any locker" 401 '"error":"signed-out"'
+put "$(doc dtest1 'Test egg' 5)" "$JN";                 want "A visitor cannot put a drawing in a locker" 401 '"error":"signed-out"'
+put "$(doc dtest1 'Test egg' 5)" "$JA";                 want "AJ's own sign-in is not a locker: it cannot put one either" 401 '"error":"signed-out"'
+put "$(doc dtest1 'Test egg' 5)" "$JL" "X-Nothing: 1";  want "A drawing sent without the site's own header is refused" 403 'forbidden'
+check "Nothing was kept by any of those" '[ -z "$(BOOK)" ]'
+get locker-list "$JL";                                  want "A signed-in sketchbook starts with an empty locker and is told the limits" 200 '"items":[],"bytes":0,"max":{"one":3145728,"count":40,"total":41943040}'
+put "$(doc dtest1 'Test egg' 5)" "$JL";                 want "A signed-in sketchbook keeps a studio drawing" 200 '"id":"dtest1","title":"Test egg","updated":5,"strokes":1'
+check "The answer is the card only, never the drawing" '! echo "$RES" | grep -q "\"log\""'
+check "It is kept in the private folder, exactly as sent" 'tail -n +2 "$(BOOK)/dtest1.php" | cmp -s - "$HERE/put.json"'
+check "Its file shows nothing if it is ever asked for" 'head -1 "$(BOOK)/dtest1.php" | grep -q "http_response_code(404); exit; __halt_compiler();"'
+get locker-list "$JL";                                  want "The list shows it" 200 '"title":"Test egg"'
+get locker-get "$JL";                                   want "No question hands a drawing back (that is leg 3)" 404 '"error":"unknown"'
+ask locker-get '{"id":"dtest1"}' "$JL";                 want "Not by asking the other way either" 404 '"error":"unknown"'
+put '{"app":"qriousart","kind":"paper","v":1,"id":"ptest1","w":4,"h":3,"frames":["data:image/jpeg;base64,AAAA"],"log":[{"k":"s"}]}' "$JL"; want "A paper piece is refused" 400 '"error":"drawing"'
+put 'not a drawing at all' "$JL";                       want "Something that is not a drawing file is refused" 400 '"error":"drawing"'
+put '{"app":"qriousart","id":"dtest2","w":1600,"h":1200,"log":[]}' "$JL"; want "An empty drawing is refused" 400 '"error":"drawing"'
+put "$(doc '../../x' 'Bad id' 5)" "$JL";                want "A drawing whose id is shaped like a path is refused" 400 '"error":"drawing"'
+put "$(doc dtest3 "$(head -c 3000 /dev/zero | tr '\0' 'A')" 5)" "$JL"; want "A drawing with a very long piece of text in it is refused (a photo would be one)" 400 '"error":"drawing"'
+php -r '$n=str_repeat("10,10,128,0,0,", 230000); echo "{\"app\":\"qriousart\",\"id\":\"dbig\",\"w\":1600,\"h\":1200,\"log\":[{\"k\":\"s\",\"p\":[".$n."1]}]}";' > "$HERE/big.json"
+out="$(curl -sS -X POST "$B?a=locker-put" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -b "$JL" --data-binary "@$HERE/big.json" -w '\n%{http_code}')"
+CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A drawing over 3 MB is refused" 413 '"error":"big"'
+check "None of the refused ones was kept" '[ "$(ls "$(BOOK)" | grep -c .)" = "2" ]'
+put "$(doc dtest1 'Test egg' 9)" "$JL";                 want "Sending a newer one replaces the copy" 200 '"updated":9'
+check "There is still one drawing in the locker" '[ "$(echo "$RES" | grep -o "\"id\"" | grep -c .)" = "1" ]'
+
+echo "== one sketchbook cannot reach another's locker"
+ask invite "{\"word\":\"$INV3\"}" "$JA";               want "AJ's sign-in sets an invite word for a second test login" 200 '"open":true'
+ask locker-join "{\"invite\":\"$INV3\",\"name\":\"Wren\",\"password\":\"$PW\"}" "$JW"; want "A second sketchbook is made" 200 '"name":"Wren"'
+get locker-list "$JW";                                  want "The second sketchbook sees an empty locker, not the first one's" 200 '"name":"Wren","items":[]'
+ask locker-take '{"id":"dtest1"}' "$JW";                want "It cannot take out the first one's drawing" 200 '"items":[]'
+put "$(doc dtest1 'Wren one' 7)" "$JW";                 want "It keeps a drawing of its own under the same id" 200 '"title":"Wren one"'
+get locker-list "$JL";                                  want "The first sketchbook's drawing is untouched" 200 '"title":"Test egg","updated":9'
+check "The two are kept in two separate folders" 'grep -q "Test egg" "$(BOOK)/dtest1.php" && grep -q "Wren one" "$PRIV"/locker-book-wren-*/dtest1.php'
+
+echo "== the locker's limits"
+php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); $v["dtest1"]["bytes"]=41943000; file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$(BOOK)/index.php"
+put "$(doc dtest4 'One too many' 5)" "$JL";             want "With 40 MB used (the test fakes it), another drawing is refused" 409 '"error":"space"'
+put "$(doc dtest1 'Test egg' 10)" "$JL";                want "A newer copy of one already there still fits" 200 '"updated":10'
+for i in $(seq 1 39); do put "$(doc "dfill$i" "Fill $i" 5)" "$JL"; done
+want "The fortieth drawing is kept" 200 '"id":"dfill39"'
+put "$(doc dtest4 'One too many' 5)" "$JL";             want "The forty-first is refused" 409 '"error":"full"'
+put "$(doc dfill7 'Fill 7 again' 6)" "$JL";             want "A full locker still takes a newer copy of one it has" 200 '"title":"Fill 7 again"'
+
+echo "== taking a drawing out"
+ask locker-take '{"id":"../x"}' "$JL";                  want "A badly shaped id is refused" 400 '"error":"drawing"'
+ask locker-take '{"id":"dtest1"}' "$JN";                want "A visitor cannot take anything out" 401 '"error":"signed-out"'
+ask locker-take '{"id":"dtest1"}' "$JL";                want "The sketchbook takes its drawing out" 200 '"ok":true'
+check "It is gone from the server for good" '[ ! -e "$(BOOK)/dtest1.php" ] && ! echo "$RES" | grep -q "\"id\":\"dtest1\""'
+check "A visitor still has no cookie after all of that" '! grep -q qa_ "$JN" 2>/dev/null'
 
 echo "== AJ's own sign-in still works as before"
 get state "$JA";                                        want "AJ's sign-in is still signed in" 200 '"ready":true,"signedIn":true'

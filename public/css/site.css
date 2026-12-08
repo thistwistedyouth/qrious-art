@@ -396,6 +396,10 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 /* The sketchbook login (8 Dec 2026, the switch `locker`): it wears the sign-in's card */
 .lk-foot { text-align: center; border-top: 1px solid var(--line); padding-top: 12px; }
 .lk-left { justify-content: flex-start; }
+.lk-list { list-style: none; margin: 0 0 14px; padding: 0; text-align: left; }
+.lk-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+.lk-what { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 15px; }
+.lk-what strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* AJ's tools on the timeline */
 .aj-note { margin: 4px 0 0; font-size: 15px; }
@@ -403,6 +407,9 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .tl-item.is-hidden { opacity: .55; border-style: dashed; }
 .tl-item.is-hidden:hover, .tl-item.is-hidden:focus-within { opacity: .9; }
 .tag.hid { border-color: var(--soft); color: var(--soft); }
+/* An older version kept before an edit, and a drawing with a copy in the locker (8 Dec 2026) */
+.tl-item.is-old { margin-left: 28px; border-style: dashed; }
+.tag.lk { border-color: var(--accent); color: var(--accent); }
 @media (prefers-reduced-motion: reduce) {
   .aj-btn.in .aj-egg, .aj-hero img, .aj-card.yay .aj-hero img, .aj-card.yay .aj-spark { animation: none; }
 }

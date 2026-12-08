@@ -1,7 +1,12 @@
 /* QriousArt timeline: every piece in the order it was made, studio drawings and paper pieces together.
  * "AJ's timeline" is what has been published (the art and paper folders). "My timeline" is this device.
  * Pieces AJ has hidden are left out (js/aj.js). When AJ is signed in, she sees them faded, and every piece
- * of hers has Hide or Show again. On "My timeline" anyone can delete what is on their own device. */
+ * of hers has Hide or Show again. On "My timeline" anyone can delete what is on their own device.
+ * Added 8 Dec 2026, Edit (the switch `edit`): on "My timeline" each piece has Edit, which first keeps a copy
+ * of the piece as it is (an "older version", shown under it) and then opens it in the studio or the paper desk.
+ * Added 8 Dec 2026, the locker, leg 2 (the switch `lockerkeep`): on a device signed in to a sketchbook login,
+ * each studio drawing on "My timeline" has "Keep a copy in my locker". A drawing is only ever sent by that tap.
+ * A device that has never signed in to a sketchbook asks the server nothing and sees none of it. */
 (function () {
   "use strict";
   var QA = window.QA, PP = QA.paper;
@@ -12,6 +17,13 @@
 
   var who = "aj", newestFirst = true, cache = { aj: null, mine: null }, drawn = 0, ajIn = false;
   var AJ = QA.aj && QA.isOn("signin") ? QA.aj : null;
+  var LK = QA.aj && QA.isOn("locker") && QA.isOn("lockerkeep") ? QA.aj.locker : null;
+  var box = null, inBox = {};   // what the server says is in this sketchbook's locker, and the same by drawing id
+  function setBox(b) {
+    box = b || null; inBox = {};
+    if (box) box.items.forEach(function (it) { inBox[it.id] = it; });
+  }
+  function mb(n) { return n > 0 && n < 104858 ? Math.max(1, Math.round(n / 1024)) + " KB" : (Math.round(n / 104857.6) / 10) + " MB"; }
 
   function getJson(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
   function listOf(j) { return j && Array.isArray(j.pieces) ? j.pieces : []; }
@@ -81,29 +93,30 @@
   }
 
   // ---------- what is saved on this device ----------
+  function oldFacts(snap) { return snap ? ". Kept before an edit on " + QA.fmtDate(snap.at) : ""; }
   function mineStudio() {
-    return QA.store.list().then(function (list) {
+    return QA.store.list(true).then(function (list) {
       return list.map(function (m) {
         var t = m.created || m.updated || Date.now(), day = PP.dayOf(t);
         return {
           kind: "studio", day: day, time: PP.dayTime(day), tie: t,
           title: m.title || "Untitled", href: "replay.html?local=" + encodeURIComponent(m.id),
-          facts: plural(m.strokes || 0, "stroke") + (m.finished ? ", finished" : ""),
+          facts: plural(m.strokes || 0, "stroke") + (m.finished ? ", finished" : "") + oldFacts(m.snapOf),
           notes: [], voice: false, img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3,
-          local: m.id
+          local: m.id, updated: m.updated || 0, snap: m.snapOf || null
         };
       });
     }, function () { return []; });
   }
   function minePaper() {
-    return PP.store.list().then(function (list) {
+    return PP.store.list(true).then(function (list) {
       return list.map(function (m) {
         return {
           kind: "paper", day: m.day, time: PP.dayTime(m.day), tie: m.created || 0,
           title: m.title || "Untitled", href: "paper-replay.html?local=" + encodeURIComponent(m.id),
-          facts: paperFacts(m.frames, m.took), notes: paperNotes(m), voice: !!m.voice,
+          facts: paperFacts(m.frames, m.took) + oldFacts(m.snapOf), notes: paperNotes(m), voice: !!m.voice,
           img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3,
-          local: m.id
+          local: m.id, updated: m.updated || 0, snap: m.snapOf || null
         };
       });
     }, function () { return []; });
@@ -145,32 +158,56 @@
   }
 
   function render(entries) {
-    var box = $("timeline");
-    box.textContent = ""; drawn = 0;
-    var shown = entries.filter(function (e) { return !e.hidden; }).length, gone = entries.length - shown;
-    $("tlCount").textContent = entries.length ? plural(shown, "piece") + (gone ? ", " + gone + " hidden" : "") : "";
+    var list = $("timeline");
+    list.textContent = ""; drawn = 0;
+    var olds = entries.filter(function (e) { return e.snap; }).length;
+    var shown = entries.filter(function (e) { return !e.hidden && !e.snap; }).length, gone = entries.length - olds - shown;
+    $("tlCount").textContent = entries.length ? plural(shown, "piece") + (gone ? ", " + gone + " hidden" : "") + (olds ? ", " + plural(olds, "older version") : "") : "";
     $("ajNote").hidden = !(ajIn && who === "aj");
+    var ln = $("lockerNote");
+    ln.hidden = !(box && who === "mine");
+    if (!ln.hidden) {
+      ln.textContent = "Your locker, " + box.name + ": " + box.items.length + " of " + box.max.count + " drawings, " + mb(box.bytes) + " of " + mb(box.max.total) +
+        ". A drawing goes there only when you press Keep a copy in my locker, and only your sketchbook login can reach it.";
+    }
     $("orderBtn").hidden = entries.length < 2;
     if (!entries.length) {
-      box.appendChild(QA.el("p", { class: "empty", text: who === "aj"
+      list.appendChild(QA.el("p", { class: "empty", text: who === "aj"
         ? "AJ's first pieces are on their way. Every one she finishes, in the studio or on paper, will be kept here in order. The old ones stay too."
         : "Nothing here yet. Finish a drawing in the studio or make a paper piece on the paper desk, and your own timeline starts here." }));
       if (who === "mine") {
-        box.appendChild(QA.el("p", { class: "tl-start" }, [
+        list.appendChild(QA.el("p", { class: "tl-start" }, [
           QA.el("a", { class: "btn primary", href: "studio.html", text: "Open the studio" }), " ",
           QA.el("a", { class: "btn", href: "paper.html", text: "Open the paper desk" })
         ]));
       }
       return;
     }
+    // An older version sits straight under the piece it was kept from, the latest kept first.
+    // One whose piece has since been deleted stands by itself.
+    var have = {}, under = {};
+    entries.forEach(function (e) { if (e.local && !e.snap) have[e.kind + ":" + e.local] = true; });
+    entries = entries.filter(function (e) {
+      var k = e.snap ? e.kind + ":" + e.snap.id : "";
+      if (!k || !have[k]) return true;
+      (under[k] = under[k] || []).push(e);
+      return false;
+    });
     entries.sort(function (a, b) {
       var d = (a.time - b.time) || (a.tie - b.tie);
       return newestFirst ? -d : d;
     });
+    var flat = [];
+    entries.forEach(function (e) {
+      flat.push(e);
+      var mine = e.local && !e.snap ? under[e.kind + ":" + e.local] : null;
+      if (mine) mine.sort(function (a, b) { return b.snap.at - a.snap.at; }).forEach(function (o) { flat.push(o); });
+    });
+    entries = flat;
     var month = "";
     entries.forEach(function (e) {
       var m = monthOf(e.day);
-      if (m !== month) { month = m; box.appendChild(QA.el("h2", { class: "tl-month", text: m })); }
+      if (m !== month) { month = m; list.appendChild(QA.el("h2", { class: "tl-month", text: m })); }
       var body = QA.el("div", { class: "tl-body" }, [
         QA.el("div", { class: "tl-top" }, [
           QA.el("span", { class: "tag " + e.kind, text: e.kind === "paper" ? "On paper" : "In the studio" }),
@@ -187,7 +224,10 @@
       var acts = actsFor(e);
       if (acts) body.appendChild(acts);
       if (e.hidden) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Hidden: only you can see it" }));
-      box.appendChild(QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") }, [thumbFor(e), body]));
+      if (e.snap) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Older version" }));
+      var kept = who === "mine" && e.local && !e.snap && e.kind === "studio" ? inBox[e.local] : null;
+      if (kept) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag lk", text: e.updated > kept.updated ? "In my locker: an older copy" : "In my locker" }));
+      list.appendChild(QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") }, [thumbFor(e), body]));
     });
   }
 
@@ -221,13 +261,78 @@
         }
         del.disabled = true;
         (e.kind === "paper" ? PP.store : QA.store).remove(e.local).then(function () {
-          QA.toast("Deleted from this device.");
+          QA.toast(inBox[e.local] && e.kind === "studio" ? "Deleted from this device. The copy in your locker is still there." : "Deleted from this device.");
           refresh();
         }, function () { del.disabled = false; QA.toast("That didn't work. Try again."); });
       });
-      return QA.el("div", { class: "tl-acts" }, [del]);
+      var row = QA.el("div", { class: "tl-acts" });
+      if (!e.snap && QA.isOn("edit")) row.appendChild(editBtn(e));
+      if (!e.snap && e.kind === "studio" && box && LK) lockerBtns(e, row);
+      row.appendChild(del);
+      return row;
     }
     return null;
+  }
+
+  // ---------- Edit: keep the old one first, then open it ----------
+  function editBtn(e) {
+    var b = QA.el("button", { class: "btn small", type: "button", text: "Edit" });
+    b.addEventListener("click", function () {
+      b.disabled = true; b.textContent = "Keeping the old one";
+      (e.kind === "paper" ? PP.store : QA.store).snapshot(e.local).then(function () {
+        location.href = (e.kind === "paper" ? "paper.html?id=" : "studio.html?id=") + encodeURIComponent(e.local);
+      }, function () {
+        b.disabled = false; b.textContent = "Edit";
+        QA.toast("The old one couldn't be kept, so nothing was opened. Make some room on this device and try again.");
+      });
+    });
+    return b;
+  }
+
+  // ---------- the locker: a copy of a drawing goes to the server only by one of these taps ----------
+  function lockerTrouble(r) {
+    if (r.status === 401) { setBox(null); refresh(); return "Your sketchbook is signed out on this device. Sign in again on the sketchbook login page."; }
+    if (r.status === 413 || r.error === "big") return "This drawing is too big for the locker. The most is " + mb(LK.ONE) + " for one drawing.";
+    if (r.error === "full") return "Your locker is full. Take a drawing out first.";
+    if (r.error === "space") return "Your locker has no room left for this one. Take a drawing out first.";
+    if (r.error === "drawing") return "The locker couldn't read this drawing, so it wasn't kept.";
+    if (r.status === 0) return "The site can't be reached. Check the internet and try again.";
+    return "That didn't work. Try again in a moment.";
+  }
+  function lockerBtns(e, row) {
+    var kept = inBox[e.local];
+    if (!kept || e.updated > kept.updated) {
+      var word = kept ? "Send the newer one" : "Keep a copy in my locker";
+      var send = QA.el("button", { class: "btn small", type: "button", text: word });
+      send.addEventListener("click", function () {
+        send.disabled = true; send.textContent = "Sending";
+        QA.store.get(e.local).then(function (doc) {
+          return QA.isDoc(doc) ? LK.put(doc) : { status: 400, error: "drawing" };
+        }, function () { return { status: 400, error: "drawing" }; }).then(function (r) {
+          if (r.ok) { setBox(r.box); QA.toast("A copy is in your locker."); refresh(); return; }
+          send.disabled = false; send.textContent = word;
+          QA.toast(lockerTrouble(r));
+        });
+      });
+      row.appendChild(send);
+    }
+    if (kept) {
+      var take = QA.el("button", { class: "btn small", type: "button", text: "Take out of my locker" }), armed = false;
+      take.addEventListener("click", function () {
+        if (!armed) {
+          armed = true; take.textContent = "Really take it out?"; take.classList.add("danger");
+          setTimeout(function () { armed = false; take.textContent = "Take out of my locker"; take.classList.remove("danger"); }, 4000);
+          return;
+        }
+        take.disabled = true;
+        LK.take(e.local).then(function (r) {
+          if (r.ok) { setBox(r.box); QA.toast("Taken out of your locker. It is still on this device."); refresh(); return; }
+          take.disabled = false;
+          QA.toast(lockerTrouble(r));
+        });
+      });
+      row.appendChild(take);
+    }
   }
 
   function refresh() {
@@ -244,6 +349,11 @@
 
   if (new URLSearchParams(location.search).get("who") === "mine") who = "mine";
   // Only a device that has signed in before asks the server whether AJ is signed in. Everyone else just reads the lists.
-  if (AJ && AJ.remembered()) AJ.state().then(function (s) { ajIn = !!(s.ok && s.signedIn); refresh(); });
-  else refresh();
+  // The same goes for the locker: only a device that has signed in to a sketchbook asks what is in it.
+  var asks = [];
+  if (AJ && AJ.remembered()) asks.push(AJ.state().then(function (s) { ajIn = !!(s.ok && s.signedIn); }));
+  if (LK && LK.remembered()) asks.push(LK.box().then(function (r) { setBox(r.ok ? r.box : null); }));
+  Promise.all(asks).then(refresh, refresh);
+  // Coming back from the studio with the Back button: show the list as it is now.
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) refresh(); });
 })();

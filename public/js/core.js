@@ -36,6 +36,8 @@
     pads: true,     // the pad stage: four pads that play drawings, mixed on one stage (7 Dec 2026)
     camera: true,   // the camera pad on the pad stage: the device's camera, live, on by a tap only (8 Dec 2026)
     locker: true,   // the sketchbook login: locker.html and the invite word on AJ's sign-in page (8 Dec 2026)
+    lockerkeep: true, // leg 2 of the sketchbook login: "Keep a copy in my locker" on My timeline, for a signed-in sketchbook (8 Dec 2026)
+    edit: true,     // Edit on My timeline, which keeps the old version first (8 Dec 2026)
     signin: true    // AJ's sign-in: her button in the header, signin.html, and Hide on her timeline (8 Dec 2026)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
@@ -143,10 +145,34 @@
       var r;
       return tx(["docs"], "readonly", function (t) { r = t.objectStore("docs").get(id); }).then(function () { return r.result || null; });
     },
-    list: function () {
+    // The cards of the drawings on this device, newest first. An older version kept before an edit
+    // (a card with snapOf) is left out unless withOld is true: only the timeline shows those.
+    list: function (withOld) {
       var r;
       return tx(["meta"], "readonly", function (t) { r = t.objectStore("meta").getAll(); }).then(function () {
-        return (r.result || []).sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+        return (r.result || []).filter(function (m) { return withOld || !m.snapOf; })
+          .sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+      });
+    },
+    // Keeps a copy of a drawing as it is now, before it is edited. The copy is a drawing of its own with
+    // snapOf:{id, at, was}: whose older version it is, when it was kept, and that drawing's "updated" then.
+    // If the drawing has not changed since its last copy, no second copy is made. Answers true if one was.
+    snapshot: function (id) {
+      return Promise.all([QA.store.get(id), QA.store.list(true)]).then(function (r) {
+        var doc = r[0], metas = r[1], meta = null, same = false;
+        if (!doc) return false;
+        metas.forEach(function (m) {
+          if (m.id === id) meta = m;
+          if (m.snapOf && m.snapOf.id === id && m.snapOf.was === (doc.updated || 0)) same = true;
+        });
+        if (same) return false;
+        var now = Date.now(), copy = JSON.parse(JSON.stringify(doc)), card = {}, k;
+        copy.id = "d" + now.toString(36) + Math.floor(Math.random() * 46656).toString(36);
+        copy.snapOf = { id: id, at: now, was: doc.updated || 0 };
+        for (k in (meta || {})) card[k] = meta[k];
+        card.id = copy.id; card.title = copy.title; card.created = copy.created; card.updated = copy.updated;
+        card.w = copy.w; card.h = copy.h; card.finished = false; card.snapOf = copy.snapOf;
+        return QA.store.save(copy, card).then(function () { return true; });
       });
     },
     remove: function (id) {

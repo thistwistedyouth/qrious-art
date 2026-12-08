@@ -53,6 +53,24 @@
  *   locker-tries.php    the times of recent wrong passwords, with a fingerprint of the name tried
  * A forgotten sketchbook password: there is no email, so no reset link. While AJ's is the only login, delete
  * lockers.php and locker-signins.php from the private folder, set a new invite word and sign up again.
+ *
+ *
+ * THE LOCKER, LEG 2 OF 3 (8 Dec 2026, Clive: "build leg 2"): a copy of a studio drawing can be kept on the server.
+ * This is the first time something a person makes leaves their device, and it only goes when they tap
+ * "Keep a copy in my locker" on a device signed in to their sketchbook.
+ *   GET  ?a=locker-list    the cards of what is in this sketchbook's locker (signed in only)
+ *   POST ?a=locker-put     keep one studio drawing: the body is the drawing file itself (signed in only)
+ *   POST ?a=locker-take    take one out for good: {id} (signed in only)
+ * WHAT GOES: a studio drawing only (the list of strokes: numbers, a title, step captions). Never a paper
+ * piece, a photo or sound: anything with kind "paper", or with a very long piece of text in it, is refused.
+ * HOW BIG: one drawing 3 MB at most, 40 drawings and 40 MB in one locker.
+ * WHO CAN READ IT: in this leg, nobody through the site. There is no question that hands a drawing back
+ * (that is leg 3 and needs Clive's yes). The list is given only to a device signed in to that sketchbook.
+ * Another sketchbook, a visitor and AJ's own sign-in get nothing, and cannot put or take.
+ * Whoever keeps the server (Clive, in 20i's File Manager) can open the files: they are kept as sent.
+ * Where: the private folder, in locker-book-NAME-NUMBER/ (the number is the day the login was made, so a
+ * login made again under an old name starts with an empty locker). Each drawing is one file, ID.php, and
+ * index.php holds the cards. Each starts with a line that makes the server show nothing if asked for it.
  */
 declare(strict_types=1);
 
@@ -63,6 +81,10 @@ const INVITE_MIN = 6;        // the shortest invite word
 const INVITE_MAX = 60;
 const MAX_LOCKERS = 50;      // sketchbook logins at most
 const ALL_TRIES = 40;        // wrong passwords across all sketchbook names before every sketchbook sign-in rests
+const LOCKER_ONE = 3145728;     // the biggest drawing a locker takes: 3 MB
+const LOCKER_COUNT = 40;       // drawings in one locker at most
+const LOCKER_TOTAL = 41943040; // one locker in all: 40 MB
+const LOCKER_TEXT = 2000;      // the longest piece of text inside a drawing (a title or a caption is far shorter)
 const DAYS = 30;        // a sign-in lasts this long on a device
 const MAX_TRIES = 5;    // wrong passwords before the pause
 const PAUSE = 900;      // the pause, in seconds (15 minutes)
@@ -364,6 +386,83 @@ function lockerState(): array
     return ['signedIn' => $name !== '', 'name' => $name === '' ? null : $name, 'open' => inviteOpen()];
 }
 
+// ---------------------------------------------------------------- the locker, leg 2: drawings kept for a sketchbook
+// The folder of the sketchbook this device is signed in to, by its short name inside the private folder,
+// or '' if the device is not signed in. Nothing here ever takes a folder or a name from the question itself.
+function lockerBook(): string
+{
+    $name = lockerOwner();
+    if ($name === '') return '';
+    $k = lockerKey($name);
+    $acct = lockers()[$k] ?? [];
+    return 'locker-book-' . str_replace(' ', '.', $k) . '-' . (int) ($acct['made'] ?? 0);
+}
+
+function lockerId($id): string
+{
+    return is_string($id) && preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/', $id) ? $id : '';
+}
+
+function lockerIndex(string $book): array
+{
+    $all = readData($book . '/index', []);
+    $out = [];
+    foreach (is_array($all) ? $all : [] as $id => $c) {
+        if (lockerId((string) $id) !== '' && is_array($c) && isset($c['bytes']) && is_int($c['bytes'])) $out[(string) $id] = $c;
+    }
+    return $out;
+}
+
+function lockerBytes(array $index): int
+{
+    $n = 0;
+    foreach ($index as $c) $n += (int) $c['bytes'];
+    return $n;
+}
+
+// What a signed-in sketchbook is told about its locker: the cards, newest first. Never a drawing itself.
+function lockerBox(string $book): array
+{
+    $index = lockerIndex($book);
+    $items = [];
+    foreach ($index as $id => $c) {
+        $items[] = ['id' => (string) $id, 'title' => (string) ($c['title'] ?? ''), 'updated' => (int) ($c['updated'] ?? 0),
+            'strokes' => (int) ($c['strokes'] ?? 0), 'bytes' => (int) $c['bytes'], 'sent' => (int) ($c['sent'] ?? 0)];
+    }
+    usort($items, function ($a, $b) { return $b['sent'] <=> $a['sent']; });
+    return ['name' => lockerOwner(), 'items' => $items, 'bytes' => lockerBytes($index),
+        'max' => ['one' => LOCKER_ONE, 'count' => LOCKER_COUNT, 'total' => LOCKER_TOTAL]];
+}
+
+// Is this a studio drawing, and nothing else? Its card if so, null if not.
+function lockerDrawing(string $raw): ?array
+{
+    $d = json_decode($raw, true, 24);
+    if (!is_array($d) || ($d['app'] ?? null) !== 'qriousart' || isset($d['kind']) || isset($d['frames']) || isset($d['voice'])) return null;
+    $id = lockerId($d['id'] ?? null);
+    if ($id === '') return null;
+    foreach (['w', 'h'] as $side) {
+        $n = $d[$side] ?? 0;
+        if (!(is_int($n) || is_float($n)) || $n <= 0 || $n > 4000) return null;
+    }
+    $log = $d['log'] ?? null;
+    if (!is_array($log) || !$log || !array_is_list($log)) return null;
+    $strokes = 0;
+    foreach ($log as $op) {
+        if (!is_array($op) || !isset($op['k']) || !is_string($op['k'])) return null;
+        if ($op['k'] === 's') $strokes++;
+    }
+    // No long text anywhere: a photo or a sound tucked into a drawing would be one.
+    $long = false;
+    array_walk_recursive($d, function ($v) use (&$long) { if (is_string($v) && strlen($v) > LOCKER_TEXT) $long = true; });
+    if ($long) return null;
+    $title = isset($d['title']) && is_string($d['title']) ? $d['title'] : '';
+    $updated = $d['updated'] ?? 0;
+    $updated = (is_int($updated) || is_float($updated)) && $updated > 0 && $updated < 9e15 ? (int) $updated : 0;
+    return ['id' => $id, 'title' => function_exists('mb_substr') ? mb_substr($title, 0, 120, 'UTF-8') : substr($title, 0, 120),
+        'updated' => $updated, 'strokes' => $strokes];
+}
+
 // ---------------------------------------------------------------- the questions
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
@@ -374,6 +473,11 @@ if ($method === 'GET' || $method === 'HEAD') {
         $state = lockerState();
         if (signedIn()) $state['count'] = count(lockers());   // how many logins exist: only AJ's sign-in is told
         out(200, ['ok' => true, 'locker' => $state]);
+    }
+    if ($a === 'locker-list') {
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        out(200, ['ok' => true, 'box' => lockerBox($book)]);
     }
     if ($a === 'state') out(200, ['ok' => true, 'ready' => hasPassword(), 'signedIn' => signedIn(), 'hidden' => hiddenList()]);
     out(404, ['error' => 'unknown']);
@@ -389,7 +493,8 @@ if ($origin !== '') {
     if (!$host || strcasecmp((string) parse_url($origin, PHP_URL_HOST), (string) $host) !== 0) out(403, ['error' => 'forbidden']);
 }
 
-$in = json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
+// Every question but one is a few words. The one that carries a drawing (locker-put) reads it itself, further down.
+$in = $a === 'locker-put' ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
 if (!is_array($in)) $in = [];
 
 // One change at a time.
@@ -543,5 +648,43 @@ switch ($a) {
         }
         sendCookie('', time() - 3600, LOCKER_COOKIE);
         out(200, ['ok' => true, 'locker' => ['signedIn' => false, 'name' => null, 'open' => inviteOpen()]]);
+
+    // ------------------------------------------------------------ the locker, leg 2: keeping a drawing
+    case 'locker-put':
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > LOCKER_ONE) out(413, ['error' => 'big', 'max' => LOCKER_ONE]);
+        $raw = (string) file_get_contents('php://input', false, null, 0, LOCKER_ONE + 1);
+        if (strlen($raw) > LOCKER_ONE) out(413, ['error' => 'big', 'max' => LOCKER_ONE]);
+        $card = lockerDrawing($raw);
+        if ($card === null) out(400, ['error' => 'drawing']);
+        $index = lockerIndex($book);
+        $id = $card['id'];
+        $was = isset($index[$id]) ? (int) $index[$id]['bytes'] : 0;
+        if (!isset($index[$id]) && count($index) >= LOCKER_COUNT) out(409, ['error' => 'full', 'max' => LOCKER_COUNT]);
+        if (lockerBytes($index) - $was + strlen($raw) > LOCKER_TOTAL) out(409, ['error' => 'space', 'max' => LOCKER_TOTAL]);
+        $dir = privateDir() . '/' . $book;
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true)) out(500, ['error' => 'store']);
+        // The first line shows nothing if the file is ever asked for, and stops the server reading any further.
+        $file = $dir . '/' . $id . '.php';
+        if (!putFile($file, "<?php http_response_code(404); exit; __halt_compiler(); ?>\n" . $raw)) out(500, ['error' => 'store']);
+        @chmod($file, 0600);
+        unset($card['id']);
+        $index[$id] = $card + ['bytes' => strlen($raw), 'sent' => time()];
+        writeData($book . '/index', $index);
+        out(200, ['ok' => true, 'box' => lockerBox($book)]);
+
+    case 'locker-take':
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        $id = lockerId($in['id'] ?? null);
+        if ($id === '') out(400, ['error' => 'drawing']);
+        $index = lockerIndex($book);
+        if (isset($index[$id])) {
+            @unlink(privateDir() . '/' . $book . '/' . $id . '.php');
+            unset($index[$id]);
+            writeData($book . '/index', $index);
+        }
+        out(200, ['ok' => true, 'box' => lockerBox($book)]);
 }
 out(404, ['error' => 'unknown']);

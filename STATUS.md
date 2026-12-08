@@ -13,7 +13,17 @@ Clive asked for "a login so a sketchbook can follow its owner between devices: a
 - THE SERVER WAS CHECKED FIRST (8 Dec): the live `api/aj.php?a=ping` answers, so it runs small programs (PHP 8.3), and `api/private/` answers 403, shut.
 - It lives in `public/api/aj.php` and `public/js/aj.js`, beside AJ's sign-in, which was left working as it was.
 - NOW, Clive: sign in as AJ at https://qriousart.com/signin.html, set an invite word, then make AJ's login on her tablet at https://qriousart.com/locker.html (the README says how). Until a word is set, sign-up is shut, so there is no rush this time.
-- LEGS 2 AND 3 are not written down in this project. This session took them to be: the sketchbook goes up to the locker, then comes down on another device. Each sends what a person draws to the server for the first time and needs Clive's yes first.
+- LEG 2 is built and waiting (below). LEG 3, a drawing coming down on another device, is not built and needs Clive's yes first.
+
+## BUILT, NOT LIVE (8 Dec 2026), on the side line `claude/qriousart-login-leg-2-4a4f16`: two things, waiting for Clive's yes
+Neither is on the live site. Both go live together if this side line is joined to `main`.
+1. EDIT ON THE TIMELINE (switch `edit`). Clive: "edit buttons on the timeline and when she goes to edit also save a snapshot of the old one". On "My timeline" each piece has Edit. It keeps a copy of the piece as it is, then opens it in the studio or the paper desk. The copy shows straight under its piece, marked "Older version", with Delete. Nothing changed since the last copy means no second copy. Older versions are left out of the front page, the pads and the desks.
+2. THE SKETCHBOOK LOGIN, LEG 2 OF 3 (switch `lockerkeep`). Clive: "and then build leg 2", after a plan in plain words. A SAFE part.
+   - WHAT GOES: a copy of a studio drawing, only when its owner presses "Keep a copy in my locker" on "My timeline", on a device signed in to a sketchbook. Never a paper piece, a photo or sound. Never by itself.
+   - HOW BIG: 3 MB a drawing, 40 drawings and 40 MB a locker.
+   - WHO CAN READ IT: nobody through the site. No question hands a drawing back (that is leg 3). Only that sketchbook's login is told what is in its locker. "Take out of my locker" deletes the server's copy for good. Clive can open the files in 20i's File Manager.
+   - A device that has never signed in to a sketchbook asks the server nothing and sees no locker buttons.
+   - It lives in the same two files (`public/api/aj.php`, `public/js/aj.js`); the buttons are in `public/js/timeline.js` and the list on `locker.html`.
 
 ## Next
 1. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
@@ -21,8 +31,9 @@ Clive asked for "a login so a sketchbook can follow its owner between devices: a
 PLANNED, NOT BUILT: the artist's door (`docs/DOOR.md`, 8 Dec 2026). Clive asked for a plan for a door just for AJ, to post her work and look after the site. Nothing of the door is built. AJ's password sign-in (below) went live first and the door's lock will replace it.
 
 ## Waiting for Clive or AJ
-- THE SKETCHBOOK LOGIN: Clive to set an invite word and make AJ's login (above), and to say what legs 2 and 3 are to be.
-- TWO SIDE LINES STILL CHANGE THE SIGN-IN'S FILES and neither is live: `wishes` and `door-leg1`. Each adds to `public/api/aj.php`, `public/js/aj.js`, `signin.html` or `tools/check.sh`, and the sketchbook login went live first (Clive: "this one first"). So each must now be joined onto the main line by a session, by hand, before it can go live, with `tools/locker-test.sh` run afterwards. Say which goes next.
+- THE SKETCHBOOK LOGIN: Clive to set an invite word and make AJ's login (above).
+- EDIT ON THE TIMELINE AND LEG 2: Clive's yes to go live (above). After that, his yes to leg 3.
+- TWO OTHER SIDE LINES STILL CHANGE THE SIGN-IN'S FILES and neither is live: `wishes` and `door-leg1`. (If leg 2 goes live first, they must be joined onto it.) Each adds to `public/api/aj.php`, `public/js/aj.js`, `signin.html` or `tools/check.sh`, and the sketchbook login went live first (Clive: "this one first"). So each must now be joined onto the main line by a session, by hand, before it can go live, with `tools/locker-test.sh` run afterwards. Say which goes next.
 - THE ARTIST'S DOOR: Clive has answered his four questions (posts go straight up, one login, AJ holds the switches, a door on the site with a passcode). LEG 0 IS DONE (8 Dec): the live sign-in showed the server runs a small program, keeps a private drawer and shuts a folder, so no test page was put up. Still waiting: his yes to leg 1 (the shelf, read only), and AJ's five answers (`docs/DOOR.md`).
 - Somebody to try the camera pad with a real camera, on a phone or tablet and on a computer.
 - The sound files for the podcast player, when that is next.
@@ -107,7 +118,26 @@ With made-up test passwords and invite words, made by chance on each run and nev
   - AJ's sign-in page still asks for her password. The invite box is in the page and shows only once signed in.
   - NOT tried live: signing in, setting an invite word and making a login. Those need a password, and a session never handles one. That is Clive's to do.
 
+## Tried on 8 Dec 2026 (Edit on the timeline and the locker, leg 2, on PHP's own server on this computer)
+With made-up test drawings, passwords and invite words, made by chance and never written down.
+- 98 QUESTIONS PUT STRAIGHT TO THE SERVER CODE (`tools/locker-test.sh`: the 59 from leg 1, still passing, and 39 new ones), all answered as they should be.
+  - Refused: a visitor, AJ's own sign-in and a question without the site's header putting a drawing in; a paper piece; something that is not a drawing; an empty drawing; an id shaped like a path; a drawing with a very long piece of text in it; a drawing over 3 MB; a forty-first drawing; a drawing when 40 MB is used (the test fakes the count).
+  - A drawing is kept exactly as sent, in the private folder, and its file shows nothing if asked for. The server's answer is the card only, never the drawing. No question hands a drawing back.
+  - A second sketchbook saw an empty locker, could not take the first one's drawing out, and kept one of its own under the same id in a separate folder.
+  - A newer copy replaces the old one, even in a full locker. Taking out deletes the file. A visitor ended with no cookie.
+- IN A TEST BROWSER, Edit: on a studio drawing it kept the old one and opened the studio; pressed again with nothing changed it kept no second copy; after a change it kept another; the same for a paper piece. "My timeline" showed "2 pieces, 3 older versions" with each older version under its own piece.
+- IN A TEST BROWSER, the locker: a device not signed in to a sketchbook showed no locker buttons and asked the server nothing. Signed in: the line about the locker, "Keep a copy in my locker", then "In my locker" and "Take out of my locker"; after a change, "In my locker: an older copy" and "Send the newer one"; the list on the login page, and Take out there. Signed out again: the buttons went, and a send was refused.
+- `tools/check.sh` was shown to fail when another script sends a drawing, and when a limit is changed (both put back).
+- NOT tried: a real tablet; a real long drawing by AJ, so the sizes are still estimates; the live server (how big a send 20i accepts is not known until a made-up drawing is tried there); the switches `edit` and `lockerkeep` set to off; coming back from the studio with the Back button.
+- The test files were removed again.
+
 ## Known issues
+- EDIT: each Edit after a change keeps another older version, and nothing clears them but Delete. A paper piece is big, so its older versions fill a device's space fastest.
+- EDIT: an older version opened by "Keep drawing" after its replay can be drawn on. It stays marked as an older version.
+- THE LOCKER: a copy does not follow the drawing. A drawing changed after it was sent shows "an older copy" until "Send the newer one" is pressed, and a drawing deleted from the device stays in the locker until it is taken out.
+- THE LOCKER: the copies are kept as sent, not scrambled, so whoever holds the 20i account can open them.
+- THE LOCKER: nothing can be brought back down yet (leg 3). Until then a copy in the locker can only be listed or taken out.
+- THE LOCKER: a login made again after a forgotten password starts empty, and the old copies stay on the server until Clive deletes the old `locker-book-` folder.
 - THE SKETCHBOOK LOGIN: somebody who knows a sketchbook name can type five wrong passwords and rest that name for 15 minutes, again and again. Devices already signed in are not affected. AJ's own sign-in has the same weakness.
 - THE SKETCHBOOK LOGIN: a forgotten password cannot be reset by its owner. Clive does it in 20i's File Manager (the README says how), and that way only works while AJ's is the only login.
 - THE SKETCHBOOK LOGIN does nothing yet but sign in and out. The page says so.
@@ -149,4 +179,6 @@ With made-up test passwords and invite words, made by chance on each run and nev
 - How the site was built is written up on qriouscoding.com (its journals 074, 075 and 076). That site does not name the artist; keep it so until Clive says.
 - AJ's sign-in: the rules are in `CLAUDE.md` ("AJ's sign-in") and the top of `public/api/aj.php`. `tools/check.sh` allows server code, a cookie and a sending script only in those two files. Try it on this computer with `php -S 127.0.0.1:8791 -t public`. The device remembers it has signed in with `qa-aj-key` in the browser's simple storage (that is only what shows the button; the cookie is the sign-in).
 - The sketchbook login: the rules are in `CLAUDE.md` ("The sketchbook login") and the top of `public/api/aj.php`. Everything of its own in that file starts with `locker` or `invite`, so it cannot clash with the `wishes` side line's names. Its answers carry `locker: {...}` and never a top-level `signedIn`, which belongs to AJ's sign-in. The page asks through `QA.aj.locker` (`public/js/aj.js`). Before and after changing it, or joining it to another side line, run the 59 questions: start `php -S 127.0.0.1:8791 -t public`, then `bash tools/locker-test.sh`. It asks this computer only, never the live site, makes up its own test passwords on each run and keeps none, and it covers AJ's own sign-in too.
+- Edit and older versions: `QA.store.snapshot(id)` (`public/js/core.js`) and `QA.paper.store.snapshot(id)` (`public/js/paper.js`). An older version carries `snapOf:{id, at, was}` in the piece and on its card. `list()` leaves them out; `list(true)` gives them too, and only the timeline asks for that.
+- The locker, leg 2: on the server everything starts with `locker` (`lockerBook`, `lockerDrawing`, the questions `locker-list`, `locker-put`, `locker-take`). A drawing is sent only by `QA.aj.locker.put`, called in one place in `public/js/timeline.js`; `tools/check.sh` holds that, the three limits, and that nothing reads a drawing back. Leg 3 will have to change that last check, with Clive's yes. To try it: start `php -S 127.0.0.1:8791 -t public`, then `bash tools/locker-test.sh` (98 questions).
 - No `docs/MAP.md` yet. The README's table is the map for now.

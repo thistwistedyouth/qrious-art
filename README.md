@@ -100,7 +100,7 @@ A forgotten password: in 20i's File Manager, open the folder `qriousart-private`
 
 ## The sketchbook login (by invite only)
 
-A login is a sketchbook name and a password. It is there so that, later, a sketchbook can follow its owner from one device to another. Today it only signs up, in and out: drawings still stay on each device. Nobody can make a login without an invite word, and visitors are not offered it.
+A login is a sketchbook name and a password. It is there so that, later, a sketchbook can follow its owner from one device to another. Leg 1 (live) signs up, in and out. Leg 2 (built, not live yet) lets a signed-in sketchbook keep a copy of a studio drawing on the server: on **My timeline**, press **Keep a copy in my locker**. Nothing goes unless that button is pressed. One drawing can be 3 MB, a locker 40 drawings and 40 MB. **Take out of my locker** deletes the server's copy for good; the drawing on the device is not touched. Getting a copy back on another device is leg 3 and is not built. Nobody can make a login without an invite word, and visitors are not offered it.
 
 To give somebody a login (at first, only AJ):
 
@@ -111,11 +111,17 @@ To give somebody a login (at first, only AJ):
 
 **Shut sign-up** on the sign-in page takes an unused word away. Five wrong invite words rest sign-up for 15 minutes; five wrong passwords rest that sketchbook name for 15 minutes.
 
-A forgotten sketchbook password: there is no email, so there is no reset link. While AJ's is the only login, open the folder `qriousart-private` in 20i's File Manager (or `api/private`), delete `lockers.php` and `locker-signins.php`, then set a new invite word and make the login again.
+A forgotten sketchbook password: there is no email, so there is no reset link. While AJ's is the only login, open the folder `qriousart-private` in 20i's File Manager (or `api/private`), delete `lockers.php` and `locker-signins.php`, then set a new invite word and make the login again. The new login starts with an empty locker: the old one's copies stay in a folder whose name starts `locker-book-`, which can be deleted there too. The drawings on the device are not affected.
+
+Where the copies are: in the same private folder, one folder for each login (`locker-book-` then the sketchbook name), one file for each drawing. No browser can open them. Whoever holds the 20i account can.
+
+## Edit on the timeline
+
+On **My timeline** each piece has **Edit**. It first keeps a copy of the piece as it is, then opens it in the studio or the paper desk. The copy shows straight under the piece, marked **Older version**, and can be watched or deleted. Pressing Edit again with nothing changed keeps no second copy. AJ's published pieces have no Edit: they are files in the project.
 
 ## Turning a part off
 
-Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home. Set `signin` to `false` and AJ's button and the sign-in page go away; pieces she has hidden stay hidden. Set `locker` to `false` and the sketchbook login page and the invite word box go away; logins already made are kept on the server. Set `doodles` to `false` and the doodle desk and the doodle trail brush go away, and the egg goes back to its picture. Drawings already made with the doodle trail still replay.
+Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home. Set `signin` to `false` and AJ's button and the sign-in page go away; pieces she has hidden stay hidden. Set `edit` to `false` and the Edit buttons go (older versions already kept stay). Set `lockerkeep` to `false` and the locker buttons go from My timeline and the login page (the server would still answer: to shut that too, take the save off the site). Set `locker` to `false` and the sketchbook login page and the invite word box go away; logins already made are kept on the server. Set `doodles` to `false` and the doodle desk and the doodle trail brush go away, and the egg goes back to its picture. Drawings already made with the doodle trail still replay.
 
 ## The egg
 

@@ -122,6 +122,7 @@
       id: doc.id, title: doc.title, created: doc.created, updated: doc.updated, w: doc.w, h: doc.h,
       strokes: strokeCount(), thumb: thumb(), finished: QA.finished.ids().indexOf(doc.id) !== -1
     };
+    if (doc.snapOf) meta.snapOf = doc.snapOf;   // an older version stays marked as one
     return QA.store.save(doc, meta).catch(function () {
       QA.toast("Couldn't save on this device. Use More, then Download drawing file, to keep it.");
     });

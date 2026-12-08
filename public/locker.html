@@ -80,9 +80,15 @@
     <div id="paneDone" hidden>
       <h1 id="doneHi">Hello</h1>
       <p class="soft">You're signed in to your sketchbook on this device.</p>
-      <p class="soft">For now your drawings still live on each device, as before. Soon this login will carry your sketchbook from one device to another.</p>
+      <p class="soft" id="keepOff">For now your drawings still live on each device, as before. Soon this login will carry your sketchbook from one device to another.</p>
+      <div id="keepOn" hidden>
+        <p class="soft">Your drawings live on this device, as before. On <strong>My timeline</strong>, each studio drawing has a button, <strong>Keep a copy in my locker</strong>. Nothing goes there unless you press it, and only this login can reach it. Getting a copy back on another device comes next.</p>
+        <p class="soft" id="boxCount"></p>
+        <ul class="lk-list" id="boxList"></ul>
+      </div>
       <p class="aj-acts">
         <a class="btn primary" href="studio.html">Open the studio</a>
+        <a class="btn" id="mineLink" href="timeline.html?who=mine" hidden>My timeline</a>
         <button class="btn" id="outBtn" type="button">Sign out</button>
       </p>
     </div>

@@ -1,5 +1,7 @@
-/* QriousArt: the sketchbook login page (the locker, leg 1 of 3, 8 Dec 2026, behind the switch `locker`).
- * Signing up with an invite word, signing in and signing out. Nothing a person draws is sent in this leg.
+/* QriousArt: the sketchbook login page (the locker, 8 Dec 2026, behind the switch `locker`).
+ * Leg 1: signing up with an invite word, signing in and signing out.
+ * Leg 2 (the switch `lockerkeep`): once signed in, the page lists what is in the locker and can take a
+ * drawing out. It never sends a drawing: only the button on "My timeline" does that.
  * The talking to the server is in js/aj.js. */
 (function () {
   "use strict";
@@ -115,6 +117,44 @@
     $("doneHi").textContent = "Hi " + name;
     show("paneDone");
     if (fresh) cheer();
+    var keep = QA.isOn("lockerkeep");
+    $("keepOff").hidden = keep; $("keepOn").hidden = !keep; $("mineLink").hidden = !keep || !QA.isOn("paper");
+    if (keep) { $("boxCount").textContent = ""; $("boxList").textContent = ""; QA.aj.locker.box().then(showBox); }
+  }
+
+  // ---------- what is in the locker (leg 2) ----------
+  function mb(n) { return n > 0 && n < 104858 ? Math.max(1, Math.round(n / 1024)) + " KB" : (Math.round(n / 104857.6) / 10) + " MB"; }
+  function showBox(r) {
+    var list = $("boxList");
+    list.textContent = "";
+    if (!r.ok) { say("boxCount", r.status === 401 ? "" : "The locker's list couldn't be read just now."); return; }
+    var b = r.box;
+    say("boxCount", b.items.length
+      ? "In your locker: " + b.items.length + " of " + b.max.count + " drawings, " + mb(b.bytes) + " of " + mb(b.max.total) + "."
+      : "Your locker is empty. It has room for " + b.max.count + " drawings.");
+    b.items.forEach(function (it) {
+      var take = QA.el("button", { class: "btn small", type: "button", text: "Take out" }), armed = false;
+      take.addEventListener("click", function () {
+        if (!armed) {
+          armed = true; take.textContent = "Really take it out?"; take.classList.add("danger");
+          setTimeout(function () { armed = false; take.textContent = "Take out"; take.classList.remove("danger"); }, 4000);
+          return;
+        }
+        take.disabled = true;
+        QA.aj.locker.take(it.id).then(function (t) {
+          if (t.ok) { QA.toast("Taken out of your locker."); showBox(t); return; }
+          take.disabled = false;
+          QA.toast(t.status === 401 ? "You've been signed out. Sign in again." : "That didn't work. Try again in a moment.");
+        });
+      });
+      list.appendChild(QA.el("li", null, [
+        QA.el("span", { class: "lk-what" }, [
+          QA.el("strong", { text: it.title || "Untitled" }),
+          QA.el("span", { class: "soft", text: it.strokes + " stroke" + (it.strokes === 1 ? "" : "s") + ", " + mb(it.bytes) + ", kept on " + QA.fmtDate(it.sent * 1000) })
+        ]),
+        take
+      ]));
+    });
   }
 
   $("outBtn").addEventListener("click", function () {

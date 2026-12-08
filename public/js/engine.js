@@ -10,6 +10,9 @@
  *   place in the log where the step begins (the first is 0) and "cap" is its caption. No "steps" means none saved.
  *   A drawing made by drawing along with a lesson carries along:{kind:"demo"|"art"|"local", ref, title, step}:
  *   which lesson it follows and the step the learner is on. Neither changes how a drawing replays.
+ * Added 8 Dec 2026, Edit on the timeline: an older version kept before an edit is a drawing of its own that
+ *   also carries snapOf:{id, at, was}: whose older version it is, when it was kept, and that drawing's
+ *   "updated" at the time. It changes nothing about how a drawing replays.
  * The same code draws a step in the studio and in a replay, so a replay is always exact.
  */
 (function () {

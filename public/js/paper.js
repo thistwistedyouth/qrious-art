@@ -5,6 +5,8 @@
  *   {app:"qriousart", kind:"paper", v:1, id, title, day:"YYYY-MM-DD", used, learned, change,
  *    created, updated, w, h, from:"video"|"photos", took (ms of filming, 0 for photos),
  *    frames:[picture data URLs, all w x h, in order], voice: null | {type, ms, data: sound data URL}}
+ * Added 8 Dec 2026: an older version kept before an edit also carries snapOf:{id, at, was}: whose older
+ *   version it is, when it was kept, and that piece's "updated" at the time. A piece without it is an ordinary one.
  * Everything is inside the one file, so a piece can be kept, moved and shown with nothing else.
  */
 (function () {
@@ -37,7 +39,7 @@
 
   // A tidy copy: only the parts a piece is allowed to have, each cut to its limit.
   PP.clean = function (p) {
-    return {
+    var out = {
       app: "qriousart", kind: "paper", v: 1,
       id: String(p.id).replace(/[^a-z0-9]/gi, "").slice(0, 40) || PP.newId(),
       title: text(p.title, PP.TEXT.title), day: PP.isDay(p.day) ? p.day : PP.today(),
@@ -47,6 +49,10 @@
       frames: p.frames.slice(),
       voice: p.voice ? { type: text(p.voice.type, 60), ms: Math.max(0, Number(p.voice.ms) || 0), data: p.voice.data } : null
     };
+    if (p.snapOf && typeof p.snapOf.id === "string") {
+      out.snapOf = { id: p.snapOf.id.replace(/[^a-z0-9]/gi, "").slice(0, 40), at: Number(p.snapOf.at) || 0, was: Number(p.snapOf.was) || 0 };
+    }
+    return out;
   };
 
   PP.newId = function () { return "p" + Date.now().toString(36) + Math.floor(Math.random() * 46656).toString(36); };
@@ -188,6 +194,7 @@
           used: p.used, learned: p.learned, change: p.change, took: p.took, from: p.from,
           frames: p.frames.length, voice: !!p.voice, thumb: thumb
         };
+        if (p.snapOf) meta.snapOf = p.snapOf;
         return tx(["pieces", "meta"], "readwrite", function (t) {
           t.objectStore("pieces").put(p);
           t.objectStore("meta").put(meta);
@@ -198,10 +205,27 @@
       var r;
       return tx(["pieces"], "readonly", function (t) { r = t.objectStore("pieces").get(id); }).then(function () { return r.result || null; });
     },
-    list: function () {
+    // The cards of the pieces on this device. An older version kept before an edit (snapOf) is left out
+    // unless withOld is true: only the timeline shows those.
+    list: function (withOld) {
       var r;
       return tx(["meta"], "readonly", function (t) { r = t.objectStore("meta").getAll(); }).then(function () {
-        return (r.result || []).sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+        return (r.result || []).filter(function (m) { return withOld || !m.snapOf; })
+          .sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+      });
+    },
+    // Keeps a copy of a piece as it is now, before it is edited. No second copy if nothing has changed
+    // since the last one. Answers true if a copy was made.
+    snapshot: function (id) {
+      return Promise.all([PP.store.get(id), PP.store.list(true)]).then(function (r) {
+        var piece = r[0];
+        if (!piece) return false;
+        var same = r[1].some(function (m) { return m.snapOf && m.snapOf.id === id && m.snapOf.was === (piece.updated || 0); });
+        if (same) return false;
+        var copy = PP.clean(piece);
+        copy.id = PP.newId();
+        copy.snapOf = { id: id, at: Date.now(), was: piece.updated || 0 };
+        return PP.store.save(copy).then(function () { return true; });
       });
     },
     remove: function (id) {

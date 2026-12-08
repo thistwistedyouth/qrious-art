@@ -7,6 +7,9 @@
  * and out and hide or show a piece. This is the only script on the site that sends anything to the server.
  *
  * For a sketchbook login (the locker, further down): signing up with the invite word, signing in and out.
+ * Leg 2 (8 Dec 2026, behind the switch `lockerkeep`): a signed-in sketchbook can put a copy of a studio drawing
+ * in its locker, see what is there and take one out. A drawing is sent only by QA.aj.locker.put, and only
+ * the button on "My timeline" calls it (tools/check.sh fails on any other). Nothing is ever sent by itself.
  *
  * The button only shows on a device that has opened the sign-in page (signin.html) once. That is not the lock,
  * only tidiness, so visitors are not offered a sign-in that is not for them. The lock is her password,
@@ -88,9 +91,12 @@
   // ---------- the sketchbook login, "the locker" (8 Dec 2026, behind the switch `locker`) ----------
   // A second, separate sign-in: a sketchbook name and a password, by invite word only. This leg signs up,
   // in and out and nothing more: no drawing is sent. Only locker.html and AJ's sign-in page ask these.
-  var lockerP = null;
+  var lockerP = null, LKEY = "qa-locker-key", LOCKER_ONE = 3145728;   // one drawing: 3 MB at most
+  function lockerRemembered() { try { return localStorage.getItem(LKEY) === "1"; } catch (e) { return false; } }
   function lockerNorm(l) {
     l = l || {};
+    // Only a device that has signed in to a sketchbook ever asks what is in a locker.
+    if (l.signedIn) { try { localStorage.setItem(LKEY, "1"); } catch (e) {} }
     return {
       ok: true, signedIn: !!l.signedIn, open: !!l.open,
       name: typeof l.name === "string" ? l.name : "",
@@ -108,6 +114,34 @@
         .catch(function () { return { ok: false, signedIn: false, open: false, name: "", count: null }; });
     }
     return lockerP;
+  }
+
+  // What is in the signed-in sketchbook's locker: the cards only, never a drawing itself.
+  function boxNorm(j) {
+    var b = j && j.box;
+    if (!j || j.ok !== true || !b || !Array.isArray(b.items) || !b.max) { j = j || {}; j.ok = false; return j; }
+    j.box = {
+      name: String(b.name || ""),
+      items: b.items.filter(function (it) { return it && typeof it.id === "string"; }).map(function (it) {
+        return { id: it.id, title: String(it.title || "Untitled"), updated: Number(it.updated) || 0,
+          strokes: Number(it.strokes) || 0, bytes: Number(it.bytes) || 0, sent: Number(it.sent) || 0 };
+      }),
+      bytes: Number(b.bytes) || 0,
+      max: { one: Number(b.max.one) || LOCKER_ONE, count: Number(b.max.count) || 0, total: Number(b.max.total) || 0 }
+    };
+    return j;
+  }
+  function lockerBox() {
+    return fetch(API + "?a=locker-list", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return boxNorm(j); });
+    }, function () { return { ok: false, status: 0, error: "offline" }; });
+  }
+  // Sends one drawing to the locker. Too big a drawing is turned away here, before anything is sent.
+  function lockerPut(doc) {
+    var size;
+    try { size = new Blob([JSON.stringify(doc)]).size; } catch (e) { return Promise.resolve({ ok: false, status: 400, error: "drawing" }); }
+    if (size > LOCKER_ONE) return Promise.resolve({ ok: false, status: 413, error: "big" });
+    return ask("locker-put", doc).then(boxNorm);
   }
 
   // ---------- the button in the header ----------
@@ -150,6 +184,11 @@
       join: function (invite, name, pw) { return ask("locker-join", { invite: invite, name: name, password: pw }); },
       signIn: function (name, pw) { return ask("locker-in", { name: name, password: pw }); },
       signOut: function () { return ask("locker-out"); },
+      remembered: lockerRemembered,
+      ONE: LOCKER_ONE,
+      box: lockerBox,
+      put: lockerPut,
+      take: function (id) { return ask("locker-take", { id: id }).then(boxNorm); },
       setInvite: function (word) { return ask("invite", { word: word }); }   // AJ's sign-in only
     }
   };

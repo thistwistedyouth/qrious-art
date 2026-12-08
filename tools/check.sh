@@ -108,9 +108,23 @@ found="$(scan -il 'checkout|stripe|paypal|pay now|add to (cart|basket)|card numb
 found="$(find public \( -name '*.php' -o -name '*.cgi' -o -name '*.py' -o -name '*.phtml' -o -name '*.pl' \) ! -path public/api/aj.php | tr '\n' ' ')"
 [ -z "$found" ] && ok "No server code apart from AJ's sign-in." || say "Server code is in public/: $found That needs Clive's yes and the SAFE rules first."
 found="$(scan -il '<form[^>]*action=|method="post"|XMLHttpRequest|sendBeacon|new WebSocket|fetch\([^)]*(POST|PUT)|method: *"(POST|PUT)"' public 2>/dev/null | grep -v '^public/js/aj\.js$' | grep -v '^public/api/aj\.php$' | tr '\n' ' ')"
-[ -z "$found" ] && ok "Nothing a visitor makes leaves their device (only AJ's sign-in talks to the server)." || say "Something sends data away from the device in: $found That needs Clive's yes first."
+[ -z "$found" ] && ok "Only the sign-in's one script talks to the server (public/js/aj.js)." || say "Something sends data away from the device in: $found That needs Clive's yes first."
+# The locker, leg 2 (8 Dec 2026, Clive: "build leg 2"): the one thing a person makes that may leave their device is a
+# studio drawing, to their own locker, by a tap on "My timeline". No other page or script may send one.
+found="$(grep -lE 'locker\.put|lockerPut|locker-put' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && ok "A drawing is sent to a locker from one place only, the button on My timeline." || say "A drawing is sent to the locker from: $found Only the button on My timeline may do that."
+[ "$(grep -c 'LK\.put(' public/js/timeline.js)" = "1" ] && ok "My timeline sends a drawing in one place only, inside a button's tap." || say "public/js/timeline.js must call LK.put in exactly one place (the tap on Keep a copy in my locker)."
+if [ -f public/api/aj.php ]; then
+  grep -q '^const LOCKER_ONE = 3145728;' public/api/aj.php && grep -q '^const LOCKER_COUNT = 40;' public/api/aj.php && grep -q '^const LOCKER_TOTAL = 41943040;' public/api/aj.php \
+    && ok "The locker's limits are as Clive agreed: 3 MB a drawing, 40 drawings, 40 MB." \
+    || say "The locker's limits were changed (public/api/aj.php). They are 3 MB a drawing, 40 drawings and 40 MB: ask Clive first."
+  # Leg 3 (a drawing coming back down) needs Clive's yes. Until then no question hands a drawing back.
+  ! grep -qE "locker-(get|read|fetch|down)" public/api/aj.php public/js/*.js && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "3" ] \
+    && ok "Nothing hands a locker drawing back yet (that is leg 3)." \
+    || say "Something may read a drawing back out of a locker. That is leg 3 and needs Clive's yes first."
+fi
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
-found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
+found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'locker-book*' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "The server's own sign-in files are not in the project." || say "These belong to the server only and must not be in the project: $found"
 if [ -f public/api/aj.php ]; then
   if command -v php >/dev/null 2>&1; then
