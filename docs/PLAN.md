@@ -64,7 +64,7 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 7. SIGN-UP. Sync across devices and a permanent portfolio. Anyone under 13 sits under a parent's account.
 
 ## Planned, not built: the artist's door (8 Dec 2026)
-A locked page where AJ posts her own work, puts her gallery and timeline in order and looks after the site, without GitHub in the middle. It is for AJ only: visitors still have no sign-up. The whole plan, its seven legs and the questions waiting for Clive and AJ are in `docs/DOOR.md`. It is a SAFE part: nothing is built until Clive says yes, and it can come before or after the podcast player.
+A page with a passcode where AJ posts her own work, puts her gallery and timeline in order and looks after the site, without GitHub in the middle. It is for AJ only: visitors still have no sign-up. The whole plan, its eight legs, what Clive decided and the questions for AJ are in `docs/DOOR.md`. It is a SAFE part: nothing is built until Clive says yes, and it can come before or after the podcast player.
 
 ## Waiting on something else
 - THE SHARED EGG COUNT. The egg counts finished drawings on each visitor's own device. A count shared by every visitor (and the creature gaining a part at 10, 50, 100, 500 and 1,000) needs one small online service.

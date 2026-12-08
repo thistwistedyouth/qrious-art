@@ -23,6 +23,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "camera pad": Clive asked for the live camera pad (8 Dec 2026).
 - "Yes, go live": the camera pad went onto qriousart.com on 8 Dec 2026.
 - "plan an artist's door just for AJ please so she can edit timelines etc and post pics and do admin" (8 Dec 2026): a plan was asked for and written, `docs/DOOR.md`. Not a yes to build it: every leg waits for his word.
+- The artist's door, his four answers (8 Dec 2026). Posts go straight up with no tick from him: "no is fine can trust" (he first pressed "Yes, my tick first", then wrote this; the later answer stands). "One login". AJ holds the switches: "aj". A door on the site: "ok site please but make as elegant as possible eg a passcode ?"
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
@@ -88,3 +89,8 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: the camera's picture fills the stage and is cut at the edges if its shape is different. It lies at the bottom, with the paper pieces.
 - 8 Dec 2026: the camera pad was built on the branch `camera-pad` and waited for Clive's yes before it went onto the live site.
 - 7 Dec 2026: the upload puts the save's number on the end of every script and style address (`tools/stamp.sh`), because the server's speed copy handed out old scripts after the tiny-doodle save. The server's own settings were left alone.
+- 8 Dec 2026 (the artist's door, a plan only): the passcode is six numbers, and it is safe to be short because a device must first be given a long key by Clive, at a set-up page behind 20i's own lock. Five wrong tries rest the door for fifteen minutes, twenty shut it until Clive opens it.
+- 8 Dec 2026: the key is kept in the tablet's browser and sent only by the door's own pages, so the door needs no cookie.
+- 8 Dec 2026: the door asks for the passcode again after the page is closed or half an hour of nothing.
+- 8 Dec 2026: a part Clive switches off in the project stays off whatever the door says.
+- 8 Dec 2026: with no tick before a post is public, the door reminds AJ "hands and paper only" beside every photo. A waiting shelf can be added later.
