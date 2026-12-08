@@ -72,7 +72,7 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - The server refusing: Hide when signed out (401), a question without the site's header (403), choosing a password a second time (409).
 - Delete on "My timeline" with "Really delete?". A phone-sized screen in the magic look.
 - The test drawings and test files were removed again.
-- NOT tried: the real 20i server. The upload's last step now reads `api/aj.php?a=ping` and warns if the server shows the code instead of running it.
+- After the go-live on 8 Dec 2026: the upload's own check said "AJ's sign-in answers" (20i runs PHP), the live `api/aj.php?a=state` answered with no password chosen yet, and the server refused to hand out `api/.htaccess`. The upload's last step reads `api/aj.php?a=ping` every time and warns if the server ever shows the code instead of running it.
 
 ## Known issues
 - AJ'S PASSWORD IS NOT CHOSEN until Clive opens https://qriousart.com/signin.html. Until then, whoever opens that page first chooses it. Do it straight away.
