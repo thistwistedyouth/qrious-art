@@ -2,7 +2,7 @@
 
 Purpose: the plan for one relay that builds infinite zoom in the studio and the replay | Read when: before any leg of the zoom run | Written: 8 Dec 2026, from the chat where Clive asked for it
 
-BUILT AND LIVE (8 Dec 2026, the side line `zoom`). What was tried and not tried is in `STATUS.md`. Where the build differs from this plan is listed at the foot, with ONE CHECKLIST for Clive and AJ.
+BUILT, NOT LIVE YET (8 Dec 2026, the side line `zoom`; it waits for Clive's "Yes, go live"). What was tried and not tried is in `STATUS.md`. Where the build differs from this plan is listed at the foot, with ONE CHECKLIST for Clive and AJ.
 
 ## What Clive said (8 Dec 2026)
 "Can we make an infinite zoom feature in qrious art where my daughter say zooms into a dog's eye she has started to draw and selects an area and then expands that to a new canvas? So on playback it zooms into that area and the new picture." Then: "Plan this as a one shot for after the current session."
@@ -92,7 +92,7 @@ Built on the side line (branch) `zoom`. The last leg joins it onto `main`, which
 10. Step cards on a zoom drawing are for its first level, and "Draw along" follows the first level only.
 
 ## One checklist for Clive and AJ
-1. Open https://qriousart.com/studio.html and draw something. Press ZOOM INTO, drag the box onto a small part, press GO IN.
+1. Once it is live, open https://qriousart.com/studio.html and draw something. Press ZOOM INTO, drag the box onto a small part, press GO IN.
 2. Draw over the faint guide. Press ZOOM INTO again if you like.
 3. Tap the small pictures above the paper to go between levels.
 4. Press Finish and replay. Watch it glide in and come back out. Try the switch "Zoom back out at the end".
