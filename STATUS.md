@@ -6,7 +6,10 @@ LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the
 ## Next
 1. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
 
+PLANNED, NOT BUILT: the artist's door (`docs/DOOR.md`, 8 Dec 2026). Clive asked how AJ logs in (she does not: there is no login), then asked for a plan for a door just for her. Nothing is built and no rule has changed.
+
 ## Waiting for Clive or AJ
+- THE ARTIST'S DOOR: Clive's four answers and AJ's five (`docs/DOOR.md`), then his yes to leg 0, a harmless look at what the server can do.
 - Somebody to try the camera pad with a real camera, on a phone or tablet and on a computer.
 - The sound files for the podcast player, when that is next.
 - Somebody to listen to the three beats on the pad stage and say if they are right.

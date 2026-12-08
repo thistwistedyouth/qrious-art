@@ -22,6 +22,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, go live": the pad stage, second part, went onto qriousart.com on 8 Dec 2026.
 - "camera pad": Clive asked for the live camera pad (8 Dec 2026).
 - "Yes, go live": the camera pad went onto qriousart.com on 8 Dec 2026.
+- "plan an artist's door just for AJ please so she can edit timelines etc and post pics and do admin" (8 Dec 2026): a plan was asked for and written, `docs/DOOR.md`. Not a yes to build it: every leg waits for his word.
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
 ## AJ's answers to the 40 questions (7 Dec 2026)

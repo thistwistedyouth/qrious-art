@@ -63,6 +63,9 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 6. THE CLASS WALL, "FINISH THIS" AND THE STORY RELAY. The first parts where a visitor's work is seen by others. Approval first. SAFE rules.
 7. SIGN-UP. Sync across devices and a permanent portfolio. Anyone under 13 sits under a parent's account.
 
+## Planned, not built: the artist's door (8 Dec 2026)
+A locked page where AJ posts her own work, puts her gallery and timeline in order and looks after the site, without GitHub in the middle. It is for AJ only: visitors still have no sign-up. The whole plan, its seven legs and the questions waiting for Clive and AJ are in `docs/DOOR.md`. It is a SAFE part: nothing is built until Clive says yes, and it can come before or after the podcast player.
+
 ## Waiting on something else
 - THE SHARED EGG COUNT. The egg counts finished drawings on each visitor's own device. A count shared by every visitor (and the creature gaining a part at 10, 50, 100, 500 and 1,000) needs one small online service.
 - A REAL TABLET. Pressure, tilt, palm rejection and two-finger zoom are written but have only been tried with a mouse.

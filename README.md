@@ -34,6 +34,10 @@ It is a plain website: no build step, no sign-up, no server code. The site is th
 | `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
 
+## The artist's door (planned)
+
+There is no login today. A plan for a door just for AJ is in `docs/DOOR.md`. Nothing in it is built.
+
 ## How the site gets onto qriousart.com
 
 Every save to the `main` branch on GitHub runs the checks (`tools/check.sh`) and then uploads `public/` to the server by itself. The server's login is kept in GitHub's locked settings and nowhere else. The Actions tab on GitHub shows each upload with a green tick or a red cross.
