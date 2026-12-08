@@ -13,6 +13,16 @@
  * Added 8 Dec 2026, Edit on the timeline: an older version kept before an edit is a drawing of its own that
  *   also carries snapOf:{id, at, was}: whose older version it is, when it was kept, and that drawing's
  *   "updated" at the time. It changes nothing about how a drawing replays.
+ * Added 8 Dec 2026, the blend tools: a stroke with tool "soften" (the Blender) or "smudge" (Smudge) lays no
+ *   colour of its own. It works on what is already on its layer: "soften" rubs it smooth where it is, "smudge"
+ *   pushes it along the line. Pressure is how hard it rubs. Its "color" is carried but not used.
+ * Added 8 Dec 2026, infinite zoom: a drawing may carry deeper:{box:[x, y, w], doc:{...}}. "box" is the zoom box
+ *   on THIS level, in this level's own units (the page being w by h); its height is always w * h / w of the page,
+ *   so it is the page's shape. "doc" is the next level: an ordinary drawing in every way (its own log, layers and
+ *   clock), with the same w, h and paper as the first level, which may carry its own "deeper". At most
+ *   QA.MAX_LEVELS levels. A box is between a tenth and a half of the page across and lies inside the page.
+ *   No "deeper" means no zoom, so nothing made before changes. A copy of the site that does not know "deeper"
+ *   shows the first level.
  * The same code draws a step in the studio and in a replay, so a replay is always exact.
  */
 (function () {
@@ -37,9 +47,14 @@
     pencil: { name: "Pencil", min: 1, max: 40, def: 4, alpha: 1, blend: "source-over" },
     ink: { name: "Ink pen", min: 1, max: 40, def: 5, alpha: 1, blend: "source-over" },
     water: { name: "Watercolour", min: 8, max: 160, def: 48, alpha: 0.4, blend: "multiply" },
-    eraser: { name: "Rubber", min: 4, max: 160, def: 30 },
-    trail: { name: "Doodle trail", min: 20, max: 300, def: 120, alpha: 1, blend: "source-over" }
+    eraser: { name: "Rubber", min: 4, max: 160, def: 30, direct: true },
+    trail: { name: "Doodle trail", min: 20, max: 300, def: 120, alpha: 1, blend: "source-over" },
+    soften: { name: "Blender", min: 6, max: 200, def: 44, direct: true },
+    smudge: { name: "Smudge", min: 6, max: 200, def: 44, direct: true }
   };
+  // A "direct" tool works straight on its layer (the rubber and the blend tools). The others are drawn on a
+  // spare sheet first and laid onto the layer when the stroke ends.
+  function isDirect(tool) { var T = QA.TOOLS[tool]; return !!(T && T.direct); }
 
   // Draws one doodle (lines in a square 1000 across) centred on cx, cy and "size" across.
   // upto: how many of its points to draw, for a doodle that draws itself. Leave it out for all of it.
@@ -119,6 +134,16 @@
     return c;
   }
 
+  // A soft round dab, white in the middle and fading to nothing at the rim. The blend tools rub through it.
+  var softDab = null;
+  function softMask() {
+    if (softDab) return softDab;
+    var c = makeCanvas(64, 64), x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.45, "rgba(255,255,255,0.85)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return (softDab = c);
+  }
+
   function hexRgb(hex) {
     var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
     return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [40, 40, 50];
@@ -133,6 +158,15 @@
       this.ctx.save();
       this.ctx.globalCompositeOperation = "destination-out";
       this.ctx.globalAlpha = 1; this.ctx.fillStyle = "#000";
+    } else if (op.tool === "soften" || op.tool === "smudge") {
+      // The blend tools: small spare sheets hold the patch being rubbed. "m" is how many dots across they are.
+      this.ctx = layer.ctx; this.src = layer.canvas;
+      this.ctx.save();
+      this.ctx.setTransform(1, 0, 0, 1, 0, 0);
+      this.m = Math.max(8, Math.min(128, Math.ceil(op.size * 1.1)));
+      this.work = makeCanvas(this.m, this.m); this.wctx = this.work.getContext("2d");
+      this.small = makeCanvas(1, 1); this.sctx = this.small.getContext("2d");
+      this.held = [null, null];   // smudge: the patch carried along, and the one for the mirror side
     } else {
       this.ctx = P.bctx;
       this.ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -170,6 +204,43 @@
     }
     this.carry = pos - d;
     this.lx = x; this.ly = y; this.lp = pr; this.lt = tilt; this.n++;
+  };
+  // One rub of a blend tool at x, y, r across and s strong (0 to 1). side is 0, or 1 for the mirror side.
+  // What is under the dab becomes: itself, less s of itself, plus s of the patch (through the soft round dab).
+  Stroker.prototype.rub = function (x, y, r, s, side) {
+    var ctx = this.ctx, w = this.wctx, m = this.m, d = r * 2, mask = softMask();
+    w.globalCompositeOperation = "copy"; w.globalAlpha = 1;
+    if (this.tool === "soften") {
+      // Made small and big again, a patch comes back blurred: that is the blend.
+      var n = Math.max(3, Math.min(40, Math.round(d / 5)));
+      if (this.small.width !== n) { this.small.width = n; this.small.height = n; }
+      this.sctx.globalCompositeOperation = "copy";
+      this.sctx.drawImage(this.src, x - r, y - r, d, d, 0, 0, n, n);
+      w.drawImage(this.small, 0, 0, n, n, 0, 0, m, m);
+    } else {
+      var held = this.held[side];
+      if (!held) {            // the first touch only picks up what is there
+        held = this.held[side] = makeCanvas(m, m);
+        held.getContext("2d").drawImage(this.src, x - r, y - r, d, d, 0, 0, m, m);
+        return;
+      }
+      w.drawImage(held, 0, 0);
+    }
+    w.globalCompositeOperation = "destination-in";
+    w.drawImage(mask, 0, 0, 64, 64, 0, 0, m, m);
+    ctx.globalAlpha = s;
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.drawImage(mask, 0, 0, 64, 64, x - r, y - r, d, d);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(this.work, 0, 0, m, m, x - r, y - r, d, d);
+    if (this.tool === "smudge") {   // pick up what is here now, to push it on with the next rub
+      var h = this.held[side].getContext("2d");
+      h.globalCompositeOperation = "copy";
+      h.drawImage(this.src, x - r, y - r, d, d, 0, 0, m, m);
+    }
+  };
+  Stroker.prototype.done = function () {
+    if (this.work) { freeCanvas(this.work); freeCanvas(this.small); freeCanvas(this.held[0]); freeCanvas(this.held[1]); }
   };
   // Draws one dab and returns how far to move before the next one.
   Stroker.prototype.stamp = function (x, y, pr, tilt) {
@@ -211,6 +282,18 @@
         QA.drawDoodle(ctx, dd, x, y, s, turn, false);
         if (this.mirror) QA.drawDoodle(ctx, dd, mx, y, s, -turn, true);
         return Math.max(6, s * 1.08);
+      }
+      case "soften": {
+        r = Math.max(2, this.size * 0.5 * (0.7 + 0.4 * pr));
+        this.rub(x, y, r, 0.3 + 0.5 * pr, 0);
+        if (this.mirror) this.rub(mx, y, r, 0.3 + 0.5 * pr, 1);
+        return Math.max(1, r * 0.3);
+      }
+      case "smudge": {
+        r = Math.max(2, this.size * 0.5);
+        this.rub(x, y, r, 0.62 + 0.33 * pr, 0);
+        if (this.mirror) this.rub(mx, y, r, 0.62 + 0.33 * pr, 1);
+        return Math.max(1, r * 0.1);
       }
       default: { // rubber
         r = Math.max(1, this.size * 0.5 * (0.6 + 0.5 * pr));
@@ -271,7 +354,7 @@
 
   Painting.prototype._commit = function (op, layer) {
     var T = QA.TOOLS[op.tool] || QA.TOOLS.pencil;
-    if (op.tool === "eraser") { layer.ctx.restore(); return; }
+    if (isDirect(op.tool)) { layer.ctx.restore(); return; }
     var b = this.bctx;
     b.globalAlpha = 1;
     if (op.tool === "water") {
@@ -293,7 +376,7 @@
         if (!layer) return;
         var st = new Stroker(this, op, layer), p = op.p;
         for (i = 0; i + STRIDE <= p.length; i += STRIDE) st.add(p[i] / 10, p[i + 1] / 10, p[i + 2] / 255, p[i + 4]);
-        this._commit(op, layer);
+        this._commit(op, layer); st.done();
         layer.n++; this._snap(layer);
         break;
       case "clear":
@@ -369,7 +452,7 @@
   Painting.prototype.endStroke = function () {
     var L = this.live;
     if (!L) return;
-    this._commit(L.op, L.layer);
+    this._commit(L.op, L.layer); L.st.done();
     this.live = null;
     L.layer.n++; this._snap(L.layer);
     this.active.push(L.op); this.redo.length = 0;
@@ -377,8 +460,8 @@
   Painting.prototype.cancelStroke = function () {
     var L = this.live;
     if (!L) return;
-    this.live = null;
-    if (L.op.tool === "eraser") { L.layer.ctx.restore(); this._rebuildLayer(L.layer.id); }
+    this.live = null; L.st.done();
+    if (isDirect(L.op.tool)) { L.layer.ctx.restore(); this._rebuildLayer(L.layer.id); }
     else this.bctx.clearRect(0, 0, this.w, this.h);
   };
 
@@ -391,7 +474,7 @@
     for (var i = 0; i < this.layers.length; i++) {
       var layer = this.layers[i];
       if (!this.isVisible(layer.id)) continue;
-      if (L && L.layer === layer && L.op.tool !== "eraser") {
+      if (L && L.layer === layer && !isDirect(L.op.tool)) {
         var T = QA.TOOLS[L.op.tool], t = this.tctx;
         t.globalAlpha = 1; t.globalCompositeOperation = "copy";
         t.drawImage(layer.canvas, 0, 0);
@@ -411,7 +494,7 @@
     for (var i = 0; i < this.layers.length; i++) {
       var layer = this.layers[i];
       if (!this.isVisible(layer.id)) continue;
-      if (L && L.layer === layer && L.op.tool !== "eraser") {
+      if (L && L.layer === layer && !isDirect(L.op.tool)) {
         var T = QA.TOOLS[L.op.tool], t = this.tctx;
         t.globalAlpha = 1; t.globalCompositeOperation = "copy";
         t.drawImage(layer.canvas, 0, 0);

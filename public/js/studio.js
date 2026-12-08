@@ -429,7 +429,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".swatch"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-c") === c ? "true" : "false");
     });
-    if (S.tool === "eraser") setTool("pencil");
+    if (QA.TOOLS[S.tool].direct) setTool("pencil");   // the rubber and the blend tools have no colour
   }
   COLOURS.forEach(function (c) {
     $("swatches").appendChild(QA.el("button", {
@@ -459,6 +459,8 @@
     else if (!mod && key === "w") setTool("water");
     else if (!mod && key === "e") setTool("eraser");
     else if (!mod && key === "d" && QA.isOn("doodles")) setTool("trail");
+    else if (!mod && key === "b" && QA.isOn("blend")) setTool("soften");
+    else if (!mod && key === "s" && QA.isOn("blend")) setTool("smudge");
   });
   document.addEventListener("keyup", function (e) { if (e.key === " ") spaceDown = false; });
 

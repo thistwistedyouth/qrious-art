@@ -43,6 +43,7 @@
     edit: true,     // Edit on My timeline, which keeps the old version first (8 Dec 2026)
     signin: true,   // AJ's sign-in: her button in the header, signin.html, and Hide on her timeline (8 Dec 2026)
     shelf: true,    // the shelf: pieces kept on the server in shelf/, read beside the project's own (8 Dec 2026)
+    blend: true,    // the blend tools in the studio: the Blender and Smudge (8 Dec 2026)
     post: true      // AJ chooses what is public: the two switches on My timeline and the list on her sign-in page, for AJ signed in (8 Dec 2026, docs/ideas/aj-public.md)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
@@ -249,7 +250,9 @@
     pencil: { f: 2600, q: 0.8, v: 0.16 },
     ink: { f: 5200, q: 1.4, v: 0.05 },
     water: { f: 700, q: 0.5, v: 0.09 },
-    eraser: { f: 1400, q: 0.6, v: 0.12 }
+    eraser: { f: 1400, q: 0.6, v: 0.12 },
+    soften: { f: 480, q: 0.4, v: 0.07 },
+    smudge: { f: 380, q: 0.4, v: 0.07 }
   };
   function ensureAudio() {
     if (ac) return true;
