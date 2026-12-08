@@ -19,6 +19,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, start it": the pad stage (7 Dec 2026).
 - "Yes, go live": the pad stage, first part, went onto qriousart.com on 8 Dec 2026.
 - "More for the pads": the second part of the pad stage comes before the podcast player (8 Dec 2026).
+- "Yes, go live": the pad stage, second part, went onto qriousart.com on 8 Dec 2026.
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
@@ -77,5 +78,5 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: the order on the stage is paper pieces, then drawings, then beats, then words. A paper piece is not on the stage until its pad is set going.
 - 8 Dec 2026: Shatter is one press for one go (apart, a pause, back together, about three seconds), with the button or the S key. It breaks the whole stage picture, not one pad.
 - 8 Dec 2026: the live camera pad was left for later, and audience voting still waits with the SAFE parts.
-- 8 Dec 2026: the second part was built on the branch `pads-two` and waits for Clive's yes before it goes onto the live site.
+- 8 Dec 2026: the second part was built on the branch `pads-two` and waited for Clive's yes before it went onto the live site.
 - 7 Dec 2026: the upload puts the save's number on the end of every script and style address (`tools/stamp.sh`), because the server's speed copy handed out old scripts after the tiny-doodle save. The server's own settings were left alone.

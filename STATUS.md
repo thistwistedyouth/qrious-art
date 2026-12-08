@@ -1,17 +1,14 @@
 # Status
 
 ## Now (8 Dec 2026)
-LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), step cards and drawing along (behind the switch `lessons`), and the pad stage, first part (behind the switch `pads`, live since 8 Dec 2026). `docs/PLAN.md` says what each does. Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
-
-BUILT, NOT LIVE YET: the pad stage, second part (pads that hold a paper piece, words or a beat, and Shatter). It is on the branch `pads-two` on GitHub, tried in a test browser, and waits for Clive's "Yes, go live".
+LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), step cards and drawing along (behind the switch `lessons`), and the pad stage, first and second parts (behind the switch `pads`, live since 8 Dec 2026: pads that hold a drawing, a paper piece, words or a beat, with the mirror, the kaleidoscope and Shatter). `docs/PLAN.md` says what each does. Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
 
 ## Next
-1. Clive's yes, then the second part of the pad stage goes from `pads-two` onto `main` (and so onto the live site), and the live page is looked at in a browser.
-2. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
+1. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
 
 ## Waiting for Clive or AJ
-- "Yes, go live" for the second part of the pad stage.
 - The sound files for the podcast player, when that is next.
+- Somebody to listen to the three beats on the pad stage and say if they are right.
 - AJ's first lesson, on shading and light. Until then the example egg stands in, with captions a session wrote.
 - GO FAST or SAFE? A session chose GO FAST for plain pages (`CLAUDE.md`, "The mode"), but has asked before each go-live so far. If GO FAST is right, say so and sessions will save straight to `main`.
 - The list "Decided by a session" at the foot of `DECISIONS.md`: overrule anything there.
@@ -50,6 +47,7 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - Shatter, by the button and by the S key, on the plain stage and on the kaleidoscope with black card (the words turn white there).
 - The set-up coming back after leaving the page, a set-up saved by the first part still opening, and a pad whose paper piece has gone staying empty without a fuss.
 - The made-up paper piece was removed again.
+- After the go-live: the live pad stage was opened in a browser, with the new scripts, the new chooser, a beat on a pad and Shatter all working.
 
 ## Known issues
 - THE PAD STAGE ON A TABLET IS UNTESTED. Four big drawings replay at once. It was built to use about half the memory of four ordinary replays, but only a real tablet will say if it is smooth.
@@ -80,6 +78,6 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - Step cards never touch the strokes: they are a list of places in the recording, with words. The ghost choice is kept in `qa-ghost` in the browser's simple storage.
 - The lists (`art/index.json` and the others) are now asked for afresh on every visit, so a browser cannot show an old list after AJ adds a piece.
 - `public/.htaccess` tells browsers to check pages and lists with the server on every visit (7 Dec 2026, Clive said yes). Before that, a visitor's own browser could go on showing an old page after a save; a browser that visited before that day may still do so for a short while. If the site ever shows an error 500 straight after a change to that file, take the new lines out again.
-- The branches `first-upload`, `tiny-doodle`, `step-cards` and `pad-stage` on GitHub are all already on `main` and are no longer needed. `pads-two` holds the second part of the pad stage until Clive says yes.
+- The branches `first-upload`, `tiny-doodle`, `step-cards` and `pad-stage` on GitHub are all already on `main` and are no longer needed. So is `pads-two`.
 - After a save, look at the live site in a browser, not only at the green tick: the tick on 7 Dec was green while the Doodles page was broken.
 - No `docs/MAP.md` yet. The README's table is the map for now.
