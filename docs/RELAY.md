@@ -1,0 +1,33 @@
+# The relays
+
+Purpose: how a leg runs here, each run's legs, and the baton for each run | Read when: starting or carrying on a relay | Written: 8 Dec 2026
+
+The method is `RELAY-KIT.md` in the clive-hub repo. This file holds only what is this project's own. A baton is the prompt Clive pastes into a fresh session to start a run.
+
+## How a leg runs here
+1. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, the run's plan in `docs/ideas/`, and this file.
+2. Do one leg. Before saving: `node tools/build-index.js`, `bash tools/check.sh`, and, if `public/api/aj.php` or `public/js/aj.js` changed, start `php -S 127.0.0.1:8791 -t public` and run `bash tools/locker-test.sh`.
+3. Save once on the run's side line. Mark the leg DONE below, with the save's number.
+4. Carry straight on to the next leg in the same session while there is room. If the session is running long, stop after a finished leg and give Clive the same baton to paste into a fresh one: it picks up at the first leg not marked DONE.
+5. A leg stops the run only for: storing more than the plan's list; a check that fails twice; another session's half-done work in the same files; anything the plan marks STOP.
+6. Every session ends with the report in `CLAUDE.md` ("Every session ends with").
+
+## Run: `aj-public` (AJ chooses what is public)
+The plan: `docs/ideas/aj-public.md`. Mode: SAFE. The side line: `aj-public`. Clive's standing yes: "Yes to all", 8 Dec 2026. It stops once, after leg 5, before anything goes live.
+
+| Leg | What | State |
+|---|---|---|
+| 0 | Catch up, make the branch | not started |
+| 1 | The contract: join the shelf, the switch `post` off, the server tests written first | not started |
+| 2 | The server: post, mark, take down, list | not started |
+| 3 | My timeline: the two switches, the PUBLIC tag | not started |
+| 4 | What everyone sees: AJ's timeline, the front page, the list on the sign-in page | not started |
+| 5 | The walk, the notes, one checklist, STOP for Clive's yes | not started |
+
+### The baton
+Paste this into a fresh session:
+
+> QRIOUSART, the relay `aj-public`: AJ chooses what is public. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/RELAY.md` and `docs/ideas/aj-public.md` first. Run the legs in order from the first one not marked DONE in `docs/RELAY.md`, on the side line `aj-public`, one save a leg, marking each DONE. It is a SAFE run and I have given the standing yes ("Yes to all", 8 Dec 2026) for what the plan lists as stored and for the rule it changes. Decide small things yourself and list them. Do not ask me anything until leg 5 is done, unless the plan says STOP. Nothing goes live: after leg 5, stop and ask me for "Yes, go live". Never handle a real password: use made-up test ones on this computer only.
+
+## Run: `zoom` (infinite zoom)
+The plan: `docs/ideas/infinite-zoom.md`. Its legs and how it runs are written in the plan itself. Not started.
