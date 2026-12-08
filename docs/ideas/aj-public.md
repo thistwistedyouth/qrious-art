@@ -79,6 +79,12 @@ Leg 2:
 - A new public drawing goes to the front of the list, so it is the one the front page draws first. Changing where a drawing shows does not move it.
 - The four questions are `post-list` (a plain read, like the locker's list), `post-put`, `post-mark` and `post-take`. The server's answer to each is AJ's list (`post`), never a drawing.
 - All 177 questions pass (`tools/locker-test.sh`): the 116 from before and 61 new.
+Leg 3:
+- The switches are real switches (a sliding knob, read out as "switch, on" or "switch, off" by a screen reader), in a row of their own under the drawing's title and facts. The PUBLIC tag sits on the top row beside the date, filled in the look's bright colour so it cannot be missed.
+- Switching the last switch off takes the copy down straight away, with no "Really?": it is undone by switching one back on, and the copy is retired on the server, not wiped. ("Take down" on the sign-in page does ask.)
+- A line above the list tells AJ, in capitals, that EVERYONE can see a drawing that is switched on, and how many of the 200 are public.
+- The quick round gained five checks: a drawing is put on show from one place only; that place is one call inside a tap; the limits are 3 MB and 200; every post question asks for AJ's sign-in first and uses the locker's own check of the drawing; the server chooses every file name on the shelf. The comment above "nobody but AJ and Clive puts anything in front of other people" was reworded to allow exactly this.
+- TRIED in a test browser on this computer, with the switch `post` on in this computer's copy only: one switch on (a copy went up, the PUBLIC tag came), the second on (the list changed, nothing was sent again), the drawing changed ("Public: an older copy", then "Show the newer one" put the new one up), one off, both off (taken down, the public address answered "not found").
 
 ## Decided for Clive and AJ by this plan (either can overrule any)
 1. "Main feed" means the front page's gallery and the sketchbook that draws itself.

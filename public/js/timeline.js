@@ -9,7 +9,11 @@
  * A device that has never signed in to a sketchbook asks the server nothing and sees none of it.
  * Added 8 Dec 2026, the tools on the picture (the switch `tools`): on "My timeline" each picture carries Edit,
  * Replay, Save picture, Save file and Delete, and a tap on the picture itself opens it to carry on drawing
- * (the old one is kept first, as Edit does). Saving is a download to the device: nothing is sent anywhere. */
+ * (the old one is kept first, as Edit does). Saving is a download to the device: nothing is sent anywhere.
+ * Added 8 Dec 2026, AJ chooses what is public (the switch `post`; docs/ideas/aj-public.md): on a device signed in
+ * as AJ, each studio drawing on "My timeline" has two switches, ON AJ'S TIMELINE and ON THE MAIN FEED. Switching
+ * one on sends a copy to the server, where everyone can see it; both off takes the copy down. A drawing is only
+ * ever put on show by one of those taps. A device not signed in as AJ sees none of it and asks nothing more. */
 (function () {
   "use strict";
   var QA = window.QA, PP = QA.paper;
@@ -26,6 +30,13 @@
     box = b || null; inBox = {};
     if (box) box.items.forEach(function (it) { inBox[it.id] = it; });
   }
+  var PO = QA.aj && QA.isOn("signin") && QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;
+  var pub = null, isPub = {};   // what the server says is public (AJ signed in only), and the same by drawing id
+  function setPub(p) {
+    pub = p || null; isPub = {};
+    if (pub) pub.items.forEach(function (it) { isPub[it.id] = it; });
+  }
+  function canPost(e) { return !!(PO && pub && ajIn && who === "mine" && e.local && !e.snap && e.kind === "studio"); }
   function mb(n) { return n > 0 && n < 104858 ? Math.max(1, Math.round(n / 1024)) + " KB" : (Math.round(n / 104857.6) / 10) + " MB"; }
 
   function getJson(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
@@ -172,6 +183,12 @@
       ln.textContent = "Your locker, " + box.name + ": " + box.items.length + " of " + box.max.count + " drawings, " + mb(box.bytes) + " of " + mb(box.max.total) +
         ". A drawing goes there only when you press Keep a copy in my locker, and only your sketchbook login can reach it.";
     }
+    var pn = $("postNote");
+    pn.hidden = !(PO && pub && ajIn && who === "mine");
+    if (!pn.hidden) {
+      pn.textContent = "You're signed in, AJ. Each studio drawing here has two switches: On AJ's timeline and On the main feed (the front page). " +
+        "Switch one on and EVERYONE can see that drawing. Switch both off and it comes down. " + pub.items.length + " of " + pub.max.count + " are public now.";
+    }
     $("orderBtn").hidden = entries.length < 2;
     if (!entries.length) {
       list.appendChild(QA.el("p", { class: "empty", text: who === "aj"
@@ -223,8 +240,11 @@
         e.notes.forEach(function (n) { dl.appendChild(QA.el("dt", { text: n[0] })); dl.appendChild(QA.el("dd", { text: n[1] })); });
         body.appendChild(dl);
       }
+      var up = canPost(e) ? isPub[e.local] : null, stale = !!(up && e.updated > up.updated);
+      if (canPost(e)) body.appendChild(postRow(e, up, stale));
       var acts = actsFor(e);
       if (acts) body.appendChild(acts);
+      if (up) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag pub", text: stale ? "Public: an older copy" : "Public" }));
       if (e.hidden) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Hidden: only you can see it" }));
       if (e.snap) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Older version" }));
       var kept = who === "mine" && e.local && !e.snap && e.kind === "studio" ? inBox[e.local] : null;
@@ -263,7 +283,8 @@
         }
         del.disabled = true;
         (e.kind === "paper" ? PP.store : QA.store).remove(e.local).then(function () {
-          QA.toast(inBox[e.local] && e.kind === "studio" ? "Deleted from this device. The copy in your locker is still there." : "Deleted from this device.");
+          var stays = e.kind === "studio" && !e.snap ? [isPub[e.local] ? "Its public copy is still on show: take it down on your sign-in page." : "", inBox[e.local] ? "The copy in your locker is still there." : ""].join(" ").trim() : "";
+          QA.toast("Deleted from this device." + (stays ? " " + stays : ""));
           refresh();
         }, function () { del.disabled = false; QA.toast("That didn't work. Try again."); });
       });
@@ -367,6 +388,66 @@
     return QA.el("div", { class: "tl-pic" }, [a, tools]);
   }
 
+  // ---------- AJ chooses what is public: a drawing goes on show only by one of these taps ----------
+  function postTrouble(r) {
+    if (r.status === 401) { ajIn = false; setPub(null); cache.aj = null; refresh(); return "You've been signed out. Sign in again to choose what is public."; }
+    if (r.status === 413 || r.error === "big") return "This drawing is too big to put on show. The most is " + mb(PO.ONE) + " for one drawing.";
+    if (r.error === "full") return "There are " + (pub ? pub.max.count : 200) + " public drawings already. Take one down first.";
+    if (r.error === "drawing") return "The site couldn't read this drawing, so it wasn't put on show.";
+    if (r.error === "gone") return "That drawing isn't public any more.";
+    if (r.status === 0) return "The site can't be reached. Check the internet and try again.";
+    return "That didn't work. Try again in a moment.";
+  }
+  function postDone(r, good, undo) {
+    if (r.ok) {
+      setPub(r.post); cache.aj = null; QA.shelfAgain();
+      QA.toast(good); refresh();
+      return;
+    }
+    if (undo) undo();
+    QA.toast(postTrouble(r));
+  }
+  // The one place a drawing is sent to be public: a first switch going on, or "Show the newer one".
+  function sendPublic(e, on, good, undo) {
+    QA.store.get(e.local).then(function (doc) {
+      return QA.isDoc(doc) ? PO.put(doc, on, e.day) : { status: 400, error: "drawing" };
+    }, function () { return { status: 400, error: "drawing" }; }).then(function (r) { postDone(r, good, undo); });
+  }
+  function postRow(e, up, stale) {
+    var row = QA.el("div", { class: "tl-pub" }), now = { timeline: !!(up && up.on.timeline), feed: !!(up && up.on.feed) };
+    var all = [];
+    function busy(on) { all.forEach(function (b) { b.disabled = on; }); }
+    [["timeline", "On AJ's timeline"], ["feed", "On the main feed"]].forEach(function (place) {
+      var key = place[0];
+      var sw = QA.el("button", { class: "sw", type: "button", role: "switch", "aria-checked": now[key] ? "true" : "false" }, [
+        QA.el("span", { class: "sw-track", "aria-hidden": "true" }), QA.el("span", { text: place[1] })
+      ]);
+      sw.addEventListener("click", function () {
+        var want = { timeline: now.timeline, feed: now.feed };
+        want[key] = !want[key];
+        busy(true); sw.setAttribute("aria-checked", want[key] ? "true" : "false");
+        function undo() { busy(false); sw.setAttribute("aria-checked", now[key] ? "true" : "false"); }
+        var where = want.timeline && want.feed ? "on your timeline and the main feed" : want.timeline ? "on your timeline" : "on the main feed";
+        if (!up) { sendPublic(e, want, "It's public now, " + where + "."); return; }
+        if (!want.timeline && !want.feed) {
+          PO.mark(e.local, false, false).then(function (r) { postDone(r, "Taken down. Nobody else can see it now. It is still on this device.", undo); });
+          return;
+        }
+        PO.mark(e.local, want.timeline, want.feed).then(function (r) { postDone(r, "It now shows " + where + ".", undo); });
+      });
+      all.push(sw); row.appendChild(sw);
+    });
+    if (stale) {
+      var newer = QA.el("button", { class: "btn small", type: "button", text: "Show the newer one" });
+      newer.addEventListener("click", function () {
+        busy(true); newer.textContent = "Sending";
+        sendPublic(e, now, "The newer one is public now.", function () { busy(false); newer.textContent = "Show the newer one"; });
+      });
+      all.push(newer); row.appendChild(newer);
+    }
+    return row;
+  }
+
   // ---------- the locker: a copy of a drawing goes to the server only by one of these taps ----------
   function lockerTrouble(r) {
     if (r.status === 401) { setBox(null); refresh(); return "Your sketchbook is signed out on this device. Sign in again on the sketchbook login page."; }
@@ -429,7 +510,11 @@
   // Only a device that has signed in before asks the server whether AJ is signed in. Everyone else just reads the lists.
   // The same goes for the locker: only a device that has signed in to a sketchbook asks what is in it.
   var asks = [];
-  if (AJ && AJ.remembered()) asks.push(AJ.state().then(function (s) { ajIn = !!(s.ok && s.signedIn); }));
+  // And only a device that is signed in as AJ asks what is public and where.
+  if (AJ && AJ.remembered()) asks.push(AJ.state().then(function (s) {
+    ajIn = !!(s.ok && s.signedIn);
+    if (ajIn && PO) return PO.list().then(function (r) { setPub(r.ok ? r.post : null); });
+  }));
   if (LK && LK.remembered()) asks.push(LK.box().then(function (r) { setBox(r.ok ? r.box : null); }));
   Promise.all(asks).then(refresh, refresh);
   // Coming back from the studio with the Back button: show the list as it is now.

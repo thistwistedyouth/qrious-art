@@ -103,8 +103,11 @@ found="$(scan -il 'api\.anthropic\.com|api\.openai\.com|generativelanguage\.goog
 found="$(scan -il 'checkout|stripe|paypal|pay now|add to (cart|basket)|card number' public 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "Nothing is sold." || say "A payment word is in: $found"
 
-# Nobody but AJ and Clive puts words or pictures in front of other people yet: no server code, no forms that send.
+# Nobody but AJ and Clive puts words or pictures in front of other people: no server code, no forms that send.
 # The one exception, with Clive's yes (8 Dec 2026): AJ's sign-in, public/api/aj.php, and the one script that talks to it, public/js/aj.js.
+# Reworded on 8 Dec 2026 (the run aj-public, Clive: "Yes to all"; docs/ideas/aj-public.md): AJ, signed in, may put her own
+# studio drawings in front of other people by a tap on "My timeline". It goes through those same two files, and the
+# checks further down hold it to one tap in one place, to studio drawings, and to the limits agreed.
 found="$(find public \( -name '*.php' -o -name '*.cgi' -o -name '*.py' -o -name '*.phtml' -o -name '*.pl' \) ! -path public/api/aj.php | tr '\n' ' ')"
 [ -z "$found" ] && ok "No server code apart from AJ's sign-in." || say "Server code is in public/: $found That needs Clive's yes and the SAFE rules first."
 found="$(scan -il '<form[^>]*action=|method="post"|XMLHttpRequest|sendBeacon|new WebSocket|fetch\([^)]*(POST|PUT)|method: *"(POST|PUT)"' public 2>/dev/null | grep -v '^public/js/aj\.js$' | grep -v '^public/api/aj\.php$' | tr '\n' ' ')"
@@ -134,6 +137,26 @@ found="$(grep -lE 'locker\.get|locker-get' public/*.html public/js/*.js 2>/dev/n
 [ -z "$found" ] && ok "Only the sign-in's one script asks for a drawing back from a locker." || say "A drawing is asked back from the locker in: $found Only public/js/aj.js may ask."
 found="$(grep -lE 'LK\.get\(' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/locker\.js$' | tr '\n' ' ')"
 [ -z "$found" ] && [ "$(grep -c 'LK\.get(' public/js/locker.js)" = "1" ] && ok "A drawing comes down from a locker in one place only, the tap on Bring to this device." || say "public/js/locker.js must call LK.get in exactly one place (the tap on Bring to this device), and no other script may: $found"
+
+# AJ chooses what is public (8 Dec 2026, the run aj-public): a drawing is put on show from one place only, a tap on
+# one of AJ's switches on "My timeline", and only AJ's sign-in may. No other page or script may send one.
+found="$(grep -lE 'post\.put|postPut|post-put|PO\.put' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && ok "A drawing is put on show from one place only, AJ's switches on My timeline." || say "A drawing is put on show from: $found Only AJ's switches on My timeline may do that."
+[ "$(grep -c 'PO\.put(' public/js/timeline.js)" = "1" ] && ok "My timeline puts a drawing on show in one place only, inside a tap." || say "public/js/timeline.js must call PO.put in exactly one place (sendPublic, reached only by a tap)."
+if [ -f public/api/aj.php ]; then
+  grep -q '^const POST_ONE = 3145728;' public/api/aj.php && grep -q '^const POST_COUNT = 200;' public/api/aj.php \
+    && ok "The limits on what AJ puts on show are as Clive agreed: 3 MB a drawing, 200 public drawings." \
+    || say "The limits on what AJ puts on show were changed (public/api/aj.php). They are 3 MB a drawing and 200 public drawings: ask Clive first."
+  # Every question that changes what is public asks for AJ's sign-in first, and looks a drawing over with the locker's own check.
+  [ "$(grep -A1 -E "^    case 'post-(put|mark|take)':" public/api/aj.php | grep -c "if (!signedIn()) out(401")" = "3" ] \
+    && grep -A2 "if (\$a === 'post-list')" public/api/aj.php | grep -q "if (!signedIn()) out(401" \
+    && grep -A6 "^    case 'post-put':" public/api/aj.php | grep -q 'lockerDrawing(\$raw)' \
+    && ok "Only AJ's sign-in can put a drawing on show, change where it shows, take it down or read her list, and only a studio drawing goes up." \
+    || say "A post question in public/api/aj.php no longer asks for AJ's sign-in first, or no longer checks the drawing (lockerDrawing): ask Clive first."
+  grep -q "'shelf_' . \$id . '.json'" public/api/aj.php && ! grep -qE "postDir\(\) \. '[^']*' \. \\\$(in|_GET|_POST|_REQUEST|_FILES)" public/api/aj.php \
+    && ok "The server chooses the name of every file on the shelf itself." \
+    || say "A file name on the shelf must be made by the server from the drawing's id (public/api/aj.php): ask Clive first."
+fi
 
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
 found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'locker-book*' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"

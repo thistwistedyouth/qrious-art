@@ -14,6 +14,11 @@
  * its own locker. A drawing is fetched only by QA.aj.locker.get, and only the button "Bring to this device" on
  * the login page calls it (tools/check.sh fails on any other). Nothing is ever fetched by itself.
  *
+ * AJ chooses what is public (8 Dec 2026, behind the switch `post`; docs/ideas/aj-public.md): signed in as AJ,
+ * QA.aj.post puts one of her studio drawings on show, changes where it shows, takes it down and lists what is
+ * public. A drawing is put on show only by QA.aj.post.put, and only the switches on "My timeline" call it
+ * (tools/check.sh fails on any other). Nothing is ever put on show by itself.
+ *
  * The button only shows on a device that has opened the sign-in page (signin.html) once. That is not the lock,
  * only tidiness, so visitors are not offered a sign-in that is not for them. The lock is her password,
  * checked on the server.
@@ -144,6 +149,41 @@
     return ask("locker-put", doc).then(boxNorm);
   }
 
+  // ---------- AJ chooses what is public (8 Dec 2026, behind the switch `post`) ----------
+  // The server answers each of these with AJ's list of what is public: the cards only, never a drawing.
+  var POST_ONE = 3145728;   // one drawing: 3 MB at most
+  function postNorm(j) {
+    var b = j && j.post;
+    if (!j || j.ok !== true || !b || !Array.isArray(b.items)) { j = j || {}; j.ok = false; return j; }
+    var max = b.max || {};
+    j.post = {
+      items: b.items.filter(function (it) { return it && typeof it.id === "string" && typeof it.file === "string"; }).map(function (it) {
+        var on = it.on || {};
+        return { id: it.id, file: it.file, title: String(it.title || "Untitled"), day: String(it.day || ""),
+          on: { timeline: on.timeline === true, feed: on.feed === true },
+          updated: Number(it.updated) || 0, up: Number(it.up) || 0 };
+      }),
+      max: { one: Number(max.one) || POST_ONE, count: Number(max.count) || 0 }
+    };
+    return j;
+  }
+  function postList() {
+    return fetch(API + "?a=post-list", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return postNorm(j); });
+    }, function () { return { ok: false, status: 0, error: "offline" }; });
+  }
+  // Puts one drawing on show. on is {timeline, feed}; day is the day it was drawn, as the page shows it.
+  // Too big a drawing is turned away here, before anything is sent.
+  function postPut(doc, on, day) {
+    var size, where = [];
+    if (on && on.timeline) where.push("timeline");
+    if (on && on.feed) where.push("feed");
+    if (!where.length) return Promise.resolve({ ok: false, status: 400, error: "on" });
+    try { size = new Blob([JSON.stringify(doc)]).size; } catch (e) { return Promise.resolve({ ok: false, status: 400, error: "drawing" }); }
+    if (size > POST_ONE) return Promise.resolve({ ok: false, status: 413, error: "big" });
+    return ask("post-put&on=" + where.join(",") + (/^\d{4}-\d{2}-\d{2}$/.test(day || "") ? "&day=" + day : ""), doc).then(postNorm);
+  }
+
   // ---------- the button in the header ----------
   var button = null;
   function paintButton() {
@@ -192,6 +232,14 @@
       get: function (id) { return ask("locker-get", { id: id }); },
       take: function (id) { return ask("locker-take", { id: id }).then(boxNorm); },
       setInvite: function (word) { return ask("invite", { word: word }); }   // AJ's sign-in only
+    },
+    // AJ chooses what is public (AJ's sign-in only). Each answers with the list as `post`.
+    post: {
+      ONE: POST_ONE,
+      list: postList,
+      put: postPut,
+      mark: function (id, timeline, feed) { return ask("post-mark", { id: id, timeline: !!timeline, feed: !!feed }).then(postNorm); },
+      take: function (id) { return ask("post-take", { id: id }).then(postNorm); }
     }
   };
 })();

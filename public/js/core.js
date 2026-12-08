@@ -71,6 +71,8 @@
     if (!shelfP) shelfP = getList("shelf/index.json").then(function (j) { return j && typeof j === "object" ? j : {}; }, function () { return {}; });
     return shelfP;
   };
+  // After AJ changes what is public, the next read asks the server for the shelf's list afresh.
+  QA.shelfAgain = function () { shelfP = null; };
   // AJ's published pieces in one folder ("art" or "paper"): the shelf's first, then the project's.
   QA.published = function (folder) {
     var own = getList(folder + "/index.json").then(function (j) { return j && Array.isArray(j.pieces) ? j.pieces : []; }, function () { return []; });
