@@ -6,6 +6,9 @@ LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the
 ## AJ's sign-in: LIVE since 8 Dec 2026 (switch `signin`)
 Clive said "Yes, go live". A sign-in for AJ only (`signin.html`), her button in the header, and Hide and Show again on her timeline; Delete on "My timeline" for anyone. It is the first code that runs on the server (`public/api/aj.php`). Straight after the upload Clive opens https://qriousart.com/signin.html on AJ's tablet and chooses her password with her. If that page asks to SIGN IN instead of to choose a password, somebody got there first: stop and ask a session (the README says how to reset).
 
+## Waiting for Clive's yes: Make a wish (branch `wishes`, 8 Dec 2026)
+Built and tried in a test browser and against a test server, NOT live. A "Make a wish" button on every page; a wish needs AJ's friend word, which she sets on her sign-in page; every hour GitHub turns waiting wishes into to-do cards in Clive's private project `qrious-art-wishes`. Before it is useful Clive does the four steps in the README ("How a wish reaches Clive"): the private project, the key, the key in the locked settings. Until the key is in, wishes wait safely on the server. Until AJ sets a friend word, no wish can be sent.
+
 ## Next
 1. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
 
@@ -74,7 +77,13 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - The test drawings and test files were removed again.
 - After the go-live on 8 Dec 2026: the upload's own check said "AJ's sign-in answers" (20i runs PHP), the live `api/aj.php?a=state` answered with no password chosen yet, and the server refused to hand out `api/.htaccess`. The upload's last step reads `api/aj.php?a=ping` every time and warns if the server ever shows the code instead of running it.
 
+## Tried on 8 Dec 2026 (Make a wish)
+- In a test browser on PHP's own server: AJ set a friend word and wishes opened; a visitor saw "Make a wish" but no sign-in button; a wrong word, a web address and an @name were each refused with a plain message; the right word in other capitals and spacing worked; a three-line wish with backticks went through; a robot filling the hidden box was thanked and nothing was kept; the visitor had no cookie; an empty word closed wishes, and a wish was then refused.
+- The collector (`tools/collect-wishes.sh`) against a test FTP server, making no real cards: both wishes became cards with the right words, were deleted from the server, a second run found nothing, and a missing wish folder was "No wishes waiting".
+- NOT tried: the real 20i FTP and a real card in GitHub. The first hourly run after the key goes in is that test: its log says how many cards it made.
+
 ## Known issues
+- GitHub pauses an hourly job in a public project after 60 days with no saves. If wishes stop arriving, open the Actions tab, choose "Collect wishes" and press "Enable workflow".
 - AJ'S PASSWORD IS NOT CHOSEN until Clive opens https://qriousart.com/signin.html. Until then, whoever opens that page first chooses it. Do it straight away.
 - Until AJ hides something, `api/hidden.json` does not exist, so every page's quiet check for it gets a "not found" in the browser's own log. Harmless.
 - A hidden piece can still be opened by a direct link to it, and its file is still in the public project. Hiding is "off the shelves", not secret.

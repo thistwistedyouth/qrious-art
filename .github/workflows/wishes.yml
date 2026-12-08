@@ -1,0 +1,49 @@
+# Collect wishes: every hour, the wishes sent on qriousart.com ("Make a wish") are fetched from the server
+# and each becomes a to-do card in Clive's PRIVATE project on GitHub (tools/collect-wishes.sh says how).
+# Added 8 Dec 2026, Clive's yes.
+#
+# Needs, in this project's locked settings (Settings, Secrets and variables, Actions):
+#   the upload's four FTP settings (already there), and
+#   WISHES_TOKEN: a key that may only write issues in the private project (the README says how to make one).
+# The private project is thistwistedyouth/qrious-art-wishes unless a variable WISHES_REPO says otherwise.
+# Until WISHES_TOKEN is entered, nothing is collected and the wishes wait safely on the server.
+#
+# This project is public, and so is this run's log. The script never prints a wish.
+
+name: Collect wishes
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: wishes
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    env:
+      READY: ${{ secrets.FTP_SERVER != '' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' && secrets.WISHES_TOKEN != '' }}
+    steps:
+      - name: Get the project
+        uses: actions/checkout@v5
+
+      - name: Waiting for the key
+        if: env.READY != 'true'
+        run: echo "::notice title=Wishes not collected::WISHES_TOKEN is not entered yet, so the wishes wait on the server. The README says how to make it."
+
+      - name: Collect the wishes
+        if: env.READY == 'true'
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FTP_FOLDER: ${{ secrets.FTP_FOLDER || 'public_html/' }}
+          GH_TOKEN: ${{ secrets.WISHES_TOKEN }}
+          WISHES_REPO: ${{ vars.WISHES_REPO || 'thistwistedyouth/qrious-art-wishes' }}
+        run: bash tools/collect-wishes.sh

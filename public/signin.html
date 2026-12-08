@@ -77,6 +77,16 @@
         <h2>Hidden pieces</h2>
         <div id="hiddenList"><p class="soft">Looking.</p></div>
       </div>
+      <form class="aj-hidden" id="wordForm" data-switch="wishes" novalidate>
+        <h2>Friend word for wishes</h2>
+        <p class="soft" id="wordState">Looking.</p>
+        <label class="aj-field" for="friendWord">New friend word
+          <span class="aj-pw"><input id="friendWord" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="40">
+          <button class="btn small" type="submit">Save</button></span>
+        </label>
+        <p class="soft aj-hint">Tell it to your friends. Anyone with it can send a wish. Change it any time, and the old one stops working. Leave it empty and save to close wishes.</p>
+        <p class="aj-msg" id="wordMsg" role="alert"></p>
+      </form>
     </div>
 
     <div id="paneOff" hidden>

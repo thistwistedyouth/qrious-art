@@ -26,6 +26,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - The artist's door, his four answers (8 Dec 2026). Posts go straight up with no tick from him: "no is fine can trust" (he first pressed "Yes, my tick first", then wrote this; the later answer stands). "One login". AJ holds the switches: "aj". A door on the site: "ok site please but make as elegant as possible eg a passcode ?"
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
+- "Can we add a request feature button or menu for her and her friends?", then "No, the text goes to GitHub", then "OK" to a private project `qrious-art-wishes` and a friend word (8 Dec 2026): "Make a wish".
 - "Yes, go live": AJ's sign-in went onto qriousart.com on 8 Dec 2026. Asked whether to hold it for the artist's door instead, Clive chose "Go live now anyway".
 - "Can we give AJ a really nice sign-in button?" and "I mean sign into the site", then "OK, go for it": AJ's own sign-in on qriousart.com, so she can look after her timeline (8 Dec 2026). The session offered hide or delete and suggested hide; Clive's "go for it" was read as hide.
 
@@ -103,3 +104,11 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: the server keeps its private files in a folder beside the site's own folder (`qriousart-private`), or in `api/private/` if the server does not allow that, shut to browsers either way. The public list of hidden pieces is `api/hidden.json`, written by the server and never in the project.
 - 8 Dec 2026: "My timeline" got a Delete button on each piece (with "Really delete?"), the same as the sketchbook on the front page. It only touches the visitor's own device.
 - 8 Dec 2026: AJ's sign-in was built on the branch `aj-signin` and went live with Clive's yes. The artist's door, when it is built, replaces its password with the passcode and the tablet's key (`docs/DOOR.md`), and its Hide becomes the door's hide.
+- 8 Dec 2026 (Make a wish): the button is called "Make a wish", sits in the header of every page with the site's header, and is there for every visitor. Without the friend word a wish cannot be sent.
+- 8 Dec 2026: the friend word is chosen by AJ on her sign-in page, 3 to 40 letters, with capitals and extra spaces not counting. Saving an empty word closes wishes. Changing it stops the old one working. Wishes start closed until the first word is set.
+- 8 Dec 2026: a wish is 3 to 300 characters, with no web addresses and no @names, so nobody can pass on a link or an account name. The box asks people not to write their name, school or where they live.
+- 8 Dec 2026: 30 wishes an hour across the whole site, 200 waiting at most, and ten wrong friend words in 15 minutes rest the wish box for 15 minutes. A hidden box that only robots fill in is thanked and thrown away.
+- 8 Dec 2026: the wishes wait in `api/private/wishes/` inside the site's folder (shut to browsers), so GitHub can collect them with the upload's own login. The server holds no GitHub key.
+- 8 Dec 2026: a card's text sits in a plain text box, with backticks swapped and @ written as (at) in the title, so a wish cannot format the card or call anyone on GitHub.
+- 8 Dec 2026: wishes go to Clive only, not to AJ's sign-in page, so nothing unkind reaches her unseen. Clive shares them with her.
+- 8 Dec 2026: Make a wish was built on the branch `wishes` and waits for Clive's yes before it goes onto the live site.

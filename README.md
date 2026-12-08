@@ -33,6 +33,7 @@ It is a plain website: no build step, no sign-up, no server code. The site is th
 | `public/signin.html` + `js/signin.js` | AJ's sign-in page: choosing her password the first time, signing in and out, her hidden pieces |
 | `public/js/aj.js` | AJ's sign-in button in the header, the list of hidden pieces every page reads, and the only script that talks to the server |
 | `public/api/aj.php` | The only code that runs on the server: AJ's password, her sign-in and her hidden pieces. It says at the top what it keeps and how to reset a forgotten password |
+| `tools/collect-wishes.sh` + `.github/workflows/wishes.yml` | Every hour: the wishes waiting on the server become to-do cards in the private project `qrious-art-wishes` |
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
 | `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
@@ -96,9 +97,21 @@ Nothing is deleted: the file stays in `public/art` or `public/paper`. To take a 
 
 A forgotten password: in 20i's File Manager, open the folder `qriousart-private` beside the site's folder (or `api/private` inside it) and delete `password.php` and `signins.php`. The sign-in page then asks for a new password. Hidden pieces stay hidden.
 
+## How a wish reaches Clive
+
+AJ and her friends press **Make a wish** at the top of the site, write their wish and type AJ's friend word. AJ chooses the friend word on her sign-in page (and can change it, or leave it empty to close wishes). Every hour GitHub collects the new wishes and makes a to-do card for each in the private project `qrious-art-wishes`, under its **Issues** tab. Nothing is shown on the site.
+
+Setting it up, once (Clive):
+1. Make the private project: open https://github.com/new, type `qrious-art-wishes` as the name, choose **Private**, tick **Add a README file**, press **Create repository**.
+2. Make the key: open https://github.com/settings/personal-access-tokens/new. Name: `QriousArt wishes`. Expiration: the longest it offers. Under **Repository access** choose **Only select repositories** and pick `qrious-art-wishes`. Under **Permissions**, **Repository permissions**, set **Issues** to **Read and write**. Press **Generate token** and copy it. Do not paste it anywhere else.
+3. Put the key in this project's locked settings: open https://github.com/thistwistedyouth/qrious-art/settings/secrets/actions/new. Name: `WISHES_TOKEN`. Secret: paste. Press **Add secret**.
+4. To try it at once instead of waiting for the hour: https://github.com/thistwistedyouth/qrious-art/actions/workflows/wishes.yml, **Run workflow**.
+
+When the key runs out, the collection says so in the Actions tab and the wishes wait on the server; make a new key the same way and replace `WISHES_TOKEN`.
+
 ## Turning a part off
 
-Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home. Set `signin` to `false` and AJ's button and the sign-in page go away; pieces she has hidden stay hidden. Set `doodles` to `false` and the doodle desk and the doodle trail brush go away, and the egg goes back to its picture. Drawings already made with the doodle trail still replay.
+Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home. Set `wishes` to `false` and the Make a wish button goes away. Set `signin` to `false` and AJ's button and the sign-in page go away; pieces she has hidden stay hidden. Set `doodles` to `false` and the doodle desk and the doodle trail brush go away, and the egg goes back to its picture. Drawings already made with the doodle trail still replay.
 
 ## The egg
 

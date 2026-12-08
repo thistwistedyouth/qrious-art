@@ -9,6 +9,8 @@
  *   POST ?a=signout  sign out on this device
  *   POST ?a=hide     hide one of AJ's published pieces (signed in only)
  *   POST ?a=show     show it again (signed in only)
+ *   POST ?a=friendword  set or change the friend word for wishes (signed in only); an empty word closes wishes
+ *   POST ?a=wish     anyone who knows the friend word sends a wish (8 Dec 2026, Clive's yes)
  *
  * There is one account, AJ's. Nobody can sign up. A visitor never gets a cookie: only signing in sets one,
  * and the browser only ever sends it back to this folder (api/), never to the pages.
@@ -24,6 +26,16 @@
  * It also writes one public file beside this one, hidden.json: the list every visitor's page reads, so a
  * hidden piece is left out for everyone. That file is the server's own and is never in the project.
  *
+ *
+ * WISHES. A wish is a sentence or two from AJ or a friend: what QriousArt should have next. It needs the friend
+ * word, which AJ chooses and tells her friends. Nothing about the sender is asked or kept: no name, no address,
+ * no cookie, not even where it came from. Each wish waits as its own file in api/private/wishes/ (shut to
+ * browsers), until GitHub collects it every hour (.github/workflows/wishes.yml, by the upload's own login),
+ * turns it into a to-do card in Clive's PRIVATE project qrious-art-wishes, and deletes it here.
+ * A wish is never shown on the site and never goes into this public project.
+ * Limits: 3 to 300 characters, no web addresses, 30 wishes an hour across the whole site, 200 waiting at most,
+ * and ten wrong friend words in 15 minutes rest the wish box for 15 minutes.
+ *
  * A forgotten password: in 20i's File Manager, delete password.php and signins.php from the private folder.
  * The next visit to the sign-in page asks for a new password. Hidden pieces stay hidden.
  */
@@ -37,6 +49,11 @@ const MIN_LEN = 8;      // the shortest password
 const MAX_LEN = 200;
 const KINDS = ['art', 'paper'];
 const MAX_HIDDEN = 1000;
+const WISH_MIN = 3;
+const WISH_MAX = 300;
+const WISHES_AN_HOUR = 30;
+const WISHES_WAITING = 200;
+const WORD_TRIES = 10;  // wrong friend words before the wish box rests
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -200,13 +217,53 @@ function saveHidden(array $h): void
     if (!putFile(__DIR__ . '/hidden.json', json_encode($h, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n")) out(500, ['error' => 'store']);
 }
 
+// ---------------------------------------------------------------- wishes
+// Always inside the site's folder, at api/private/wishes/, so GitHub can collect them with the upload's login.
+function outbox(): string
+{
+    $dir = __DIR__ . '/private/wishes';
+    if (!is_dir($dir)) @mkdir($dir, 0700, true);
+    if (!is_file(__DIR__ . '/private/.htaccess')) @file_put_contents(__DIR__ . '/private/.htaccess', "Require all denied\n");
+    if (!is_dir($dir) || !is_writable($dir)) out(500, ['error' => 'store']);
+    return $dir;
+}
+
+function hasFriendWord(): bool
+{
+    $w = readData('friendword', null);
+    return is_array($w) && isset($w['hash']) && is_string($w['hash']) && $w['hash'] !== '';
+}
+
+function normWord($w): string
+{
+    if (!is_string($w)) return '';
+    $w = preg_replace('/\s+/u', ' ', trim($w));
+    return function_exists('mb_strtolower') ? mb_strtolower((string) $w, 'UTF-8') : strtolower((string) $w);
+}
+
+function cleanWish($t): string
+{
+    if (!is_string($t) || !preg_match('//u', $t)) return '';
+    $t = preg_replace('/[\x{0000}-\x{0009}\x{000B}-\x{001F}\x{007F}\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}]/u', '', $t);
+    $t = preg_replace('/[ \t]+/u', ' ', (string) $t);
+    $t = preg_replace('/\n{3,}/u', "\n\n", (string) $t);
+    return trim((string) $t);
+}
+
+function recentTimes(string $name, int $within): array
+{
+    $all = readData($name, []);
+    $since = time() - $within;
+    return array_values(array_filter(is_array($all) ? $all : [], function ($t) use ($since) { return is_int($t) && $t > $since; }));
+}
+
 // ---------------------------------------------------------------- the questions
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
 
 if ($method === 'GET' || $method === 'HEAD') {
     if ($a === 'ping') out(200, ['ok' => true, 'app' => 'qriousart']);
-    if ($a === 'state') out(200, ['ok' => true, 'ready' => hasPassword(), 'signedIn' => signedIn(), 'hidden' => hiddenList()]);
+    if ($a === 'state') out(200, ['ok' => true, 'ready' => hasPassword(), 'signedIn' => signedIn(), 'hidden' => hiddenList(), 'wishes' => hasFriendWord()]);
     out(404, ['error' => 'unknown']);
 }
 if ($method !== 'POST') out(405, ['error' => 'method']);
@@ -286,5 +343,42 @@ switch ($a) {
         }
         saveHidden($h);
         out(200, ['ok' => true, 'hidden' => $h]);
+
+    case 'friendword':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $w = normWord($in['word'] ?? '');
+        if ($w === '') {
+            @unlink(privateDir() . '/friendword.php');
+            out(200, ['ok' => true, 'wishes' => false]);
+        }
+        if (length($w) < 3 || length($w) > 40) out(400, ['error' => 'length']);
+        writeData('friendword', ['hash' => password_hash($w, PASSWORD_DEFAULT), 'set' => time()]);
+        writeData('wordtries', []);
+        out(200, ['ok' => true, 'wishes' => true]);
+
+    case 'wish':
+        // A box that people cannot see but robots fill in. If it has anything in it, say thank you and keep nothing.
+        if (isset($in['website']) && $in['website'] !== '') out(200, ['ok' => true]);
+        if (!hasFriendWord()) out(409, ['error' => 'closed']);
+        $tries = recentTimes('wordtries', PAUSE);
+        if (count($tries) >= WORD_TRIES) out(429, ['error' => 'resting', 'wait' => max(1, min($tries) + PAUSE - time())]);
+        $saved = readData('friendword', []);
+        if (!password_verify(normWord($in['word'] ?? ''), (string) $saved['hash'])) {
+            $tries[] = time();
+            writeData('wordtries', $tries);
+            sleep(1);
+            out(401, ['error' => 'word']);
+        }
+        $text = cleanWish($in['text'] ?? '');
+        if (length($text) < WISH_MIN || length($text) > WISH_MAX) out(400, ['error' => 'length', 'min' => WISH_MIN, 'max' => WISH_MAX]);
+        if (preg_match('~(https?:|www\.|\b[a-z0-9-]+\.(com|net|org|uk|io|co|me|xyz|ly|gg|app|dev|info|biz|tv)\b|@[a-z0-9_-]{2,})~i', $text)) out(400, ['error' => 'link']);
+        $times = recentTimes('wishtimes', 3600);
+        $waiting = glob(outbox() . '/*.php') ?: [];
+        if (count($times) >= WISHES_AN_HOUR || count($waiting) >= WISHES_WAITING) out(429, ['error' => 'busy']);
+        $name = gmdate('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.php';
+        if (!putFile(outbox() . '/' . $name, "<?php http_response_code(404); exit; ?>\n" . json_encode(['at' => time(), 'text' => $text], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))) out(500, ['error' => 'store']);
+        $times[] = time();
+        writeData('wishtimes', $times);
+        out(200, ['ok' => true]);
 }
 out(404, ['error' => 'unknown']);

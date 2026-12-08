@@ -60,6 +60,11 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - The first SAFE part, and the first server code: `public/api/aj.php`. It is a first stone for step 7 below, but only AJ's account exists.
 - Also: Delete on each piece of "My timeline", for anyone, on their own device.
 
+## Built: Make a wish (8 Dec 2026, behind the switch `wishes`)
+- A "Make a wish" button on every page for AJ and her friends: a wish of up to 300 characters, sent with AJ's friend word. She sets the word on her sign-in page.
+- Every hour GitHub turns waiting wishes into to-do cards in Clive's private project `qrious-art-wishes`. Nothing is shown on the site.
+- The first time a visitor sends words to the server: a SAFE part.
+
 ## Next, in this order
 1. (done, above)
 2. (done, above, apart from sticker reactions)

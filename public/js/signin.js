@@ -78,7 +78,32 @@
     show("paneDone");
     if (fresh) cheer();
     listHidden();
+    QA.aj.state(true).then(function (s) { wordState(s.wishes); });
   }
+
+  // ---------- the friend word for wishes ----------
+  function wordState(open) {
+    $("wordState").textContent = open
+      ? "Wishes are open. Your friends need the friend word to send one."
+      : "Wishes are closed: no friend word is set yet.";
+  }
+  $("wordForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var w = $("friendWord").value.trim(), form = this;
+    if (w && w.length < 3) { say("wordMsg", "A friend word needs at least 3 letters."); return; }
+    busy(form, true); say("wordMsg", "");
+    QA.aj.setFriendWord(w).then(function (r) {
+      busy(form, false);
+      if (r.ok) {
+        $("friendWord").value = "";
+        wordState(r.wishes);
+        QA.toast(r.wishes ? "Friend word saved. Wishes are open." : "Wishes are closed.");
+        return;
+      }
+      if (r.status === 401) { QA.toast("You've been signed out. Sign in again."); show("paneIn"); return; }
+      say("wordMsg", r.error === "length" ? "A friend word is 3 to 40 letters." : "That didn't work. Try again in a moment.");
+    });
+  });
 
   function listHidden() {
     var box = $("hiddenList");
