@@ -1,5 +1,7 @@
 /* QriousArt: AJ's sign-in page. The first time, it asks for her password to be chosen. After that it signs
- * her in, shows what she has hidden, and signs her out. The talking to the server is in js/aj.js. */
+ * her in, shows what she has hidden, and signs her out. The talking to the server is in js/aj.js.
+ * Added 8 Dec 2026 (the switch `post`): the list "What is public", every drawing AJ has put on show from
+ * "My timeline", where it shows and the day it went up, each with Take down. Nothing is put on show from here. */
 (function () {
   "use strict";
   var QA = window.QA;
@@ -79,6 +81,52 @@
     if (fresh) cheer();
     listHidden();
     paintInvite();
+    listPublic();
+  }
+
+  // ---------- what is public (the switch `post`) ----------
+  var PO = QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;
+  function whereWords(on) { return on.timeline && on.feed ? "On your timeline and the main feed" : on.timeline ? "On your timeline" : on.feed ? "On the main feed" : "Nowhere"; }
+  function paintPublic(post) {
+    var box = $("postList");
+    box.textContent = "";
+    if (!post.items.length) { box.appendChild(QA.el("p", { class: "soft", text: "Nothing is public yet. Switch a drawing on from My timeline and it will be listed here." })); return; }
+    var ul = QA.el("ul", { class: "aj-list" });
+    post.items.forEach(function (it) {
+      var take = QA.el("button", { class: "btn small", type: "button", text: "Take down" }), armed = false;
+      take.addEventListener("click", function () {
+        if (!armed) {
+          armed = true; take.textContent = "Really take it down?"; take.classList.add("danger");
+          setTimeout(function () { armed = false; take.textContent = "Take down"; take.classList.remove("danger"); }, 4000);
+          return;
+        }
+        take.disabled = true;
+        PO.take(it.id).then(function (r) {
+          if (r.ok) { QA.shelfAgain(); QA.toast("“" + it.title + "” is taken down. Nobody else can see it now."); paintPublic(r.post); listHidden(); return; }
+          take.disabled = false;
+          if (r.status === 401) { QA.toast("You've been signed out. Sign in again."); show("paneIn"); return; }
+          QA.toast(r.status === 0 ? "The site can't be reached. Check the internet and try again." : "That didn't work. Try again in a moment.");
+        });
+      });
+      ul.appendChild(QA.el("li", null, [
+        QA.el("span", { class: "aj-name" }, [
+          QA.el("a", { href: "replay.html?art=" + encodeURIComponent(it.file), text: it.title }),
+          QA.el("span", { class: "soft aj-sub", text: whereWords(it.on) + (it.up ? ". Went up on " + QA.fmtDate(it.up * 1000) : "") })
+        ]),
+        take
+      ]));
+    });
+    box.appendChild(ul);
+    box.appendChild(QA.el("p", { class: "soft aj-hint", text: post.items.length + " of " + post.max.count + " public drawings." }));
+  }
+  function listPublic() {
+    $("postBox").hidden = $("postHow").hidden = !PO;
+    if (!PO) return;
+    PO.list().then(function (r) {
+      if (r.ok) { paintPublic(r.post); return; }
+      $("postList").textContent = "";
+      $("postList").appendChild(QA.el("p", { class: "soft", text: r.status === 401 ? "Sign in again to see what is public." : "The list isn't answering just now. Try again in a little while." }));
+    });
   }
 
   // ---------- the sketchbook login's invite word (the switch `locker`) ----------

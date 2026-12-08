@@ -69,10 +69,16 @@
     <div id="paneDone" hidden>
       <h1>Hi AJ</h1>
       <p class="soft">You're signed in on this device. On your timeline, each of your pieces now has a <strong>Hide</strong> button. Hidden pieces stay safe and can come back any time.</p>
+      <p class="soft" id="postHow" hidden>On <strong>My timeline</strong>, each studio drawing has two switches: <strong>On AJ's timeline</strong> and <strong>On the main feed</strong>. Switch one on and everyone can see that drawing.</p>
       <p class="aj-acts">
         <a class="btn primary" href="timeline.html" data-switch="paper">Go to my timeline</a>
         <button class="btn" id="outBtn" type="button">Sign out</button>
       </p>
+      <div class="aj-hidden" id="postBox" hidden>
+        <h2>What is public</h2>
+        <p class="soft aj-hint">Every drawing you have put on show from "My timeline". Anyone can see these. Take down removes one from the site; the drawing stays on the device it was drawn on.</p>
+        <div id="postList"><p class="soft">Looking.</p></div>
+      </div>
       <div class="aj-hidden">
         <h2>Hidden pieces</h2>
         <div id="hiddenList"><p class="soft">Looking.</p></div>

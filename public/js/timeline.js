@@ -42,8 +42,8 @@
   function getJson(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
   // AJ's published list for one folder, hidden pieces left out unless she is signed in.
   function publishedList(folder) {
-    if (QA.aj) return QA.aj.published(folder, ajIn);
-    return QA.published(folder);
+    if (QA.aj) return QA.aj.published(folder, ajIn, "timeline");
+    return QA.published(folder, "timeline");
   }
   function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 

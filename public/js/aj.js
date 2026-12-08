@@ -52,8 +52,9 @@
 
   // AJ's published pieces in one folder ("art" or "paper"), with the hidden ones left out.
   // With all = true (AJ signed in) they stay in, each marked hidden: true.
-  function published(folder, all) {
-    var list = QA.published(folder);                              // the project's pieces and the shelf's (js/core.js)
+  // where ("timeline" or "feed") leaves out a shelf piece AJ has not switched on for that place (js/core.js).
+  function published(folder, all, where) {
+    var list = QA.published(folder, where);                              // the project's pieces and the shelf's (js/core.js)
     return Promise.all([list, hidden()]).then(function (r) {
       var gone = r[1][folder] || [];
       return r[0].filter(function (p) { p.hidden = gone.indexOf(p.file) >= 0; return all || !p.hidden; });

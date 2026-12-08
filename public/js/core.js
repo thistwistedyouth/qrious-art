@@ -53,9 +53,10 @@
   });
 
   // ---------- the shelf (leg 1 of docs/DOOR.md, 8 Dec 2026) ----------
-  // What AJ posts through her door will live on the server in shelf/, never in the project, so that an upload
+  // What AJ puts on show lives on the server in shelf/, never in the project, so that an upload
   // from the project cannot touch it. One list, shelf/index.json, says what is on it: {art:[...], paper:[...]},
-  // each line shaped like a line of art/index.json or paper/index.json. Nothing writes to the shelf yet.
+  // each line shaped like a line of art/index.json or paper/index.json. Only AJ's sign-in writes to it
+  // (api/aj.php, the questions that start post). A line carries on: {timeline, feed}: where that drawing shows.
   // A piece on the shelf has a name that starts "shelf_", which no piece in the project may. So a name says
   // where a piece is, and every link to a piece works for both without knowing which it is.
   var SHELF_PIECE = /^shelf_[a-z0-9][a-z0-9._-]{0,150}\.json$/i, SHELF_PIC = /^shelf_[a-z0-9][a-z0-9._-]{0,150}\.jpg$/i;
@@ -74,12 +75,15 @@
   // After AJ changes what is public, the next read asks the server for the shelf's list afresh.
   QA.shelfAgain = function () { shelfP = null; };
   // AJ's published pieces in one folder ("art" or "paper"): the shelf's first, then the project's.
-  QA.published = function (folder) {
+  // where is "timeline" (AJ's timeline) or "feed" (the front page): a shelf piece AJ has not switched on for
+  // that place is left out. With no where, every public piece is given. The project's pieces show everywhere.
+  QA.published = function (folder, where) {
     var own = getList(folder + "/index.json").then(function (j) { return j && Array.isArray(j.pieces) ? j.pieces : []; }, function () { return []; });
     return Promise.all([own, QA.shelf()]).then(function (r) {
       var mine = r[0].filter(function (p) { return p && typeof p.file === "string" && !QA.onShelf(p.file); });
       var up = (Array.isArray(r[1][folder]) ? r[1][folder] : []).filter(function (p) {
-        return p && typeof p === "object" && typeof p.file === "string" && SHELF_PIECE.test(p.file);
+        if (!(p && typeof p === "object" && typeof p.file === "string" && SHELF_PIECE.test(p.file))) return false;
+        return !where || !p.on || typeof p.on !== "object" || p.on[where] === true;
       }).slice(0, 2000).map(function (p) {
         var q = {}, k;
         for (k in p) if (Object.prototype.hasOwnProperty.call(p, k)) q[k] = p[k];

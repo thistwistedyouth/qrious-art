@@ -97,6 +97,16 @@
     heroTimer = setTimeout(function () { page.classList.remove("turn"); playHero(heroIndex + 1); }, 900);
   }
 
+  // The shelf's list does not say whether a drawing carries step cards, so the front page finds out when it
+  // opens the drawing for its small picture, and then lists it under "Draw along" like any other lesson.
+  var lessonTimer = 0;
+  function noteSteps(piece, d) {
+    if (!piece.shelf || Number(piece.steps) > 0 || !Array.isArray(d.steps) || !d.steps.length) return;
+    piece.steps = Math.min(24, d.steps.length);
+    clearTimeout(lessonTimer);
+    lessonTimer = setTimeout(buildLessons, 300);
+  }
+
   function buildGallery() {
     var box = $("gallery");
     box.textContent = "";
@@ -118,6 +128,7 @@
       // Draw the finished picture for the thumbnail, one piece at a time so the page stays smooth.
       setTimeout(function () {
         getDoc(piece).then(function (d) {
+          noteSteps(piece, d);
           var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h });
           P.render(full.getContext("2d"));
           c.width = 400; c.height = Math.round(400 * d.h / d.w);
@@ -162,10 +173,17 @@
     });
   }
 
-  // AJ's published drawings, with any she has hidden left out (js/aj.js).
-  (QA.aj ? QA.aj.published("art") : Promise.reject(new Error("none")))
+  // AJ's published drawings, with any she has hidden left out (js/aj.js). This is the main feed: the project's
+  // pieces, and the drawings AJ has switched on for the feed (the shelf), which come first, newest first.
+  (QA.aj ? QA.aj.published("art", false, "feed") : QA.published("art", "feed"))
     .then(function (list) {
       pieces = list.filter(function (p) { return p && typeof p.file === "string" && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(p.file); });
+      pieces.forEach(function (p) {
+        // A drawing from the shelf carries the day it was drawn, not the words "December 2026".
+        if (!p.date && typeof p.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.day)) {
+          try { p.date = new Date(p.day + "T12:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" }); } catch (e) {}
+        }
+      });
     }, function () { pieces = []; })
     .then(function () {
       buildGallery();
