@@ -130,6 +130,13 @@ With made-up test drawings, passwords and invite words, made by chance and never
 - `tools/check.sh` was shown to fail when another script sends a drawing, and when a limit is changed (both put back).
 - NOT tried: a real tablet; a real long drawing by AJ, so the sizes are still estimates; the live server (how big a send 20i accepts is not known until a made-up drawing is tried there); the switches `edit` and `lockerkeep` set to off; coming back from the studio with the Back button.
 - The test files were removed again.
+- AFTER THE GO-LIVE on 8 Dec 2026, read from the live site and looked at in a browser. Nobody signed in, and nothing was sent to or kept on the server.
+  - The upload's run was green, the front page carried the new save's number, and the live scripts and styles were the same as the ones saved.
+  - On the live "My timeline", with a made-up drawing kept in the test browser only: Edit kept the old one and opened the studio, and the timeline then said "1 piece, 1 older version". No errors. The drawing was removed again.
+  - A visitor's timeline showed no locker buttons and asked the server nothing.
+  - The live server refused: the locker's list, putting a drawing in and taking one out when not signed in (401), a drawing sent without the site's header (403), and a question asking for a drawing back (404, there is none). `api/private/` and `api/.htaccess` still answer 403.
+  - AJ's password is still there (`a=state` says ready) and sign-up is still shut. No page a visitor sees links to the login.
+  - NOT tried live: signing in to a sketchbook and keeping a real drawing. That needs a password, and a session never handles one. That is Clive's to do, and it is the first true test of how big a send 20i accepts.
 
 ## Known issues
 - EDIT: each Edit after a change keeps another older version, and nothing clears them but Delete. A paper piece is big, so its older versions fill a device's space fastest.
