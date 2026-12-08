@@ -134,4 +134,4 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: a drawing on the device is never silently replaced. If the device's one is newer there is no button at all; if the locker's is newer the device's one is kept as an older version first.
 - 8 Dec 2026: bringing a drawing down leaves the copy in the locker, and keeps the drawing's own date, so "My timeline" then says "In my locker" and not "an older copy".
 - 8 Dec 2026: the server looks a drawing over again before handing it back, and refuses anything that is not a studio drawing, even if a file were put in the folder by hand.
-- 8 Dec 2026: leg 3 was built on the branch `claude/qriousart-login-leg-3-be2208`, with a new switch `lockerback`, and waits for Clive's yes before it goes onto the live site.
+- 8 Dec 2026: leg 3 was built on the branch `claude/qriousart-login-leg-3-be2208`, with a new switch `lockerback`, and waited for Clive's yes ("Yes, go live", 8 Dec 2026) before it went onto the live site.

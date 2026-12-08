@@ -72,7 +72,7 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - WHO CAN READ IT: nobody through the site yet. Only that sketchbook's login is told what is in its locker, and can take a drawing out for good. Clive, who keeps the server, can open the files.
 - LEG 3 (a drawing comes down on another device) needs Clive's yes.
 
-## Built, not live: the sketchbook login, leg 3 of 3 (8 Dec 2026, behind the switch `lockerback`)
+## Built: the sketchbook login, leg 3 of 3 (live since 8 Dec 2026, behind the switch `lockerback`)
 The plan in plain words, as Clive asked for it.
 1. WHERE: the login page. On the second device AJ signs in to her sketchbook, and the page already lists what is in her locker. Each drawing gets one button, "Bring to this device".
 2. WHAT A TAP DOES: the page asks the server for that one drawing. The server checks the device is signed in, looks only in that sketchbook's own folder, and hands the drawing back exactly as it was sent. The page puts it in the device's own sketchbook, with its small picture. From then on it is an ordinary drawing on that device: it shows on "My timeline", opens in the studio and replays.
