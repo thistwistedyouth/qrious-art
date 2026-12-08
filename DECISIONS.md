@@ -30,6 +30,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, go live": AJ's sign-in went onto qriousart.com on 8 Dec 2026. Asked whether to hold it for the artist's door instead, Clive chose "Go live now anyway".
 - "Can we give AJ a really nice sign-in button?" and "I mean sign into the site", then "OK, go for it": AJ's own sign-in on qriousart.com, so she can look after her timeline (8 Dec 2026). The session offered hide or delete and suggested hide; Clive's "go for it" was read as hide.
 - The sketchbook login (8 Dec 2026): "Build a login so a sketchbook can follow its owner between devices: a sketchbook name and a password, no email, by invite word only." "Just AJ at first, so nobody can make an account without the invite word, and there is no open sign-up." "I set the invite word myself." "Passwords stored scrambled, a limit on wrong guesses, nothing public, visitors without a login unchanged." Leg 1 of 3 is "sign up, sign in, sign out only". Built on a side line; not a yes to go live.
+- "Yes, go live, this one first": leg 1 of the sketchbook login went onto qriousart.com on 8 Dec 2026, ahead of the two other side lines that change the sign-in's files (`wishes` and `door-leg1`).
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
 The questions are `docs/artist-questions.html`. What she chose:
@@ -116,4 +117,4 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: the login page (`locker.html`) is linked only from AJ's sign-in page, and there is no button for it in the header. A visitor is never offered it. `tools/check.sh` fails if a link is added anywhere else.
 - 8 Dec 2026: the code went into the two files the sign-in already has (`public/api/aj.php`, `public/js/aj.js`) and not into new ones, so the rule "one program on the server, one script that talks to it" was not loosened. It has a second cookie (`qa_locker`) with the same rules as the first.
 - 8 Dec 2026: there is no "forgot my password", because there is no email. The README says how Clive resets it while AJ's is the only login.
-- 8 Dec 2026: leg 1 was built on the branch `claude/qriousart-login-locker-926dd7` and waits for Clive's yes before it goes onto the live site.
+- 8 Dec 2026: leg 1 was built on the branch `claude/qriousart-login-locker-926dd7` and waited for Clive's yes before it went onto the live site.

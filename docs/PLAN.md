@@ -60,7 +60,7 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - The first SAFE part, and the first server code: `public/api/aj.php`. It is a first stone for step 7 below, but only AJ's account exists.
 - Also: Delete on each piece of "My timeline", for anyone, on their own device.
 
-## Built, not live: the sketchbook login, leg 1 of 3 (8 Dec 2026, behind the switch `locker`)
+## Built: the sketchbook login, leg 1 of 3 (8 Dec 2026, behind the switch `locker`)
 - A LOGIN IS A SKETCHBOOK NAME AND A PASSWORD, with no email. It is the start of step 7 below, cut down: by invite word only, and just AJ at first.
 - THE INVITE WORD is set by Clive on AJ's sign-in page. With none set, nobody can sign up. One word makes one login.
 - LEG 1 signs up, in and out on `locker.html`, and nothing more. No drawing leaves a device. Visitors are not offered it and nothing changes for them.
