@@ -58,10 +58,10 @@
 
   // ---------- my doodles (this device) ----------
   DD.mine = function () {
-    try { return DD.cleanList(JSON.parse(localStorage.getItem("qa-doodles") || "[]")); } catch (e) { return []; }
+    try { return DD.cleanList(JSON.parse(localStorage.getItem(window.QA.bookKey("qa-doodles")) || "[]")); } catch (e) { return []; }
   };
   DD.saveMine = function (list) {
-    try { localStorage.setItem("qa-doodles", JSON.stringify(DD.cleanList(list))); return true; } catch (e) { return false; }
+    try { localStorage.setItem(window.QA.bookKey("qa-doodles"), JSON.stringify(DD.cleanList(list))); return true; } catch (e) { return false; }
   };
 
   // ---------- AJ's doodles (the doodles folder) ----------

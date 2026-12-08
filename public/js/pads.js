@@ -323,10 +323,10 @@
       for (k in p.item.keep) line[k] = p.item.keep[k];
       return line;
     });
-    try { localStorage.setItem("qa-pads", JSON.stringify(o)); } catch (e) {}
+    try { localStorage.setItem(window.QA.bookKey("qa-pads"), JSON.stringify(o)); } catch (e) {}
   }
   function kept() {
-    try { var o = JSON.parse(localStorage.getItem("qa-pads") || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; }
+    try { var o = JSON.parse(localStorage.getItem(window.QA.bookKey("qa-pads")) || "null"); return o && typeof o === "object" ? o : null; } catch (e) { return null; }
   }
 
   // ---------- one pad ----------

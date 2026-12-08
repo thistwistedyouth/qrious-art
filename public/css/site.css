@@ -64,6 +64,13 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); width
 }
 #qa-toast.show { opacity: 1; }
 
+/* the label that shows while the second sketchbook is open (the switch `books`) */
+#qa-book {
+  position: fixed; left: 8px; bottom: 8px; z-index: 49; pointer-events: none;
+  background: var(--ink); color: var(--bg); padding: 4px 10px; border-radius: 999px;
+  font-size: 13px; font-weight: 700; opacity: .85;
+}
+
 /* ---------- site header ---------- */
 .site-head { border-bottom: 1px solid var(--line); }
 .site-head .wrap { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; padding-top: 12px; padding-bottom: 12px; }

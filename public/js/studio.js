@@ -686,14 +686,14 @@
   // ---------- the doodle trail: which doodles it leaves ----------
   var trailGroups = [];
   function trailKeep() {
-    try { localStorage.setItem("qa-trail", JSON.stringify(S.trail.map(function (d) { return d.id; }))); } catch (e) {}
+    try { localStorage.setItem(window.QA.bookKey("qa-trail"), JSON.stringify(S.trail.map(function (d) { return d.id; }))); } catch (e) {}
   }
   function loadTrail() {
     return QA.doodles.groups().then(function (groups) {
       trailGroups = groups;
       var byId = {}, want = [];
       groups.forEach(function (g) { g.list.forEach(function (d) { if (!byId[d.id]) byId[d.id] = d; }); });
-      try { want = JSON.parse(localStorage.getItem("qa-trail") || "[]"); } catch (e) { want = []; }
+      try { want = JSON.parse(localStorage.getItem(window.QA.bookKey("qa-trail")) || "[]"); } catch (e) { want = []; }
       S.trail = (Array.isArray(want) ? want : []).map(function (id) { return byId[id]; }).filter(Boolean);
       // Nothing chosen yet: my own doodles if there are any, or else AJ's, or else the starters.
       if (!S.trail.length) for (var i = 0; i < groups.length && !S.trail.length; i++) S.trail = groups[i].list.slice(0, 12);

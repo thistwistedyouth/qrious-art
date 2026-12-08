@@ -163,7 +163,7 @@
     if (dbp) return dbp;
     dbp = new Promise(function (res, rej) {
       var rq;
-      try { rq = indexedDB.open("qriousart-paper", 1); } catch (e) { rej(e); return; }
+      try { rq = indexedDB.open(window.QA.bookKey("qriousart-paper"), 1); } catch (e) { rej(e); return; }
       rq.onupgradeneeded = function () {
         var db = rq.result;
         if (!db.objectStoreNames.contains("pieces")) db.createObjectStore("pieces", { keyPath: "id" });

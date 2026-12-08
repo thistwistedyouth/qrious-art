@@ -32,13 +32,16 @@
 
   var who = "aj", newestFirst = true, cache = { aj: null, mine: null }, drawn = 0, ajIn = false;
   var AJ = QA.aj && QA.isOn("signin") ? QA.aj : null;
-  var LK = QA.aj && QA.isOn("locker") && QA.isOn("lockerkeep") ? QA.aj.locker : null;
+  // In the second sketchbook (the switch `books`) nothing is offered that sends a drawing to the server:
+  // only AJ's work is public, and the locker on this device is the first sketchbook's.
+  var second = !!QA.book();
+  var LK = QA.aj && !second && QA.isOn("locker") && QA.isOn("lockerkeep") ? QA.aj.locker : null;
   var box = null, inBox = {};   // what the server says is in this sketchbook's locker, and the same by drawing id
   function setBox(b) {
     box = b || null; inBox = {};
     if (box) box.items.forEach(function (it) { inBox[it.id] = it; });
   }
-  var PO = QA.aj && QA.isOn("signin") && QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;
+  var PO = QA.aj && !second && QA.isOn("signin") && QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;
   var pub = null, isPub = {};   // what the server says is public (AJ signed in only), and the same by drawing id
   function setPub(p) {
     pub = p || null; isPub = {};

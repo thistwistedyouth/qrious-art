@@ -47,10 +47,24 @@
     blend: true,    // the blend tools in the studio: the Blender and Smudge (8 Dec 2026)
     tidy: true,     // My timeline: Choose (tick pieces, then delete the ticked ones) and Duplicate (8 Dec 2026)
     roll: true,     // My timeline: Save to camera roll, through the device's own share sheet, where the device has one (8 Dec 2026)
+    books: true,    // a second sketchbook on this device, kept apart from the first, with its switch in Settings (8 Dec 2026)
     quick: true,    // speed: a replay keeps places to jump back to, and a published drawing's small picture is kept on the device (8 Dec 2026)
     post: true      // AJ chooses what is public: the two switches on My timeline and the list on her sign-in page, for AJ signed in (8 Dec 2026, docs/ideas/aj-public.md)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
+
+  // ---------- a second sketchbook on this device (the switch `books`, 8 Dec 2026) ----------
+  // So that Dad can try things on AJ's device without his test drawings landing among hers. Each sketchbook
+  // has its own drawings, paper pieces, doodles, pad stage and egg, all kept in this browser under their own
+  // names. The first sketchbook keeps the names it always had, so nothing of AJ's moves. Nothing is sent
+  // anywhere, and in the second sketchbook the buttons that send a drawing to the server are not offered.
+  QA.BOOKS = [["", "AJ's sketchbook"], ["dad", "Dad's sketchbook"]];
+  QA.book = function () {
+    if (!QA.isOn("books")) return "";
+    try { return localStorage.getItem("qa-book") === "dad" ? "dad" : ""; } catch (e) { return ""; }
+  };
+  // The name a thing is kept under in this browser: its old name in the first sketchbook, name-dad in the second.
+  QA.bookKey = function (name) { var b = QA.book(); return b ? name + "-" + b : name; };
   document.addEventListener("DOMContentLoaded", function () {
     Array.prototype.forEach.call(document.querySelectorAll("[data-switch]"), function (e) {
       if (!QA.isOn(e.getAttribute("data-switch"))) e.hidden = true;
@@ -224,6 +238,24 @@
     chk.addEventListener("change", function () { QA.settings.set("sound", chk.checked); if (!chk.checked) QA.sound.stop(); });
     box.appendChild(QA.el("label", { class: "set-row", for: "set-theme" }, ["Look ", sel]));
     box.appendChild(QA.el("label", { class: "set-row", for: "set-sound" }, [chk, " Drawing sounds"]));
+    // The sketchbook switch is offered only on a device that has signed in (AJ's sign-in or a sketchbook
+    // login), or that is already in the second sketchbook: a visitor never meets it.
+    var b = QA.book(), known = false;
+    try { known = !!(QA.aj && (QA.aj.remembered() || (QA.aj.locker && QA.aj.locker.remembered()))); } catch (e) {}
+    if (QA.isOn("books") && (b || known)) {
+      var bk = QA.el("select", { id: "set-book" });
+      QA.BOOKS.forEach(function (t) { bk.appendChild(QA.el("option", { value: t[0], text: t[1] })); });
+      bk.value = b;
+      bk.addEventListener("change", function () {
+        try { if (bk.value) localStorage.setItem("qa-book", bk.value); else localStorage.removeItem("qa-book"); } catch (e) { return; }
+        // A page that has one drawing open would not find it in the other sketchbook, so it goes home.
+        if (/[?&](id|local|d|along)=/.test(location.search)) location.href = "index.html"; else location.reload();
+      });
+      box.appendChild(QA.el("label", { class: "set-row", for: "set-book" }, ["Sketchbook ", bk]));
+    }
+    if (b && !document.getElementById("qa-book")) {
+      document.body.appendChild(QA.el("div", { id: "qa-book", text: "Dad's sketchbook" }));
+    }
   };
 
   // ---------- drawings saved on this device (IndexedDB) ----------
@@ -232,7 +264,7 @@
     if (dbp) return dbp;
     dbp = new Promise(function (res, rej) {
       var rq;
-      try { rq = indexedDB.open("qriousart", 1); } catch (e) { rej(e); return; }
+      try { rq = indexedDB.open(QA.bookKey("qriousart"), 1); } catch (e) { rej(e); return; }
       rq.onupgradeneeded = function () {
         var db = rq.result;
         if (!db.objectStoreNames.contains("docs")) db.createObjectStore("docs", { keyPath: "id" });
@@ -305,12 +337,12 @@
   // Which drawings have been finished on this device (the egg counts these).
   QA.finished = {
     ids: function () {
-      try { var a = JSON.parse(localStorage.getItem("qa-finished") || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
+      try { var a = JSON.parse(localStorage.getItem(QA.bookKey("qa-finished")) || "[]"); return Array.isArray(a) ? a : []; } catch (e) { return []; }
     },
     count: function () { return QA.finished.ids().length; },
     add: function (id) {
       var a = QA.finished.ids();
-      if (a.indexOf(id) === -1) { a.push(id); try { localStorage.setItem("qa-finished", JSON.stringify(a)); } catch (e) {} }
+      if (a.indexOf(id) === -1) { a.push(id); try { localStorage.setItem(QA.bookKey("qa-finished"), JSON.stringify(a)); } catch (e) {} }
     }
   };
 
