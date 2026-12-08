@@ -3,6 +3,9 @@
 ## Now (8 Dec 2026)
 LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), step cards and drawing along (behind the switch `lessons`), the pad stage, first and second parts (behind the switch `pads`, live since 8 Dec 2026: pads that hold a drawing, a paper piece, words or a beat, with the mirror, the kaleidoscope and Shatter), and the camera pad (behind its own switch `camera`, live since 8 Dec 2026). `docs/PLAN.md` says what each does. Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
 
+## Waiting for Clive's yes: AJ's sign-in (branch `aj-signin`, 8 Dec 2026)
+Built and tried in a test browser, NOT live. A sign-in for AJ only (`signin.html`), her button in the header, and Hide and Show again on her timeline; Delete on "My timeline" for anyone. It is the first code that runs on the server (`public/api/aj.php`). When Clive says "Yes, go live", the branch goes onto `main`, and straight after the upload Clive opens https://qriousart.com/signin.html on AJ's tablet and chooses her password with her. If that page asks to SIGN IN instead of to choose a password, somebody got there first: stop and ask a session (the README says how to reset).
+
 ## Next
 1. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
 
@@ -56,7 +59,22 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - NOT tried: a real camera. A session does not answer the browser's "allow the camera?" question for anyone.
 - After the go-live: the same checks passed on the live page, again with the stand-in camera.
 
+## Tried on 8 Dec 2026, in a test browser (AJ's sign-in, on PHP's own server on this computer)
+- A visitor: both test drawings on the front page and the timeline, no sign-in button, no Hide buttons, no cookie.
+- The first visit to the sign-in page: choosing the password, the two not matching, then signed in, with the egg hopping and "Hi AJ" in the header straight away.
+- The cookie: only for `/api/`, unreadable by scripts (HttpOnly), SameSite Strict.
+- Hide on the timeline: the piece faded with "Hidden: only you can see it", the count said "1 piece, 1 hidden", and `api/hidden.json` listed it. A visitor then saw one piece on the timeline and the front page.
+- Show again from the sign-in page; the header button on another page; signing out.
+- Five wrong passwords: the count down, then the 15 minute pause, which held even for the right password. Signing in once the pause was over.
+- The server refusing: Hide when signed out (401), a question without the site's header (403), choosing a password a second time (409).
+- Delete on "My timeline" with "Really delete?". A phone-sized screen in the magic look.
+- The test drawings and test files were removed again.
+- NOT tried: the real 20i server. The upload's last step now reads `api/aj.php?a=ping` and warns if the server shows the code instead of running it.
+
 ## Known issues
+- AJ'S SIGN-IN IS NOT LIVE YET, and has never met the real server (above).
+- Until AJ hides something, `api/hidden.json` does not exist, so every page's quiet check for it gets a "not found" in the browser's own log. Harmless.
+- A hidden piece can still be opened by a direct link to it, and its file is still in the public project. Hiding is "off the shelves", not secret.
 - THE PAD STAGE ON A TABLET IS UNTESTED. Four big drawings replay at once. It was built to use about half the memory of four ordinary replays, but only a real tablet will say if it is smooth.
 - A drawing on a pad plays with the pauses skipped and makes no sound. The only sound on the stage is a beat pad.
 - THE CAMERA PAD HAS NOT MET A REAL CAMERA, on a computer, a phone or a tablet. An iPad or iPhone is the one most likely to be fussy.
@@ -90,4 +108,5 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - The branches `first-upload`, `tiny-doodle`, `step-cards` and `pad-stage` on GitHub are all already on `main` and are no longer needed. So is `pads-two`. So is `camera-pad`.
 - After a save, look at the live site in a browser, not only at the green tick: the tick on 7 Dec was green while the Doodles page was broken.
 - How the site was built is written up on qriouscoding.com (its journals 074, 075 and 076). That site does not name the artist; keep it so until Clive says.
+- AJ's sign-in: the rules are in `CLAUDE.md` ("AJ's sign-in") and the top of `public/api/aj.php`. `tools/check.sh` allows server code, a cookie and a sending script only in those two files. Try it on this computer with `php -S 127.0.0.1:8791 -t public`. The device remembers it has signed in with `qa-aj-key` in the browser's simple storage (that is only what shows the button; the cookie is the sign-in).
 - No `docs/MAP.md` yet. The README's table is the map for now.

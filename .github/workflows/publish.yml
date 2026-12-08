@@ -110,3 +110,13 @@ jobs:
             sleep 10
           done
           echo "::notice title=Not seen yet::The upload ran, but GitHub could not read this save at qriousart.com. A new name can take a few hours to be found. Open the address yourself."
+
+      # AJ's sign-in is the one piece of code that runs on the server. If the server ever stopped running it,
+      # it would hand out the code as text and the sign-in would stop working. Never fails the run, like the read above.
+      - name: Read AJ's sign-in
+        if: env.HAS_LOGIN == 'true'
+        run: |
+          answer="$(curl -sS -L --max-time 20 "https://qriousart.com/api/aj.php?a=ping" || true)"
+          if echo "$answer" | grep -q '"app":"qriousart"'; then echo "::notice title=Sign-in::AJ's sign-in answers."
+          elif echo "$answer" | grep -q '<?php'; then echo "::warning title=Sign-in not running::The server is showing the sign-in's code as text instead of running it. Turn the sign-in off (signin: false in public/js/core.js) and ask a session to look."
+          else echo "::warning title=Sign-in not answering::api/aj.php did not answer as expected. Open https://qriousart.com/signin.html yourself."; fi

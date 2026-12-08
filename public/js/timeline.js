@@ -1,5 +1,7 @@
 /* QriousArt timeline: every piece in the order it was made, studio drawings and paper pieces together.
- * "AJ's timeline" is what has been published (the art and paper folders). "My timeline" is this device. */
+ * "AJ's timeline" is what has been published (the art and paper folders). "My timeline" is this device.
+ * Pieces AJ has hidden are left out (js/aj.js). When AJ is signed in, she sees them faded, and every piece
+ * of hers has Hide or Show again. On "My timeline" anyone can delete what is on their own device. */
 (function () {
   "use strict";
   var QA = window.QA, PP = QA.paper;
@@ -8,10 +10,16 @@
 
   QA.mountSettings($("settingsBox"));
 
-  var who = "aj", newestFirst = true, cache = { aj: null, mine: null }, drawn = 0;
+  var who = "aj", newestFirst = true, cache = { aj: null, mine: null }, drawn = 0, ajIn = false;
+  var AJ = QA.aj && QA.isOn("signin") ? QA.aj : null;
 
   function getJson(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
   function listOf(j) { return j && Array.isArray(j.pieces) ? j.pieces : []; }
+  // AJ's published list for one folder, hidden pieces left out unless she is signed in.
+  function publishedList(folder) {
+    if (QA.aj) return QA.aj.published(folder, ajIn);
+    return getJson(folder + "/index.json").then(listOf, function () { return []; });
+  }
   function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 
   function paperNotes(p) {
@@ -27,8 +35,8 @@
 
   // ---------- AJ's published pieces ----------
   function ajStudio() {
-    return getJson("art/index.json").then(function (j) {
-      var list = listOf(j).filter(function (p) { return p && PP.okFile(p.file); });
+    return publishedList("art").then(function (all) {
+      var list = all.filter(function (p) { return p && PP.okFile(p.file); });
       return Promise.all(list.map(function (p) {
         return getJson("art/" + p.file).then(function (d) {
           if (!QA.isDoc(d)) return null;
@@ -37,15 +45,15 @@
             kind: "studio", day: day, time: PP.dayTime(day), tie: d.created || 0,
             title: String(p.title || d.title || "Untitled"), href: "replay.html?art=" + encodeURIComponent(p.file),
             facts: "Drawn in " + QA.fmtTime(tl.totalKeep) + ", " + plural(tl.strokes, "stroke"),
-            notes: [], voice: false, doc: d, w: d.w, h: d.h
+            notes: [], voice: false, doc: d, w: d.w, h: d.h, folder: "art", file: p.file, hidden: !!p.hidden
           };
         }, function () { return null; });
       }));
     }, function () { return []; });
   }
   function ajPaper() {
-    return getJson("paper/index.json").then(function (j) {
-      var list = listOf(j).filter(function (p) { return p && PP.okFile(p.file); });
+    return publishedList("paper").then(function (all) {
+      var list = all.filter(function (p) { return p && PP.okFile(p.file); });
       return Promise.all(list.map(function (p) {
         var href = "paper-replay.html?paper=" + encodeURIComponent(p.file);
         // The list made when the site is uploaded already carries the notes and a small picture.
@@ -53,7 +61,8 @@
           return {
             kind: "paper", day: p.day, time: PP.dayTime(p.day), tie: Number(p.created) || 0,
             title: String(p.title || "Untitled"), href: href, facts: paperFacts(Number(p.frames), Number(p.took)),
-            notes: paperNotes(p), voice: !!p.voice, img: "paper/" + p.thumb, w: Number(p.w) || 4, h: Number(p.h) || 3
+            notes: paperNotes(p), voice: !!p.voice, img: "paper/" + p.thumb, w: Number(p.w) || 4, h: Number(p.h) || 3,
+            folder: "paper", file: p.file, hidden: !!p.hidden
           };
         }
         // Otherwise open the piece itself and read them from there.
@@ -63,7 +72,8 @@
           return {
             kind: "paper", day: d.day, time: PP.dayTime(d.day), tie: d.created,
             title: d.title || "Untitled", href: href, facts: paperFacts(d.frames.length, d.took),
-            notes: paperNotes(d), voice: !!d.voice, img: d.frames[d.frames.length - 1], w: d.w, h: d.h
+            notes: paperNotes(d), voice: !!d.voice, img: d.frames[d.frames.length - 1], w: d.w, h: d.h,
+            folder: "paper", file: p.file, hidden: !!p.hidden
           };
         }, function () { return null; });
       }));
@@ -79,7 +89,8 @@
           kind: "studio", day: day, time: PP.dayTime(day), tie: t,
           title: m.title || "Untitled", href: "replay.html?local=" + encodeURIComponent(m.id),
           facts: plural(m.strokes || 0, "stroke") + (m.finished ? ", finished" : ""),
-          notes: [], voice: false, img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3
+          notes: [], voice: false, img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3,
+          local: m.id
         };
       });
     }, function () { return []; });
@@ -91,7 +102,8 @@
           kind: "paper", day: m.day, time: PP.dayTime(m.day), tie: m.created || 0,
           title: m.title || "Untitled", href: "paper-replay.html?local=" + encodeURIComponent(m.id),
           facts: paperFacts(m.frames, m.took), notes: paperNotes(m), voice: !!m.voice,
-          img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3
+          img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3,
+          local: m.id
         };
       });
     }, function () { return []; });
@@ -135,7 +147,9 @@
   function render(entries) {
     var box = $("timeline");
     box.textContent = ""; drawn = 0;
-    $("tlCount").textContent = entries.length ? plural(entries.length, "piece") : "";
+    var shown = entries.filter(function (e) { return !e.hidden; }).length, gone = entries.length - shown;
+    $("tlCount").textContent = entries.length ? plural(shown, "piece") + (gone ? ", " + gone + " hidden" : "") : "";
+    $("ajNote").hidden = !(ajIn && who === "aj");
     $("orderBtn").hidden = entries.length < 2;
     if (!entries.length) {
       box.appendChild(QA.el("p", { class: "empty", text: who === "aj"
@@ -170,8 +184,50 @@
         e.notes.forEach(function (n) { dl.appendChild(QA.el("dt", { text: n[0] })); dl.appendChild(QA.el("dd", { text: n[1] })); });
         body.appendChild(dl);
       }
-      box.appendChild(QA.el("article", { class: "tl-item" }, [thumbFor(e), body]));
+      var acts = actsFor(e);
+      if (acts) body.appendChild(acts);
+      if (e.hidden) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Hidden: only you can see it" }));
+      box.appendChild(QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") }, [thumbFor(e), body]));
     });
+  }
+
+  // ---------- AJ's Hide and Show again, and Delete on this device ----------
+  function actsFor(e) {
+    if (who === "aj" && ajIn && e.file) {
+      var b = QA.el("button", { class: "btn small", type: "button", text: e.hidden ? "Show again" : "Hide" });
+      b.addEventListener("click", function () {
+        b.disabled = true;
+        (e.hidden ? AJ.show : AJ.hide)(e.folder, e.file).then(function (r) {
+          b.disabled = false;
+          if (r.ok) {
+            e.hidden = !e.hidden;
+            QA.toast(e.hidden ? "Hidden. Only you can see it now." : "It's on show again.");
+            render(cache.aj.slice());
+            return;
+          }
+          if (r.status === 401) { QA.toast("You've been signed out. Sign in again to hide pieces."); ajIn = false; cache.aj = null; refresh(); return; }
+          QA.toast("That didn't work. Try again in a moment.");
+        });
+      });
+      return QA.el("div", { class: "tl-acts" }, [b]);
+    }
+    if (who === "mine" && e.local) {
+      var del = QA.el("button", { class: "btn small", type: "button", text: "Delete" }), armed = false;
+      del.addEventListener("click", function () {
+        if (!armed) {
+          armed = true; del.textContent = "Really delete?"; del.classList.add("danger");
+          setTimeout(function () { armed = false; del.textContent = "Delete"; del.classList.remove("danger"); }, 4000);
+          return;
+        }
+        del.disabled = true;
+        (e.kind === "paper" ? PP.store : QA.store).remove(e.local).then(function () {
+          QA.toast("Deleted from this device.");
+          refresh();
+        }, function () { del.disabled = false; QA.toast("That didn't work. Try again."); });
+      });
+      return QA.el("div", { class: "tl-acts" }, [del]);
+    }
+    return null;
   }
 
   function refresh() {
@@ -187,5 +243,7 @@
   $("orderBtn").addEventListener("click", function () { newestFirst = !newestFirst; refresh(); });
 
   if (new URLSearchParams(location.search).get("who") === "mine") who = "mine";
-  refresh();
+  // Only a device that has signed in before asks the server whether AJ is signed in. Everyone else just reads the lists.
+  if (AJ && AJ.remembered()) AJ.state().then(function (s) { ajIn = !!(s.ok && s.signedIn); refresh(); });
+  else refresh();
 })();

@@ -1,0 +1,8 @@
+# Only two things in this folder can be opened from a browser: the sign-in (aj.php) and the list of
+# hidden pieces it writes (hidden.json). Everything else here, including api/private/, is shut.
+<IfModule mod_authz_core.c>
+  Require all denied
+  <FilesMatch "^(aj\.php|hidden\.json)$">
+    Require all granted
+  </FilesMatch>
+</IfModule>

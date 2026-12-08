@@ -544,9 +544,10 @@
   var pub = {};
   function published(folder) {
     if (!pub[folder]) {
-      pub[folder] = fetch(folder + "/index.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
-        .then(function (j) {
-          return (j && Array.isArray(j.pieces) ? j.pieces : []).filter(function (x) { return x && typeof x.file === "string" && OK_FILE.test(x.file); });
+      // AJ's published pieces, with any she has hidden left out (js/aj.js).
+      pub[folder] = (QA.aj ? QA.aj.published(folder) : Promise.reject(new Error("none")))
+        .then(function (list) {
+          return list.filter(function (x) { return x && typeof x.file === "string" && OK_FILE.test(x.file); });
         }).catch(function () { return []; });
     }
     return pub[folder];
