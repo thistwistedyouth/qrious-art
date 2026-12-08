@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>The pad stage · QriousArt</title>
-<meta name="description" content="A DJ, but with drawings. Four pads each play a drawing being drawn, mixed on one stage, with a mirror and a kaleidoscope.">
+<meta name="description" content="A DJ, but with drawings. Four pads each play a drawing, a paper piece, words or a beat, mixed on one stage, with a mirror, a kaleidoscope and a shatter.">
 <link rel="stylesheet" href="css/site.css">
 <script src="js/core.js"></script>
 </head>
@@ -29,11 +29,11 @@
 <main class="wrap">
   <section class="desk-head">
     <h1>The pad stage</h1>
-    <p class="lead">A DJ, but with drawings. Put a drawing on each pad, tap a pad to set it drawing, and mix them on the stage. Then try the mirror and the kaleidoscope.</p>
+    <p class="lead">A DJ, but with drawings. Put a drawing, a paper piece, some words or a beat on each pad, tap a pad to set it going, and mix them on the stage. Then try the mirror, the kaleidoscope and Shatter.</p>
   </section>
 
   <div class="stage-frame">
-    <canvas id="stage" width="1280" height="960" role="img" aria-label="The stage: the drawings on the pads, mixed together"></canvas>
+    <canvas id="stage" width="1280" height="960" role="img" aria-label="The stage: what the pads hold, mixed together"></canvas>
   </div>
 
   <div class="fx-bar">
@@ -53,21 +53,22 @@
     <label for="turn" id="turnRow" hidden><input id="turn" type="checkbox"> Turn slowly</label>
     <label for="stagePaper">Paper <select id="stagePaper"></select></label>
     <label for="loop"><input id="loop" type="checkbox" checked> Start again at the end</label>
+    <button class="btn" id="shatterBtn" type="button">Shatter</button>
     <span class="spacer"></span>
     <button class="btn small" id="stopAll" type="button">Stop all</button>
     <button class="btn small" id="pngBtn" type="button">Download picture</button>
   </div>
 
   <div class="pads" id="pads"></div>
-  <p class="soft small" style="margin:10px 0 0">On a keyboard, the keys 1 to 4 play and stop the pads. Nothing here leaves your device.</p>
+  <p class="soft small" style="margin:10px 0 0">On a keyboard, the keys 1 to 4 play and stop the pads, and S shatters the picture. Nothing here leaves your device.</p>
 
   <footer class="foot">
-    <p>The pads play drawings from your own sketchbook and AJ's gallery. Your set-up is remembered on this device only.</p>
+    <p>The pads play drawings and paper pieces, yours and AJ's, words you type, and beats the page makes by itself. Your set-up and your words are remembered on this device only.</p>
   </footer>
 </main>
 
 <dialog id="pickDlg" aria-labelledby="pickH">
-  <h2 id="pickH">Choose a drawing</h2>
+  <h2 id="pickH">Choose what the pad holds</h2>
   <div id="pickBody"></div>
   <div class="dlg-acts">
     <button class="btn" id="pickCancel" type="button">Cancel</button>
@@ -77,6 +78,7 @@
 <script src="js/engine.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/steps.js"></script>
+<script src="js/paper.js"></script>
 <script src="js/pads.js"></script>
 </body>
 </html>

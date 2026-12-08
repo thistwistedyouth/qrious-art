@@ -38,13 +38,21 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - ONE STAGE. The four drawings are laid over one sheet of paper, each at its pad's strength, so they mix as they draw. Each pad has its own speed, "From the start" and "Empty the pad". "Start again at the end" keeps a pad going round.
 - TWO EFFECTS: a mirror (the left half, and the left half again the other way round) and a kaleidoscope (6, 8, 12 or 16 pieces, which can turn slowly).
 - The stage paper can be changed, and the stage can be downloaded as a picture. The set-up is remembered on the device. Nothing is recorded or sent.
-- NOT BUILT YET, from AJ's list: a pad that holds a photo of paper art, a live camera, words or a poem, a sound or a beat; drawings that shatter and rebuild; the audience voting (that one needs the server, so it is a SAFE part and waits for Clive's yes).
+
+## Built: the pad stage, second part (8 Dec 2026, behind the same switch `pads`)
+- A PAD CAN NOW HOLD FOUR KINDS OF THING. A drawing, as before. A paper piece (the visitor's own or one of AJ's): its timelapse pictures, one melting into the next. Words typed by the visitor (up to 140 letters, six lines): written out letter by letter. A beat made by code (Heartbeat, Walking beat, Rain taps): heard through the speakers and shown as a ring that jumps.
+- THE ORDER ON THE STAGE: paper pieces at the bottom, then drawings, then beats, then words. The mirror and the kaleidoscope work on all of it.
+- SHATTER: a button (or the S key) cuts the picture on the stage into triangles that fly apart, hang for a moment and come back together, while the pads keep playing.
+- The speed slider means what suits each kind: times real speed for a drawing, pictures a second for a paper piece, letters a second for words, beats a minute for a beat. Strength is the loudness of a beat.
+- A beat follows "Drawing sounds" in Settings: switched off, the ring still keeps time and the page says the beat is silent. No sound file is used and nothing is recorded.
+- The words are kept with the set-up on the device and go nowhere else.
+- NOT BUILT YET, from AJ's list: a live camera pad; the audience voting (that one needs the server, so it is a SAFE part and waits for Clive's yes).
 
 ## Next, in this order
 1. (done, above)
 2. (done, above, apart from sticker reactions)
 3. (done, above. AJ's own lesson on shading and light is hers to draw.)
-4. (the first part is done, above.) THE PAD STAGE, SECOND PART: drawings that shatter and rebuild; pads that hold a paper piece, words, or a sound. A live camera pad after that. Audience voting waits with the SAFE parts.
+4. (the first and second parts are done, above.) THE PAD STAGE, WHAT IS LEFT: a live camera pad. Audience voting waits with the SAFE parts.
 5. THE PODCAST PLAYER. "Listen while you draw", our own audio only: the Qrious Coding episodes about building the site, and later AJ talking about her pieces.
 6. THE CLASS WALL, "FINISH THIS" AND THE STORY RELAY. The first parts where a visitor's work is seen by others. Approval first. SAFE rules.
 7. SIGN-UP. Sync across devices and a permanent portfolio. Anyone under 13 sits under a parent's account.

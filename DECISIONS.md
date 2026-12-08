@@ -18,6 +18,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "Yes, go live": step cards and drawing along went onto qriousart.com on 7 Dec 2026.
 - "Yes, start it": the pad stage (7 Dec 2026).
 - "Yes, go live": the pad stage, first part, went onto qriousart.com on 8 Dec 2026.
+- "More for the pads": the second part of the pad stage comes before the podcast player (8 Dec 2026).
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
@@ -70,4 +71,11 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 7 Dec 2026: on a first visit the pads hold AJ's newest published pieces (up to four), or the example egg if she has none up yet.
 - 7 Dec 2026: there is a "Pads" link in the front page header only.
 - 7 Dec 2026: the pad stage was built on the branch `pad-stage` and waited for Clive's yes before it went onto the live site.
+- 8 Dec 2026 (the pad stage, second part): the "sound" on a pad is a beat made by code, with three patterns a session chose (Heartbeat, Walking beat, Rain taps). No sound file is used, the microphone is not touched, and a visitor cannot put their own sound on a pad yet.
+- 8 Dec 2026: a beat follows "Drawing sounds" in Settings, and starts only when its pad is tapped.
+- 8 Dec 2026: words on a pad are at most 140 letters and six lines, written out in the site's own lettering, dark on light paper and white on black card. They are kept on the device with the set-up.
+- 8 Dec 2026: the order on the stage is paper pieces, then drawings, then beats, then words. A paper piece is not on the stage until its pad is set going.
+- 8 Dec 2026: Shatter is one press for one go (apart, a pause, back together, about three seconds), with the button or the S key. It breaks the whole stage picture, not one pad.
+- 8 Dec 2026: the live camera pad was left for later, and audience voting still waits with the SAFE parts.
+- 8 Dec 2026: the second part was built on the branch `pads-two` and waits for Clive's yes before it goes onto the live site.
 - 7 Dec 2026: the upload puts the save's number on the end of every script and style address (`tools/stamp.sh`), because the server's speed copy handed out old scripts after the tiny-doodle save. The server's own settings were left alone.

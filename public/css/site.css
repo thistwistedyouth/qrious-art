@@ -337,3 +337,6 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .piece.pick .thumb { display: block; }
 .piece.pick .name { display: block; padding: 8px 10px; font-weight: 600; }
 #pickDlg { max-width: 720px; width: calc(100% - 24px); }
+#pickBody h3 { margin-top: 18px; }
+#pickBody h3:first-child { margin-top: 0; }
+#pickBody label { display: block; margin-bottom: 6px; color: var(--soft); }
