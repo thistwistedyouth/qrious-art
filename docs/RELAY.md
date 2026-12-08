@@ -44,7 +44,7 @@ ALL THE LEGS ARE DONE AND IT IS LIVE (8 Dec 2026, Clive: "Yes, go live", save `2
 | Leg | What | State |
 |---|---|---|
 | 0 | Catch up, make the branch | DONE 8 Dec 2026: `zoom` made from `main` at `92f7149`. No other session was part way through the same files |
-| (extra) | The blend tools, asked for in the same message | DONE 8 Dec 2026, save `7d2b1ba`. Switched off: no go-live yes yet |
+| (extra) | The blend tools, asked for in the same message | DONE 8 Dec 2026, save `7d2b1ba`. Live since 8 Dec 2026 (Clive: "Yes, blend live", save `f739efa`) |
 | 1 | The contract: `deeper`, the rules, the switch, the tests | DONE 8 Dec 2026, save `5262694` |
 | 2 | The studio | DONE 8 Dec 2026, save `7bedadc` |
 | 3 and 4 | The replay, and the rest of the site | DONE 8 Dec 2026, save `9569e14` |

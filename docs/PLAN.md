@@ -101,9 +101,8 @@ The plan in plain words, as Clive asked for it.
 - In a replay the view glides into the box and the next picture draws itself over the blurry piece, level after level, then comes all the way back out.
 - A drawing carries its levels inside itself (`deeper`), so one file is still one drawing. The plan and what was decided are in `docs/ideas/infinite-zoom.md`.
 
-## Built, not live: the blend tools (8 Dec 2026, behind the switch `blend`, off)
+## Built: the blend tools (live since 8 Dec 2026, behind the switch `blend`)
 - The Blender rubs what is on the paper smooth. Smudge pushes it along. Neither lays colour of its own.
-- Switched off until Clive says "Yes, go live".
 
 ## Next, in this order
 1. (done, above)

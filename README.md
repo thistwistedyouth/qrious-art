@@ -136,7 +136,7 @@ On **My timeline** each piece has **Edit**. It first keeps a copy of the piece a
 
 In the studio, press **Zoom into**. A box appears on the picture: drag it onto the part to zoom into and pull its round corner to size it. Press **Go in** and a new page opens, with that part lying over it as a faint guide. Draw on it, and zoom in again if you like (8 levels at most). The small pictures above the paper go between the levels. **Finish and replay** plays the whole journey: it glides into each box and, at the end, comes back out. A zoom drawing is still one drawing and one file. To turn it off, set `zoom` to `false` in `public/js/core.js`: the button goes and a zoom drawing shows its first level only (the deeper levels stay inside it).
 
-The **Blender** and **Smudge** tools are built but switched off (`blend` in the same list) until Clive says yes.
+The **Blender** and **Smudge** tools in the studio work on what is already drawn: the Blender rubs it smooth, Smudge pushes it along. Neither lays colour of its own. To turn them off, set `blend` to `false`: the buttons go, and drawings that used them still replay.
 
 ## Turning a part off
 
