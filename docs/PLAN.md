@@ -66,13 +66,13 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - LEG 1 signs up, in and out on `locker.html`, and nothing more. No drawing leaves a device. Visitors are not offered it and nothing changes for them.
 - LEGS 2 AND 3 (the sketchbook goes up to the locker, then comes down on another device) each need Clive's yes: they are the first time what a person draws is sent to the server.
 
-## Built, not live: the sketchbook login, leg 2 of 3 (8 Dec 2026, behind the switch `lockerkeep`)
+## Built: the sketchbook login, leg 2 of 3 (live since 8 Dec 2026, behind the switch `lockerkeep`)
 - WHAT GOES: a copy of a studio drawing (its strokes, title and step captions), and only when its owner presses "Keep a copy in my locker" on "My timeline". Never a paper piece, a photo or sound, and never by itself.
 - HOW BIG: 3 MB a drawing, 40 drawings and 40 MB a locker.
 - WHO CAN READ IT: nobody through the site yet. Only that sketchbook's login is told what is in its locker, and can take a drawing out for good. Clive, who keeps the server, can open the files.
-- LEG 3 (a drawing comes down on another device) needs Clive's yes, and so does putting leg 2 on the live site.
+- LEG 3 (a drawing comes down on another device) needs Clive's yes.
 
-## Built, not live: Edit on the timeline (8 Dec 2026, behind the switch `edit`)
+## Built: Edit on the timeline (live since 8 Dec 2026, behind the switch `edit`)
 - Each piece on "My timeline" has Edit, which keeps the old version first and then opens the piece. Old versions show under their piece.
 
 ## Next, in this order

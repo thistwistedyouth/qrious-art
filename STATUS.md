@@ -15,8 +15,8 @@ Clive asked for "a login so a sketchbook can follow its owner between devices: a
 - NOW, Clive: sign in as AJ at https://qriousart.com/signin.html, set an invite word, then make AJ's login on her tablet at https://qriousart.com/locker.html (the README says how). Until a word is set, sign-up is shut, so there is no rush this time.
 - LEG 2 is built and waiting (below). LEG 3, a drawing coming down on another device, is not built and needs Clive's yes first.
 
-## BUILT, NOT LIVE (8 Dec 2026), on the side line `claude/qriousart-login-leg-2-4a4f16`: two things, waiting for Clive's yes
-Neither is on the live site. Both go live together if this side line is joined to `main`.
+## Edit on the timeline, and the sketchbook login, leg 2 of 3: LIVE since 8 Dec 2026 (switches `edit` and `lockerkeep`)
+Clive said "Yes, go live" to both, after trying was written up below. Built on the side line `claude/qriousart-login-leg-2-4a4f16`.
 1. EDIT ON THE TIMELINE (switch `edit`). Clive: "edit buttons on the timeline and when she goes to edit also save a snapshot of the old one". On "My timeline" each piece has Edit. It keeps a copy of the piece as it is, then opens it in the studio or the paper desk. The copy shows straight under its piece, marked "Older version", with Delete. Nothing changed since the last copy means no second copy. Older versions are left out of the front page, the pads and the desks.
 2. THE SKETCHBOOK LOGIN, LEG 2 OF 3 (switch `lockerkeep`). Clive: "and then build leg 2", after a plan in plain words. A SAFE part.
    - WHAT GOES: a copy of a studio drawing, only when its owner presses "Keep a copy in my locker" on "My timeline", on a device signed in to a sketchbook. Never a paper piece, a photo or sound. Never by itself.
@@ -32,8 +32,8 @@ PLANNED, NOT BUILT: the artist's door (`docs/DOOR.md`, 8 Dec 2026). Clive asked 
 
 ## Waiting for Clive or AJ
 - THE SKETCHBOOK LOGIN: Clive to set an invite word and make AJ's login (above).
-- EDIT ON THE TIMELINE AND LEG 2: Clive's yes to go live (above). After that, his yes to leg 3.
-- TWO OTHER SIDE LINES STILL CHANGE THE SIGN-IN'S FILES and neither is live: `wishes` and `door-leg1`. (If leg 2 goes live first, they must be joined onto it.) Each adds to `public/api/aj.php`, `public/js/aj.js`, `signin.html` or `tools/check.sh`, and the sketchbook login went live first (Clive: "this one first"). So each must now be joined onto the main line by a session, by hand, before it can go live, with `tools/locker-test.sh` run afterwards. Say which goes next.
+- THE SKETCHBOOK LOGIN, LEG 3 (a drawing comes down on another device): a plan in plain words, then Clive's yes.
+- TWO OTHER SIDE LINES STILL CHANGE THE SIGN-IN'S FILES and neither is live: `wishes` and `door-leg1`. (Leg 2 went live first, so they must be joined onto it.) Each adds to `public/api/aj.php`, `public/js/aj.js`, `signin.html` or `tools/check.sh`, and the sketchbook login went live first (Clive: "this one first"). So each must now be joined onto the main line by a session, by hand, before it can go live, with `tools/locker-test.sh` run afterwards. Say which goes next.
 - THE ARTIST'S DOOR: Clive has answered his four questions (posts go straight up, one login, AJ holds the switches, a door on the site with a passcode). LEG 0 IS DONE (8 Dec): the live sign-in showed the server runs a small program, keeps a private drawer and shuts a folder, so no test page was put up. Still waiting: his yes to leg 1 (the shelf, read only), and AJ's five answers (`docs/DOOR.md`).
 - Somebody to try the camera pad with a real camera, on a phone or tablet and on a computer.
 - The sound files for the podcast player, when that is next.

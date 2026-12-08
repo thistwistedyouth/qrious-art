@@ -127,4 +127,4 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: a locker's folder carries the day its login was made, so a login made again under an old name (after a forgotten password) starts with an empty locker and never inherits the old one. The old folder stays in the private drawer until Clive deletes it.
 - 8 Dec 2026: an older version cannot be sent to the locker, and nothing is sent when a drawing changes. A drawing changed since it was sent says "In my locker: an older copy" and offers "Send the newer one".
 - 8 Dec 2026: deleting a drawing from a device leaves its locker copy alone, and the page says so. The login page lists what is in the locker and can take a drawing out, so a copy can be removed from any signed-in device.
-- 8 Dec 2026: leg 2 was built on the branch `claude/qriousart-login-leg-2-4a4f16` and waits for Clive's yes before it goes onto the live site. Two new switches: `edit` and `lockerkeep`.
+- 8 Dec 2026: leg 2 was built on the branch `claude/qriousart-login-leg-2-4a4f16` and waited for Clive's yes ("Yes, go live", 8 Dec 2026) before it went onto the live site. Two new switches: `edit` and `lockerkeep`.
