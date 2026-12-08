@@ -18,8 +18,8 @@ The plan: `docs/ideas/aj-public.md`. Mode: SAFE. The side line: `aj-public`. Cli
 | Leg | What | State |
 |---|---|---|
 | 0 | Catch up, make the branch | DONE 8 Dec 2026: `aj-public` made from `main` at `55d96a5`. No other session was part way through the same files |
-| 1 | The contract: join the shelf, the switch `post` off, the server tests written first | DONE 8 Dec 2026, the save "aj-public, leg 1" |
-| 2 | The server: post, mark, take down, list | not started |
+| 1 | The contract: join the shelf, the switch `post` off, the server tests written first | DONE 8 Dec 2026, save `5fc2906` |
+| 2 | The server: post, mark, take down, list | DONE 8 Dec 2026, the save "aj-public, leg 2". 177 questions pass |
 | 3 | My timeline: the two switches, the PUBLIC tag | not started |
 | 4 | What everyone sees: AJ's timeline, the front page, the list on the sign-in page | not started |
 | 5 | The walk, the notes, one checklist, STOP for Clive's yes | not started |

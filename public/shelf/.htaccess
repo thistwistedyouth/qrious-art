@@ -1,7 +1,7 @@
-# The shelf: what AJ posts through her door will be kept here, by the server, never by the project.
+# The shelf: what AJ puts on show is kept here, by the server (api/aj.php), never by the project.
 # Only three kinds of file are handed out: the shelf's own list, a piece, and a piece's small picture,
-# each by a name the door's program will choose itself. Everything else here is shut, so nothing put on
-# the shelf can ever be run as a program. Nothing writes here yet (docs/DOOR.md, leg 1).
+# each by a name the server chooses itself. Everything else here is shut, so nothing put on the shelf
+# can ever be run as a program, and a drawing taken down (retired/) cannot be opened (docs/ideas/aj-public.md).
 <IfModule mod_authz_core.c>
   Require all denied
   <FilesMatch "^(index\.json|shelf_[A-Za-z0-9][A-Za-z0-9._-]*\.(json|jpg))$">

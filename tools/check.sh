@@ -121,8 +121,12 @@ if [ -f public/api/aj.php ]; then
   # Leg 3 (8 Dec 2026, Clive: "if possible start next leg", after the plan): a drawing comes back down, from a
   # sketchbook's own locker, by a tap on "Bring to this device" on the login page. One question on the server
   # hands a drawing back, it finds the folder from the sign-in and never from the question, and nothing else reads one.
+  # (8 Dec 2026, the run aj-public, written in docs/ideas/aj-public.md first: the count of places that read a file
+  # went from 4 to 5. The fifth is postRead, which reads the shelf's own public files and is held to the shelf's
+  # folder here. It cannot reach a locker.)
   [ "$(grep -c "^    case 'locker-get':" public/api/aj.php)" = "1" ] && ! grep -qE "locker-(read|fetch|down)" public/api/aj.php public/js/*.js \
-    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "4" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "5" ] \
+    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "5" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "5" ] \
+    && grep -A4 '^function postRead' public/api/aj.php | grep -q "postDir() . '/' . \$name" && ! grep -qE 'postRead\([^)]*(privateDir|locker)' public/api/aj.php \
     && ok "One question hands a locker drawing back, and only to the sketchbook signed in on that device." \
     || say "The way a drawing is read back out of a locker has changed (public/api/aj.php). It is one question, locker-get, for the signed-in sketchbook's own folder: ask Clive first."
 fi

@@ -72,6 +72,13 @@ Leg 1:
 - A RETIRED COPY IS A FILE THE SERVER WILL NOT READ OUT. The shelf's rule hands out any file named `shelf_....json`, in any folder under it, so a copy moved to `shelf/retired/` under its old name would still open. A retired copy is therefore named `gone_ID_TIME_xxxx.php` and starts with the same first line as a locker drawing: the real server refuses it (403, the rule), this computer's test server answers "not found" (404), and it can never run.
 - THE DATE COMES WITH THE POST. The page sends the day as "My timeline" shows it (`&day=2026-12-08`), because the server does not know what the time is where the artist is. The server only accepts the shape of a date.
 - THE LIST KEEPS FOUR THINGS AND NO MORE: file name, title, date, where it shows. To say "an older copy", AJ's own list (`post-list`) reads each public drawing's "last changed" out of the drawing itself, and the day it went up from the file's own date. Nothing extra is stored.
+Leg 2:
+- ONE CHECK IN THE QUICK ROUND WAS RE-COUNTED, AND IS WRITTEN HERE FIRST AS THE PLAN ASKS. The check that guards the locker counts the places in `public/api/aj.php` that read a file: it was 4 and is now 5. The fifth is `postRead`, which reads the shelf's own public files (the list, and a public drawing when it is retired or when AJ's list asks which copy is up). The check now also holds `postRead` to the shelf's folder, so it cannot reach a locker. The locker's own reading did not change: the same code reads a sent drawing for both (`sentDrawing`).
+- The shelf's spare file (a file is written beside the real one, then swapped in) ends `.tmp`, not `.tmp.php` as in the private folder: a public drawing has no first line that stops the server, so its spare must never have a name the server would run.
+- A drawing taken down is also taken off the hidden list, so one put up again later is not hidden without anyone remembering why.
+- A new public drawing goes to the front of the list, so it is the one the front page draws first. Changing where a drawing shows does not move it.
+- The four questions are `post-list` (a plain read, like the locker's list), `post-put`, `post-mark` and `post-take`. The server's answer to each is AJ's list (`post`), never a drawing.
+- All 177 questions pass (`tools/locker-test.sh`): the 116 from before and 61 new.
 
 ## Decided for Clive and AJ by this plan (either can overrule any)
 1. "Main feed" means the front page's gallery and the sketchbook that draws itself.

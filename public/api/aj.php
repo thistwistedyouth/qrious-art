@@ -80,6 +80,27 @@
  * sign-in and another sketchbook get nothing. The drawing goes back exactly as it was sent, and it is looked
  * over once more on the way out, so nothing but a studio drawing can leave. The copy stays in the locker.
  * The page asks only when "Bring to this device" is tapped on the login page: never by itself.
+ *
+ *
+ * AJ CHOOSES WHAT IS PUBLIC (8 Dec 2026, Clive: "Yes to all", the run aj-public; docs/ideas/aj-public.md).
+ * Signed in with her password, AJ can put her own studio drawings on show, and take them down. This is the
+ * first time a drawing goes from a device to where everyone can see it. Every name here starts with post.
+ *   GET  ?a=post-list    what is public and where it shows (AJ's sign-in only)
+ *   POST ?a=post-put     put one studio drawing on show: the body is the drawing; &on=timeline, feed or both
+ *   POST ?a=post-mark    change where it shows: {id, timeline, feed}. Both off takes it down
+ *   POST ?a=post-take    take it down: {id}
+ * WHO: AJ's sign-in only (signedIn()). A visitor and a sketchbook login are refused, each one.
+ * WHAT GOES: a studio drawing only, looked over by the very check the locker uses (lockerDrawing). Never a
+ * paper piece, a photo or sound. HOW BIG: one drawing 3 MB at most, 200 public drawings.
+ * WHERE: the shelf, the folder shelf/ beside api/, written by this code and never in the project:
+ *   shelf/art/shelf_ID.json  the public copy, exactly as her device sent it. The server chooses the name.
+ *   shelf/index.json         the list every visitor's page reads: for each drawing its file name, title, date
+ *                            and where it shows (on: {timeline, feed}). Nothing else is kept.
+ *   shelf/retired/           a drawing taken down is moved here, not wiped. Its name ends .php and its first
+ *                            line shows nothing, so nobody can open it from a browser and it can never run.
+ * NOTHING POSTED CAN EVER RUN: every file name is made here from the drawing's id (letters, numbers, dash,
+ * underscore), and the shelf's own rule (shelf/.htaccess) hands out lists, pieces and small pictures only.
+ * No new cookie, and nothing about any visitor.
  */
 declare(strict_types=1);
 
@@ -94,6 +115,9 @@ const LOCKER_ONE = 3145728;     // the biggest drawing a locker takes: 3 MB
 const LOCKER_COUNT = 40;       // drawings in one locker at most
 const LOCKER_TOTAL = 41943040; // one locker in all: 40 MB
 const LOCKER_TEXT = 2000;      // the longest piece of text inside a drawing (a title or a caption is far shorter)
+const POST_ONE = 3145728;      // the biggest drawing AJ can put on show: 3 MB
+const POST_COUNT = 200;        // public drawings on the shelf at most
+const POST_PLACES = ['timeline', 'feed'];   // where a public drawing can show: AJ's timeline, the front page
 const DAYS = 30;        // a sign-in lasts this long on a device
 const MAX_TRIES = 5;    // wrong passwords before the pause
 const PAUSE = 900;      // the pause, in seconds (15 minutes)
@@ -138,11 +162,13 @@ function readData(string $name, $fallback)
     return $value === null ? $fallback : $value;
 }
 
-function putFile(string $file, string $body): bool
+function putFile(string $file, string $body, string $spareEnd = '.tmp.php'): bool
 {
     // Written beside the real file first, then swapped in, so a half-written file is never read.
     // The spare's name ends in .php too, so even it shows nothing if asked for.
-    $spare = $file . '.' . bin2hex(random_bytes(4)) . '.tmp.php';
+    // (On the shelf the spare ends in .tmp instead: a public drawing has no first line that stops the server,
+    // so its spare must not be a name the server would ever run. The shelf's rule refuses a .tmp.)
+    $spare = $file . '.' . bin2hex(random_bytes(4)) . $spareEnd;
     if (@file_put_contents($spare, $body, LOCK_EX) === false || !@rename($spare, $file)) {
         @unlink($spare);
         return false;
@@ -472,6 +498,118 @@ function lockerDrawing(string $raw): ?array
         'updated' => $updated, 'strokes' => $strokes];
 }
 
+// The body of a question that carries a drawing (locker-put, post-put): read whole, refused if it is too big.
+function sentDrawing(int $max): string
+{
+    if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $max) out(413, ['error' => 'big', 'max' => $max]);
+    $raw = (string) file_get_contents('php://input', false, null, 0, $max + 1);
+    if (strlen($raw) > $max) out(413, ['error' => 'big', 'max' => $max]);
+    return $raw;
+}
+
+// ---------------------------------------------------------------- AJ chooses what is public (the shelf)
+// Every name here starts with post. Only AJ's sign-in reaches any of it (each question asks signedIn() first).
+function postDir(): string
+{
+    return dirname(__DIR__) . '/shelf';
+}
+
+// Reads one of the shelf's own files. The name is always one this code made itself, never one from a question.
+function postRead(string $name): string
+{
+    $file = postDir() . '/' . $name;
+    return is_file($file) ? (string) @file_get_contents($file) : '';
+}
+
+function postDay($d): string
+{
+    if (!is_string($d) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m)) return '';
+    return checkdate((int) $m[2], (int) $m[3], (int) $m[1]) ? $d : '';
+}
+
+// Where a drawing is to show, from "timeline", "feed" or "timeline,feed". null if anything else is named.
+function postPlaces($on): ?array
+{
+    if (!is_string($on) || $on === '') return null;
+    $out = ['timeline' => false, 'feed' => false];
+    foreach (explode(',', $on) as $w) {
+        if (!in_array($w, POST_PLACES, true)) return null;
+        $out[$w] = true;
+    }
+    return $out;
+}
+
+// The public list, by drawing id, newest put up first: each line is file, title, day and on, and no more.
+function postIndex(): array
+{
+    $j = json_decode(postRead('index.json'), true);
+    $out = [];
+    foreach (is_array($j) && isset($j['art']) && is_array($j['art']) ? $j['art'] : [] as $p) {
+        if (!is_array($p) || !isset($p['file']) || !is_string($p['file'])
+            || !preg_match('/^shelf_([A-Za-z][A-Za-z0-9_-]{0,63})\.json$/', $p['file'], $m)) continue;
+        $on = isset($p['on']) && is_array($p['on']) ? $p['on'] : [];
+        $out[$m[1]] = [
+            'file' => $p['file'],
+            'title' => isset($p['title']) && is_string($p['title']) ? $p['title'] : '',
+            'day' => postDay($p['day'] ?? ''),
+            'on' => ['timeline' => ($on['timeline'] ?? false) === true, 'feed' => ($on['feed'] ?? false) === true],
+        ];
+    }
+    return $out;
+}
+
+function postSave(array $index): void
+{
+    $dir = postDir();
+    if (!is_dir($dir) && !@mkdir($dir, 0755, true)) out(500, ['error' => 'store']);
+    $j = json_decode(postRead('index.json'), true);
+    if (!is_array($j)) $j = [];
+    $j['art'] = array_values($index);
+    $body = json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+    if (!putFile($dir . '/index.json', $body, '.tmp')) out(500, ['error' => 'store']);
+}
+
+// What AJ's sign-in is told: the cards of what is public, never a drawing itself. "updated" (which copy is up)
+// is read out of each public drawing and "up" (when it went up) from its file, so the list keeps neither.
+function postBox(array $index): array
+{
+    $items = [];
+    foreach ($index as $id => $p) {
+        $d = json_decode(postRead('art/' . $p['file']), true, 24);
+        $u = is_array($d) ? ($d['updated'] ?? 0) : 0;
+        $d = null;
+        $file = postDir() . '/art/' . $p['file'];
+        $items[] = ['id' => (string) $id, 'file' => $p['file'], 'title' => $p['title'], 'day' => $p['day'], 'on' => $p['on'],
+            'updated' => (is_int($u) || is_float($u)) && $u > 0 && $u < 9e15 ? (int) $u : 0,
+            'up' => is_file($file) ? (int) @filemtime($file) : 0];
+    }
+    return ['items' => $items, 'max' => ['one' => POST_ONE, 'count' => POST_COUNT]];
+}
+
+// Takes one drawing down: a copy goes to shelf/retired/ first (retire, do not delete), then it leaves the
+// list, then its public file goes. If it was hidden, that line is tidied away too.
+function postTake(array &$index, string $id): void
+{
+    if (!isset($index[$id])) return;
+    $name = $index[$id]['file'];
+    $raw = postRead('art/' . $name);
+    if ($raw !== '') {
+        $dir = postDir() . '/retired';
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true)) out(500, ['error' => 'store']);
+        $to = $dir . '/gone_' . $id . '_' . time() . '_' . bin2hex(random_bytes(2)) . '.php';
+        if (!putFile($to, "<?php http_response_code(404); exit; __halt_compiler(); ?>\n" . $raw)) out(500, ['error' => 'store']);
+        @chmod($to, 0600);
+    }
+    unset($index[$id]);
+    postSave($index);
+    @unlink(postDir() . '/art/' . $name);
+    $h = hiddenList();
+    if (in_array($name, $h['art'], true)) {
+        $h['art'] = array_values(array_filter($h['art'], function ($f) use ($name) { return $f !== $name; }));
+        saveHidden($h);
+    }
+}
+
 // ---------------------------------------------------------------- the questions
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
@@ -488,6 +626,10 @@ if ($method === 'GET' || $method === 'HEAD') {
         if ($book === '') out(401, ['error' => 'signed-out']);
         out(200, ['ok' => true, 'box' => lockerBox($book)]);
     }
+    if ($a === 'post-list') {
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        out(200, ['ok' => true, 'post' => postBox(postIndex())]);
+    }
     if ($a === 'state') out(200, ['ok' => true, 'ready' => hasPassword(), 'signedIn' => signedIn(), 'hidden' => hiddenList()]);
     out(404, ['error' => 'unknown']);
 }
@@ -502,8 +644,8 @@ if ($origin !== '') {
     if (!$host || strcasecmp((string) parse_url($origin, PHP_URL_HOST), (string) $host) !== 0) out(403, ['error' => 'forbidden']);
 }
 
-// Every question but one is a few words. The one that carries a drawing (locker-put) reads it itself, further down.
-$in = $a === 'locker-put' ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
+// Every question but two is a few words. The two that carry a drawing (locker-put, post-put) read it themselves, further down.
+$in = in_array($a, ['locker-put', 'post-put'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
 if (!is_array($in)) $in = [];
 
 // One change at a time.
@@ -662,9 +804,7 @@ switch ($a) {
     case 'locker-put':
         $book = lockerBook();
         if ($book === '') out(401, ['error' => 'signed-out']);
-        if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > LOCKER_ONE) out(413, ['error' => 'big', 'max' => LOCKER_ONE]);
-        $raw = (string) file_get_contents('php://input', false, null, 0, LOCKER_ONE + 1);
-        if (strlen($raw) > LOCKER_ONE) out(413, ['error' => 'big', 'max' => LOCKER_ONE]);
+        $raw = sentDrawing(LOCKER_ONE);
         $card = lockerDrawing($raw);
         if ($card === null) out(400, ['error' => 'drawing']);
         $index = lockerIndex($book);
@@ -714,5 +854,53 @@ switch ($a) {
         http_response_code(200);
         echo '{"ok":true,"doc":' . $doc . '}';
         exit;
+
+    // ------------------------------------------------------------ AJ chooses what is public
+    case 'post-put':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $on = postPlaces($_GET['on'] ?? null);
+        if ($on === null) out(400, ['error' => 'on']);
+        $raw = sentDrawing(POST_ONE);
+        $card = lockerDrawing($raw);
+        if ($card === null) out(400, ['error' => 'drawing']);
+        $index = postIndex();
+        $id = $card['id'];
+        if (!isset($index[$id]) && count($index) >= POST_COUNT) out(409, ['error' => 'full', 'max' => POST_COUNT]);
+        $dir = postDir() . '/art';
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) out(500, ['error' => 'store']);
+        $name = 'shelf_' . $id . '.json';   // the server's own choice of name, never one that was sent
+        if (!putFile($dir . '/' . $name, $raw, '.tmp')) out(500, ['error' => 'store']);
+        // The date is the day it was drawn, as the page that sent it shows it. A newer copy keeps the date it had.
+        $day = postDay($_GET['day'] ?? '');
+        if ($day === '') $day = isset($index[$id]) && $index[$id]['day'] !== '' ? $index[$id]['day'] : gmdate('Y-m-d');
+        $line = ['file' => $name, 'title' => $card['title'], 'day' => $day, 'on' => $on];
+        if (isset($index[$id])) $index[$id] = $line;
+        else $index = [$id => $line] + $index;   // a new one goes to the front: the front page draws it first
+        postSave($index);
+        out(200, ['ok' => true, 'post' => postBox($index)]);
+
+    case 'post-mark':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $id = lockerId($in['id'] ?? null);
+        if ($id === '') out(400, ['error' => 'drawing']);
+        $index = postIndex();
+        if (!isset($index[$id])) out(404, ['error' => 'gone']);
+        $t = $in['timeline'] ?? null;
+        $f = $in['feed'] ?? null;
+        if (!is_bool($t) || !is_bool($f) || array_diff(array_keys($in), ['id', 'timeline', 'feed'])) out(400, ['error' => 'on']);
+        if (!$t && !$f) postTake($index, $id);   // shown nowhere is a take-down
+        else {
+            $index[$id]['on'] = ['timeline' => $t, 'feed' => $f];
+            postSave($index);
+        }
+        out(200, ['ok' => true, 'post' => postBox($index)]);
+
+    case 'post-take':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $id = lockerId($in['id'] ?? null);
+        if ($id === '') out(400, ['error' => 'drawing']);
+        $index = postIndex();
+        postTake($index, $id);
+        out(200, ['ok' => true, 'post' => postBox($index)]);
 }
 out(404, ['error' => 'unknown']);
