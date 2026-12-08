@@ -1,3 +1,16 @@
 {
-  "pieces": []
+  "pieces": [
+    {
+      "file": "zz-test-tall.qriousart.json",
+      "title": "Test tall (made up)",
+      "date": "December 2026",
+      "day": "2026-12-08"
+    },
+    {
+      "file": "zz-test-wide.qriousart.json",
+      "title": "Test wide (made up)",
+      "date": "December 2026",
+      "day": "2026-12-08"
+    }
+  ]
 }

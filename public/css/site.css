@@ -320,7 +320,7 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .level-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--bg); }
 .use-choices { max-height: 52vh; overflow-y: auto; }
 .use-pick { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 150px; padding: 8px; border: 2px solid var(--line); border-radius: 12px; background: var(--panel); color: inherit; font: inherit; font-size: 14px; cursor: pointer; overflow-wrap: anywhere; }
-.use-pick img, .use-pick .blank { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: var(--bg); }
+.use-pick img, .use-pick canvas, .use-pick .blank { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; background: var(--bg); }
 .use-pick:hover, .use-pick:focus-visible { border-color: var(--accent); outline: none; }
 .level-chip:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 

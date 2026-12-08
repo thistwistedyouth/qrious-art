@@ -54,7 +54,7 @@
     <span class="along-cap" id="pickCap"></span>
     <span class="along-acts">
       <button class="btn small" id="pickCancel" type="button">Cancel</button>
-      <button class="btn small" id="pickUse" type="button">Use a drawing I have</button>
+      <button class="btn small" id="pickUse" type="button">Use a drawing</button>
       <button class="btn small primary" id="pickGo" type="button">Draw a new page</button>
     </span>
   </div>
@@ -152,9 +152,14 @@
 </dialog>
 
 <dialog id="useDlg" aria-labelledby="useH">
-  <h2 id="useH">Use a drawing I have</h2>
+  <h2 id="useH">Use a drawing</h2>
   <p class="soft" id="useNote" style="margin:0"></p>
-  <div class="choices use-choices" id="useList"></div>
+  <div class="use-choices">
+    <h3 id="useMineH" hidden>On this device</h3>
+    <div class="choices" id="useMine"></div>
+    <h3 id="useAjH" hidden>From AJ's gallery</h3>
+    <div class="choices" id="useAj"></div>
+  </div>
   <div class="dlg-acts">
     <button class="btn" id="useCancel" type="button">Cancel</button>
   </div>

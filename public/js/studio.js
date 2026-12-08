@@ -336,49 +336,93 @@
     save();
     QA.toast(say);
   }
-  // "Use a drawing I have": a drawing already on this device becomes the level inside the box. A COPY goes in,
-  // so the drawing it came from is not touched. It must be the same shape as this one; it is shown on this
+  // "Use a drawing": a drawing already on this device, or one from AJ's gallery, becomes the level inside the
+  // box. A COPY goes in, so the drawing it came from is not touched. It must be the same shape as this one; it is shown on this
   // drawing's paper. If it has levels of its own they come too, as far as the drawing may go deep.
-  function closeUse() { var d = $("useDlg"); if (d.close) d.close(); else d.removeAttribute("open"); }
+  function closeUse() { var d = $("useDlg"); if (d.close) d.close(); else d.removeAttribute("open"); useRun++; }
+  var useRun = 0, ajDocs = {};
+  // AJ's published drawings (the project's and the shelf's), without any she has hidden. Read only: nothing is sent.
+  function ajPieces() {
+    var gone = fetch("api/hidden.json", { cache: "no-cache" })
+      .then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
+      .then(function (j) { return j && Array.isArray(j.art) ? j.art : []; }, function () { return []; });
+    return Promise.all([QA.published("art"), gone]).then(function (r) {
+      return r[0].filter(function (p) {
+        return p && typeof p.file === "string" && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(p.file) && r[1].indexOf(p.file) === -1;
+      }).slice(0, 40);
+    }, function () { return []; });
+  }
+  function ajDoc(piece) {
+    if (ajDocs[piece.file]) return Promise.resolve(ajDocs[piece.file]);
+    return fetch(QA.pieceUrl("art", piece.file)).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); })
+      .then(function (d) { if (!QA.isDoc(d)) throw new Error("not a drawing"); ajDocs[piece.file] = d; return d; });
+  }
+  function useEmpty() {
+    if (!$("useMine").children.length && !$("useAj").children.length) {
+      $("useNote").textContent = "There is nothing of this shape yet, on this device or in AJ's gallery. Press Cancel, then Draw a new page.";
+    }
+  }
   function openUse() {
     if (!Z.pick || doc.deeper) return;
-    QA.store.list().then(function (metas) {
-      var fit = metas.filter(function (m) { return m.id !== root.id && m.w === root.w && m.h === root.h && (m.strokes || 0) > 0; });
-      if (!fit.length) {
-        QA.toast("There are no other drawings of this shape on this device yet. Draw a new page instead.");
-        return;
-      }
-      var list = $("useList");
-      list.textContent = "";
-      $("useNote").textContent = "A copy of the drawing you pick goes inside the box, and the replay zooms into it. Only drawings of the same shape as this one are shown.";
-      fit.slice(0, 60).forEach(function (m) {
-        list.appendChild(QA.el("button", { class: "use-pick", type: "button", onclick: function () { useDrawing(m.id); } }, [
-          m.thumb ? QA.el("img", { src: m.thumb, alt: "" }) : QA.el("span", { class: "blank" }),
-          m.title || "Untitled drawing"
-        ]));
+    var run = ++useRun, mine = $("useMine"), aj = $("useAj"), d = $("useDlg");
+    mine.textContent = ""; aj.textContent = "";
+    $("useMineH").hidden = true; $("useAjH").hidden = true;
+    $("useNote").textContent = "A copy of the drawing you pick goes inside the box, and the replay zooms into it. Only drawings of the same shape as this one are shown.";
+    if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
+    var local = QA.store.list().then(function (metas) {
+      if (run !== useRun) return;
+      metas.filter(function (m) { return m.id !== root.id && m.w === root.w && m.h === root.h && (m.strokes || 0) > 0; })
+        .slice(0, 60).forEach(function (m) {
+          $("useMineH").hidden = false;
+          mine.appendChild(QA.el("button", { class: "use-pick", type: "button", onclick: function () { useMine(m.id); } }, [
+            m.thumb && /^data:image\//.test(m.thumb) ? QA.el("img", { src: m.thumb, alt: "" }) : QA.el("span", { class: "blank" }),
+            m.title || "Untitled drawing"
+          ]));
+        });
+    }, function () {});
+    // AJ's gallery: each drawing is opened to find its shape and to draw its small picture, one at a time.
+    var gallery = ajPieces().then(function (pieces) {
+      var chain2 = Promise.resolve();
+      pieces.forEach(function (piece) {
+        chain2 = chain2.then(function () {
+          if (run !== useRun) return;
+          return ajDoc(piece).then(function (src) {
+            if (run !== useRun || src.w !== root.w || src.h !== root.h) return;
+            var c = QA.el("canvas", { width: 300, height: Math.round(300 * src.h / src.w) });
+            var Pk = QA.renderFinal(src), full = QA.el("canvas", { width: src.w, height: src.h });
+            Pk.render(full.getContext("2d"));
+            c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
+            Pk.free(); full.width = 0;
+            $("useAjH").hidden = false;
+            aj.appendChild(QA.el("button", { class: "use-pick", type: "button", onclick: function () { useDoc(src); } }, [
+              c, (piece.title || src.title || "Untitled") + ", by AJ"
+            ]));
+          }, function () {});
+        });
       });
-      var d = $("useDlg");
-      if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute("open", "");
-    }, function () { QA.toast("The drawings on this device couldn't be read."); });
+      return chain2;
+    });
+    Promise.all([local, gallery]).then(function () { if (run === useRun) useEmpty(); });
   }
-  function useDrawing(id) {
-    QA.store.get(id).then(function (src) {
-      closeUse();
-      if (!Z.pick || doc.deeper) return;
-      if (!QA.isDoc(src) || src.w !== root.w || src.h !== root.h) { QA.toast("That drawing can't be used here."); return; }
-      var nd = JSON.parse(JSON.stringify(src)), room = QA.MAX_LEVELS - (lv + 1), cut = false, d = nd, n = 1;
-      nd.id = QA.newDoc(root.shape, root.paper, "", "").id;
-      nd.title = ""; nd.prompt = "";
-      delete nd.along; delete nd.steps; delete nd.snapOf;
-      // Every level that comes in takes this drawing's paper, and no more levels come than there is room for.
-      while (d) {
-        d.paper = root.paper; d.shape = root.shape;
-        if (d.deeper && n >= room) { delete d.deeper; cut = true; }
-        d = d.deeper && d.deeper.doc; n++;
-      }
-      goIn(nd, cut ? "The drawing is in, but only as deep as this one may go (" + QA.MAX_LEVELS + " levels)."
-        : "A copy of that drawing is inside the box now. You can draw on it here too.");
-    }, function () { closeUse(); QA.toast("That drawing couldn't be opened."); });
+  function useMine(id) {
+    QA.store.get(id).then(useDoc, function () { closeUse(); QA.toast("That drawing couldn't be opened."); });
+  }
+  function useDoc(src) {
+    closeUse();
+    if (!Z.pick || doc.deeper) return;
+    if (!QA.isDoc(src) || src.w !== root.w || src.h !== root.h) { QA.toast("That drawing can't be used here."); return; }
+    var nd = JSON.parse(JSON.stringify(src)), room = QA.MAX_LEVELS - (lv + 1), cut = false, d = nd, n = 1;
+    nd.id = QA.newDoc(root.shape, root.paper, "", "").id;
+    nd.title = ""; nd.prompt = "";
+    delete nd.along; delete nd.steps; delete nd.snapOf; delete nd.demo;
+    // Every level that comes in takes this drawing's paper, and no more levels come than there is room for.
+    while (d) {
+      d.paper = root.paper; d.shape = root.shape;
+      if (d.deeper && n >= room) { delete d.deeper; cut = true; }
+      d = d.deeper && d.deeper.doc; n++;
+    }
+    goIn(nd, cut ? "The drawing is in, but only as deep as this one may go (" + QA.MAX_LEVELS + " levels)."
+      : "A copy of that drawing is inside the box now. You can draw on it here too.");
   }
   $("pickUse").addEventListener("click", openUse);
   $("useCancel").addEventListener("click", closeUse);
