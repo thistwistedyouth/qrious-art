@@ -15,7 +15,7 @@ The method is `RELAY-KIT.md` in the clive-hub repo. This file holds only what is
 ## Run: `aj-public` (AJ chooses what is public)
 The plan: `docs/ideas/aj-public.md`. Mode: SAFE. The side line: `aj-public`. Clive's standing yes: "Yes to all", 8 Dec 2026. It stops once, after leg 5, before anything goes live.
 
-ALL FIVE LEGS ARE DONE (8 Dec 2026) AND THE RUN HAS STOPPED. Nothing is live. The next step is not a leg: it is "going live", written at the foot of the plan, and it needs Clive's "Yes, go live". The baton below is spent; the one to paste for going live is at the foot of this section.
+ALL FIVE LEGS ARE DONE AND IT IS LIVE (8 Dec 2026, Clive: "Yes, go live", save `1018277`). Both batons below are spent. What the live site answered is in `STATUS.md`.
 
 | Leg | What | State |
 |---|---|---|
@@ -24,7 +24,7 @@ ALL FIVE LEGS ARE DONE (8 Dec 2026) AND THE RUN HAS STOPPED. Nothing is live. Th
 | 2 | The server: post, mark, take down, list | DONE 8 Dec 2026, save `17ad0a7`. 177 questions pass |
 | 3 | My timeline: the two switches, the PUBLIC tag | DONE 8 Dec 2026, save `926f395` |
 | 4 | What everyone sees: AJ's timeline, the front page, the list on the sign-in page | DONE 8 Dec 2026, save `44471b2` |
-| 5 | The walk, the notes, one checklist, STOP for Clive's yes | DONE 8 Dec 2026, the save "aj-public, leg 5". STOPPED: waiting for Clive's "Yes, go live" |
+| 5 | The walk, the notes, one checklist, STOP for Clive's yes | DONE 8 Dec 2026, save `4caf48e`. Then live, save `1018277` |
 
 ### The baton
 Paste this into a fresh session:

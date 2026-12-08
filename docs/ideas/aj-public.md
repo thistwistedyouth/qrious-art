@@ -2,7 +2,7 @@
 
 Purpose: the plan for one relay that lets AJ, signed in, put her own studio drawings on her public timeline and on the front page by a tap | Read when: before any leg of the `aj-public` run | Written: 8 Dec 2026, from the chat where Clive asked for it
 
-ALL FIVE LEGS ARE BUILT AND WALKED (8 Dec 2026), ON THE SIDE LINE `aj-public`. NOTHING IS LIVE: it waits for Clive's "Yes, go live". The checklist for Clive is at the foot. It is a SAFE run from start to finish: it is the first time a drawing goes from a device to where everyone can see it.
+ALL FIVE LEGS ARE BUILT AND WALKED, AND IT IS LIVE (8 Dec 2026, Clive: "Yes, go live"). What the live site answered is in `STATUS.md`. The checklist Clive read is at the foot. It is a SAFE run from start to finish: it is the first time a drawing goes from a device to where everyone can see it.
 
 ## What Clive said (8 Dec 2026)
 "AJ's timeline is empty. Can we have control on my timeline of what can be shown publicly on AJ's timeline, and can we have a main feed option also." Then: "can we do this as a one stop relay?" Then, to the sheet of nine questions and the standing yes: "Yes to all".
