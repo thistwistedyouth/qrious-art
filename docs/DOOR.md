@@ -2,7 +2,7 @@
 
 Purpose: how AJ gets her own way in to post her work, edit her gallery and timeline, and look after the site, without GitHub in the middle | Read when: before anything in this plan is built | Written: 8 Dec 2026, at Clive's word ("plan an artist's door just for AJ please so she can edit timelines etc and post pics and do admin"); rewritten the same night from his four answers
 
-NOTHING IN THIS PLAN IS BUILT. It is a SAFE part from start to finish: it is the first time the site would accept anything from anyone. Every leg waits for Clive's yes.
+NOTHING IN THIS PLAN IS BUILT. ONE THING CAME FIRST: AJ's password sign-in (`signin.html`, `public/api/aj.php`, live 8 Dec 2026) lets her hide and show her published pieces. It is the site's first server program and its one cookie. Once it has run on the live site, it answers most of leg 0 (does the server run PHP, can it keep a private folder, does the speed copy leave a list the server writes alone). Leg 2 replaces its password and cookie with the passcode and the tablet's key, and leg 4's "hide a piece" starts from its hidden list. It is a SAFE part from start to finish: it is the first time the site would accept anything from anyone. Every leg waits for Clive's yes.
 
 ## What it is, in one paragraph
 A page at `/door/` with a keypad on it. AJ opens it on her tablet, taps her passcode, and finds her own desk: her drawings, paper pieces and doodles from that device with a "Post to my gallery" button on each, her gallery and timeline to put in order, her daily prompts, and the switches for each part of the site. What she posts is public straight away. Nobody else has a door. Visitors still have no sign-up, no accounts and nothing kept about them.

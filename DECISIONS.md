@@ -26,6 +26,9 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - The artist's door, his four answers (8 Dec 2026). Posts go straight up with no tick from him: "no is fine can trust" (he first pressed "Yes, my tick first", then wrote this; the later answer stands). "One login". AJ holds the switches: "aj". A door on the site: "ok site please but make as elegant as possible eg a passcode ?"
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
+- "Yes, go live": AJ's sign-in went onto qriousart.com on 8 Dec 2026. Asked whether to hold it for the artist's door instead, Clive chose "Go live now anyway".
+- "Can we give AJ a really nice sign-in button?" and "I mean sign into the site", then "OK, go for it": AJ's own sign-in on qriousart.com, so she can look after her timeline (8 Dec 2026). The session offered hide or delete and suggested hide; Clive's "go for it" was read as hide.
+
 ## AJ's answers to the 40 questions (7 Dec 2026)
 The questions are `docs/artist-questions.html`. What she chose:
 - THE ARTIST. Loves drawing people and faces. Pencil first. Enjoys the tiny details at the end, and "showing how it's drawn". Wants to get better at drawing from imagination.
@@ -94,3 +97,9 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: the door asks for the passcode again after the page is closed or half an hour of nothing.
 - 8 Dec 2026: a part Clive switches off in the project stays off whatever the door says.
 - 8 Dec 2026: with no tick before a post is public, the door reminds AJ "hands and paper only" beside every photo. A waiting shelf can be added later.
+- 8 Dec 2026 (AJ's sign-in): signing in lets AJ hide and show her published pieces. Hidden pieces stay in the project and on the server, are left out of the front page, the timeline and the pads for everyone else, and show faded with "Show again" on her own timeline. A direct link to a hidden piece still opens it.
+- 8 Dec 2026: the sign-in button only shows in the header of a device that has signed in once, so visitors are not offered a sign-in that is not for them. The first time, open https://qriousart.com/signin.html on AJ's tablet.
+- 8 Dec 2026: the password is chosen on the sign-in page the first time it is opened, at least 8 characters. Five wrong passwords pause the sign-in for 15 minutes. A sign-in lasts 30 days on a device, and up to five devices can be signed in at once.
+- 8 Dec 2026: the server keeps its private files in a folder beside the site's own folder (`qriousart-private`), or in `api/private/` if the server does not allow that, shut to browsers either way. The public list of hidden pieces is `api/hidden.json`, written by the server and never in the project.
+- 8 Dec 2026: "My timeline" got a Delete button on each piece (with "Really delete?"), the same as the sketchbook on the front page. It only touches the visitor's own device.
+- 8 Dec 2026: AJ's sign-in was built on the branch `aj-signin` and went live with Clive's yes. The artist's door, when it is built, replaces its password with the passcode and the tablet's key (`docs/DOOR.md`), and its Hide becomes the door's hide.

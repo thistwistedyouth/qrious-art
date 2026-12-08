@@ -3,3 +3,8 @@ node_modules/
 # The old hand-upload script remembers the server's address here. It never goes in the project.
 upload-settings.json
 __pycache__/
+
+# AJ's sign-in keeps its private files here when the site runs on this computer. Never in the project.
+qriousart-private/
+public/api/private/
+public/api/hidden.json

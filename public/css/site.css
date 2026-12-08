@@ -340,3 +340,65 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 #pickBody h3 { margin-top: 18px; }
 #pickBody h3:first-child { margin-top: 0; }
 #pickBody label { display: block; margin-bottom: 6px; color: var(--soft); }
+
+/* ---------- AJ's sign-in (8 Dec 2026, the switch `signin`) ---------- */
+.aj-btn {
+  display: inline-flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--bg2); color: var(--ink); text-decoration: none; font-weight: 700;
+  transition: box-shadow .25s, border-color .25s;
+}
+.aj-btn:hover { border-color: var(--accent); }
+.aj-egg {
+  width: 20px; height: 25px; flex: none; border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 34% 30%, #fff 0 18%, #f4ead2 19%); border: 2px solid #3a3340;
+}
+.aj-btn.in { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow), 0 0 18px var(--glow); }
+.aj-btn.in .aj-egg { animation: aj-wobble 3.2s ease-in-out infinite; }
+@keyframes aj-wobble { 0%, 80%, 100% { transform: rotate(0); } 86% { transform: rotate(-10deg); } 92% { transform: rotate(8deg); } }
+
+.aj-page { display: flex; flex-direction: column; align-items: center; }
+.aj-card {
+  width: min(460px, 100%); margin: 36px 0 0; padding: 26px 24px 24px; text-align: center;
+  background: radial-gradient(420px 220px at 50% 0, var(--glow), transparent 70%), var(--panel);
+  border: 1px solid var(--line); border-radius: 22px; box-shadow: 0 18px 50px rgba(0, 0, 0, .28);
+}
+:root[data-theme="neon"] .aj-card { box-shadow: 0 0 0 1px #2ff3ff55, 0 0 26px #2ff3ff33; }
+.aj-card h1 { font-size: clamp(26px, 5vw, 34px); font-weight: 800; margin: 6px 0 6px; }
+.aj-card form, .aj-card > div:not(.aj-hero) { display: flex; flex-direction: column; gap: 12px; }
+.aj-card p { margin: 0; }
+.aj-hero { position: relative; width: 96px; margin: 0 auto 4px; }
+.aj-hero img { display: block; width: 96px; height: auto; animation: aj-float 4s ease-in-out infinite; }
+@keyframes aj-float { 50% { transform: translateY(-5px) rotate(-2deg); } }
+.aj-spark { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); opacity: 0; }
+.aj-spark.s1 { left: -10px; top: 30px; } .aj-spark.s2 { right: -12px; top: 12px; } .aj-spark.s3 { right: -4px; top: 70px; }
+.aj-card.yay .aj-hero img { animation: aj-hop .7s ease-out; }
+.aj-card.yay .aj-spark { animation: aj-pop .9s ease-out; }
+.aj-card.yay .aj-spark.s2 { animation-delay: .12s; } .aj-card.yay .aj-spark.s3 { animation-delay: .24s; }
+@keyframes aj-hop { 30% { transform: translateY(-16px) rotate(6deg); } 60% { transform: translateY(0) rotate(-4deg); } }
+@keyframes aj-pop { 0% { opacity: 0; transform: scale(.2); } 40% { opacity: 1; transform: scale(1.4); } 100% { opacity: 0; transform: scale(.6) translateY(-14px); } }
+.aj-field { display: flex; flex-direction: column; gap: 6px; text-align: left; font-weight: 700; }
+.aj-pw { display: flex; gap: 8px; }
+.aj-pw input {
+  flex: 1; min-width: 0; font: inherit; font-size: 20px; color: var(--ink); background: var(--bg2);
+  border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px;
+}
+.aj-pw input:focus { border-color: var(--accent); }
+.aj-hint { font-size: 14px; text-align: left; }
+.aj-go { justify-content: center; font-size: 19px; padding: 12px 16px; border-radius: 12px; }
+.aj-msg { min-height: 1.5em; font-weight: 600; color: var(--ink); }
+.aj-acts { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.aj-hidden { display: flex; flex-direction: column; gap: 8px; text-align: left; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 4px; }
+.aj-hidden h2 { font-size: 14px; letter-spacing: .08em; text-transform: uppercase; color: var(--soft); font-weight: 700; }
+.aj-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.aj-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.aj-name { flex: 1; min-width: 8em; font-weight: 600; overflow-wrap: anywhere; }
+
+/* AJ's tools on the timeline */
+.aj-note { margin: 4px 0 0; font-size: 15px; }
+.tl-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.tl-item.is-hidden { opacity: .55; border-style: dashed; }
+.tl-item.is-hidden:hover, .tl-item.is-hidden:focus-within { opacity: .9; }
+.tag.hid { border-color: var(--soft); color: var(--soft); }
+@media (prefers-reduced-motion: reduce) {
+  .aj-btn.in .aj-egg, .aj-hero img, .aj-card.yay .aj-hero img, .aj-card.yay .aj-spark { animation: none; }
+}

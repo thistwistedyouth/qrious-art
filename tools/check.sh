@@ -83,18 +83,39 @@ found="$(scan -l '(src|href|action)="(https?:)?//|url\((https?:)?//|@import|fetc
 [ -z "$found" ] && ok "Nothing loads from another site." || say "Something loads from another site in: $found"
 found="$(scan -il 'google-analytics|googletagmanager|gtag\(|plausible\.io|matomo|hotjar|clarity\.ms|connect\.facebook|fbq\(|mixpanel|cdn\.segment' public 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "No analytics." || say "Analytics found in: $found"
-found="$(scan -il 'document\.cookie|setcookie\(|session_start\(' public 2>/dev/null | tr '\n' ' ')"
-[ -z "$found" ] && ok "No cookies." || say "A cookie is set or read in: $found"
+# One cookie only, AJ's sign-in (Clive said yes on 8 Dec 2026): set in public/api/aj.php and nowhere else,
+# never readable by a script, never sent from another site, and only ever sent back to the api/ folder.
+found="$(scan -il 'document\.cookie|setcookie\(|session_start\(' public 2>/dev/null | grep -v '^public/api/aj\.php$' | tr '\n' ' ')"
+[ -z "$found" ] && ok "No cookies, apart from AJ's sign-in." || say "A cookie is set or read in: $found"
+if [ -f public/api/aj.php ]; then
+  grep -q "'path' => '/api/'" public/api/aj.php && grep -q "'httponly' => true" public/api/aj.php && grep -q "'samesite' => 'Strict'" public/api/aj.php \
+    && ok "AJ's sign-in cookie is kept to the api/ folder, out of reach of scripts and other sites." \
+    || say "AJ's sign-in cookie must keep path /api/, httponly and SameSite Strict (public/api/aj.php)."
+fi
 found="$(scan -il 'api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis|api\.mistral\.ai|openrouter\.ai|api\.replicate\.com|api-inference\.huggingface' public tools .github 2>/dev/null | grep -v '^tools/check.sh$' | tr '\n' ' ')"
 [ -z "$found" ] && ok "No AI is called." || say "An AI service is called in: $found"
 found="$(scan -il 'checkout|stripe|paypal|pay now|add to (cart|basket)|card number' public 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "Nothing is sold." || say "A payment word is in: $found"
 
 # Nobody but AJ and Clive puts words or pictures in front of other people yet: no server code, no forms that send.
-found="$(find public -name '*.php' -o -name '*.cgi' -o -name '*.py' | tr '\n' ' ')"
-[ -z "$found" ] && ok "No server code: the site is plain pages." || say "Server code is in public/: $found That needs Clive's yes and the SAFE rules first."
-found="$(scan -il '<form[^>]*action=|method="post"|XMLHttpRequest|sendBeacon|new WebSocket|fetch\([^)]*(POST|PUT)' public 2>/dev/null | tr '\n' ' ')"
-[ -z "$found" ] && ok "Nothing a visitor makes leaves their device." || say "Something sends data away from the device in: $found That needs Clive's yes first."
+# The one exception, with Clive's yes (8 Dec 2026): AJ's sign-in, public/api/aj.php, and the one script that talks to it, public/js/aj.js.
+found="$(find public \( -name '*.php' -o -name '*.cgi' -o -name '*.py' -o -name '*.phtml' -o -name '*.pl' \) ! -path public/api/aj.php | tr '\n' ' ')"
+[ -z "$found" ] && ok "No server code apart from AJ's sign-in." || say "Server code is in public/: $found That needs Clive's yes and the SAFE rules first."
+found="$(scan -il '<form[^>]*action=|method="post"|XMLHttpRequest|sendBeacon|new WebSocket|fetch\([^)]*(POST|PUT)|method: *"(POST|PUT)"' public 2>/dev/null | grep -v '^public/js/aj\.js$' | grep -v '^public/api/aj\.php$' | tr '\n' ' ')"
+[ -z "$found" ] && ok "Nothing a visitor makes leaves their device (only AJ's sign-in talks to the server)." || say "Something sends data away from the device in: $found That needs Clive's yes first."
+# The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
+found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' \) 2>/dev/null | tr '\n' ' ')"
+[ -z "$found" ] && ok "The server's own sign-in files are not in the project." || say "These belong to the server only and must not be in the project: $found"
+if [ -f public/api/aj.php ]; then
+  if command -v php >/dev/null 2>&1; then
+    php -l public/api/aj.php >/dev/null 2>&1 && ok "The sign-in code is well formed." || say "public/api/aj.php has a mistake in it (php -l)."
+  elif [ -n "${CI:-}" ]; then
+    say "php is missing on GitHub's computer, so the sign-in code could not be checked."
+  else
+    echo "WAIT  php is not on this computer, so the sign-in code was not checked here. GitHub checks it."
+  fi
+  [ -f public/api/.htaccess ] && grep -q 'Require all denied' public/api/.htaccess && ok "The api/ folder is shut apart from the sign-in and the hidden list." || say "public/api/.htaccess must shut the api/ folder (Require all denied)."
+fi
 
 # ---------------------------------------------------------------- 4. the weight
 bytes="$(find public -type f ! -path 'public/art/*' ! -path 'public/paper/*' ! -path 'public/doodles/*' -exec cat {} + | wc -c | tr -d ' ')"

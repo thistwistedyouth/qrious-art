@@ -54,6 +54,12 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - It asks for the camera at the back of a phone or tablet (for pointing at paper), and takes whichever camera there is on a computer.
 - NOT BUILT YET, from AJ's list: the audience voting (that one needs the server, so it is a SAFE part and waits for Clive's yes).
 
+## Built: AJ's sign-in (8 Dec 2026, behind the switch `signin`)
+- A sign-in for AJ only, on `signin.html`: the first visit chooses her password, then she signs in with it. Her button ("Sign in", then "Hi AJ" with a glow) sits in the header of any device she has signed in on.
+- Signed in, every piece on AJ's timeline has Hide, and hidden ones Show again. Hidden pieces are left out of the front page, the timeline and the pads for everyone else. Nothing is deleted.
+- The first SAFE part, and the first server code: `public/api/aj.php`. It is a first stone for step 7 below, but only AJ's account exists.
+- Also: Delete on each piece of "My timeline", for anyone, on their own device.
+
 ## Next, in this order
 1. (done, above)
 2. (done, above, apart from sticker reactions)

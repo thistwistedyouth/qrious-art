@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AJ's sign-in · QriousArt</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="AJ's own sign-in, for looking after her timeline.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+<script src="js/aj.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <a class="navlink" href="timeline.html" data-switch="paper">Timeline</a>
+    <a class="btn primary" href="studio.html">Open the studio</a>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap aj-page">
+  <section class="aj-card" id="card" aria-live="polite">
+    <div class="aj-hero" aria-hidden="true">
+      <img src="img/egg-0.svg" alt="" width="96" height="120">
+      <span class="aj-spark s1"></span><span class="aj-spark s2"></span><span class="aj-spark s3"></span>
+    </div>
+
+    <div id="paneWait">
+      <h1>One moment</h1>
+      <p class="soft">Asking the server.</p>
+    </div>
+
+    <form id="paneFirst" hidden novalidate>
+      <h1>Choose AJ's password</h1>
+      <p class="soft">This is asked once only, the very first time. Choose it together, and keep it somewhere safe.</p>
+      <label class="aj-field" for="newPw">Password
+        <span class="aj-pw"><input id="newPw" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+        <button class="btn small aj-show" type="button" data-for="newPw">Show</button></span>
+      </label>
+      <label class="aj-field" for="newPw2">Type it again
+        <span class="aj-pw"><input id="newPw2" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+        <button class="btn small aj-show" type="button" data-for="newPw2">Show</button></span>
+      </label>
+      <p class="soft aj-hint">At least 8 letters, numbers or spaces. A short sentence is easy to remember and hard to guess.</p>
+      <button class="btn primary aj-go" type="submit">Save it and sign in</button>
+      <p class="aj-msg" id="firstMsg" role="alert"></p>
+    </form>
+
+    <form id="paneIn" hidden novalidate>
+      <h1>Hi AJ</h1>
+      <p class="soft">Sign in to look after your timeline.</p>
+      <input type="text" name="username" autocomplete="username" value="AJ" hidden>
+      <label class="aj-field" for="pw">Password
+        <span class="aj-pw"><input id="pw" type="password" autocomplete="current-password" maxlength="200" required>
+        <button class="btn small aj-show" type="button" data-for="pw">Show</button></span>
+      </label>
+      <button class="btn primary aj-go" type="submit">Sign in</button>
+      <p class="aj-msg" id="inMsg" role="alert"></p>
+    </form>
+
+    <div id="paneDone" hidden>
+      <h1>Hi AJ</h1>
+      <p class="soft">You're signed in on this device. On your timeline, each of your pieces now has a <strong>Hide</strong> button. Hidden pieces stay safe and can come back any time.</p>
+      <p class="aj-acts">
+        <a class="btn primary" href="timeline.html" data-switch="paper">Go to my timeline</a>
+        <button class="btn" id="outBtn" type="button">Sign out</button>
+      </p>
+      <div class="aj-hidden">
+        <h2>Hidden pieces</h2>
+        <div id="hiddenList"><p class="soft">Looking.</p></div>
+      </div>
+    </div>
+
+    <div id="paneOff" hidden>
+      <h1>The sign-in isn't answering</h1>
+      <p class="soft">Try again in a little while. Nothing on the site has changed.</p>
+      <p class="aj-acts"><button class="btn" id="againBtn" type="button">Try again</button></p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>This page is only for AJ. Everyone else can draw, replay and keep their work on their own device with no account at all.</p>
+  </footer>
+</main>
+
+<script src="js/signin.js"></script>
+</body>
+</html>

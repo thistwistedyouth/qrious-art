@@ -162,9 +162,9 @@
     });
   }
 
-  fetch("art/index.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
-    .then(function (j) {
-      var list = j && Array.isArray(j.pieces) ? j.pieces : [];
+  // AJ's published drawings, with any she has hidden left out (js/aj.js).
+  (QA.aj ? QA.aj.published("art") : Promise.reject(new Error("none")))
+    .then(function (list) {
       pieces = list.filter(function (p) { return p && typeof p.file === "string" && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(p.file); });
     }, function () { pieces = []; })
     .then(function () {
@@ -182,8 +182,8 @@
       box.textContent = "";
       box.appendChild(QA.el("p", { class: "empty", text: "AJ's paper drawings will be shown here as timelapses. Got one of your own? The paper desk turns a video of it into one." }));
     }
-    fetch("paper/index.json", { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); }).then(function (j) {
-      var list = (j && Array.isArray(j.pieces) ? j.pieces : []).filter(function (p) { return p && PP.okFile(p.file); });
+    (QA.aj ? QA.aj.published("paper") : Promise.reject(new Error("none"))).then(function (all) {
+      var list = all.filter(function (p) { return p && PP.okFile(p.file); });
       if (!list.length) { none(); return; }
       box.textContent = "";
       list.forEach(function (p) {
