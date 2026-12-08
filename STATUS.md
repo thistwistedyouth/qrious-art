@@ -1,16 +1,13 @@
 # Status
 
 ## Now (8 Dec 2026)
-LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), step cards and drawing along (behind the switch `lessons`), and the pad stage, first and second parts (behind the switch `pads`, live since 8 Dec 2026: pads that hold a drawing, a paper piece, words or a beat, with the mirror, the kaleidoscope and Shatter). `docs/PLAN.md` says what each does. Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
-
-BUILT, NOT LIVE YET: the camera pad (a pad that shows the device's camera, live, behind its own switch `camera`). It is on the branch `camera-pad` on GitHub, tried in a test browser with a stand-in camera, and waits for Clive's "Yes, go live".
+LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), step cards and drawing along (behind the switch `lessons`), the pad stage, first and second parts (behind the switch `pads`, live since 8 Dec 2026: pads that hold a drawing, a paper piece, words or a beat, with the mirror, the kaleidoscope and Shatter), and the camera pad (behind its own switch `camera`, live since 8 Dec 2026). `docs/PLAN.md` says what each does. Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
 
 ## Next
-1. Clive's yes, then the camera pad goes from `camera-pad` onto `main`, and the live page is looked at in a browser.
-2. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
+1. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
 
 ## Waiting for Clive or AJ
-- "Yes, go live" for the camera pad. Then somebody to try it with a real camera, on a phone or tablet and on a computer.
+- Somebody to try the camera pad with a real camera, on a phone or tablet and on a computer.
 - The sound files for the podcast player, when that is next.
 - Somebody to listen to the three beats on the pad stage and say if they are right.
 - AJ's first lesson, on shading and light. Until then the example egg stands in, with captions a session wrote.
@@ -57,6 +54,7 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - With a STAND-IN camera (a moving picture made by code, handed to the page in place of a real camera): the camera was not asked for when it was put on a pad, only when the pad was tapped; the picture filled the stage with a drawing over it; a second tap, Stop all and Empty the pad each switched it off; switching it on again asked again.
 - A camera that says no: the pad stayed off and the page said why.
 - NOT tried: a real camera. A session does not answer the browser's "allow the camera?" question for anyone.
+- After the go-live: the same checks passed on the live page, again with the stand-in camera.
 
 ## Known issues
 - THE PAD STAGE ON A TABLET IS UNTESTED. Four big drawings replay at once. It was built to use about half the memory of four ordinary replays, but only a real tablet will say if it is smooth.
@@ -89,6 +87,7 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - Step cards never touch the strokes: they are a list of places in the recording, with words. The ghost choice is kept in `qa-ghost` in the browser's simple storage.
 - The lists (`art/index.json` and the others) are now asked for afresh on every visit, so a browser cannot show an old list after AJ adds a piece.
 - `public/.htaccess` tells browsers to check pages and lists with the server on every visit (7 Dec 2026, Clive said yes). Before that, a visitor's own browser could go on showing an old page after a save; a browser that visited before that day may still do so for a short while. If the site ever shows an error 500 straight after a change to that file, take the new lines out again.
-- The branches `first-upload`, `tiny-doodle`, `step-cards` and `pad-stage` on GitHub are all already on `main` and are no longer needed. So is `pads-two`. `camera-pad` holds the camera pad until Clive says yes.
+- The branches `first-upload`, `tiny-doodle`, `step-cards` and `pad-stage` on GitHub are all already on `main` and are no longer needed. So is `pads-two`. So is `camera-pad`.
 - After a save, look at the live site in a browser, not only at the green tick: the tick on 7 Dec was green while the Doodles page was broken.
+- How the site was built is written up on qriouscoding.com (its journals 074, 075 and 076). That site does not name the artist; keep it so until Clive says.
 - No `docs/MAP.md` yet. The README's table is the map for now.
