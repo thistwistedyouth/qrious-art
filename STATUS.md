@@ -98,6 +98,14 @@ With made-up test passwords and invite words, made by chance on each run and nev
 - `tools/check.sh` was shown to fail when a link to `locker.html` was put on the front page (and the link was taken out again).
 - NOT tried: the switch `locker` set to off, a real tablet, and a password keeper offering to save the login.
 - The test files were removed again.
+- AFTER THE GO-LIVE on 8 Dec 2026, read from the live site and looked at in a browser. Nobody signed in and nothing was made or changed.
+  - The upload's run was green, the front page carried the new save's number, and the live scripts and styles were the same as the ones saved.
+  - https://qriousart.com/locker.html opened with the new scripts and no errors, and said "New logins are by invite only, and no invite is open just now."
+  - The server said: sign-up shut, not signed in, and it gave a visitor no cookie. AJ's password was still there (`a=state` says ready), so the upload did not touch the private drawer.
+  - The live server refused: sign-up with no invite word set (403), setting the invite word when not signed in (401), a question without the site's header (403). `api/private/` and `api/.htaccess` still answer 403.
+  - No page a visitor sees links to the login, and the front page's header is as it was.
+  - AJ's sign-in page still asks for her password. The invite box is in the page and shows only once signed in.
+  - NOT tried live: signing in, setting an invite word and making a login. Those need a password, and a session never handles one. That is Clive's to do.
 
 ## Known issues
 - THE SKETCHBOOK LOGIN: somebody who knows a sketchbook name can type five wrong passwords and rest that name for 15 minutes, again and again. Devices already signed in are not affected. AJ's own sign-in has the same weakness.
