@@ -2,7 +2,7 @@
 
 A sketchbook that remembers every stroke. Draw with pencil, ink and watercolour, then replay the drawing.
 
-It is a plain website: no build step, no sign-up, no server code. The site is the folder `public/`.
+It is a plain website: no build step, and no sign-up for visitors. One small program runs on the server, for AJ's sign-in and the sketchbook login (by invite only). The site is the folder `public/`.
 
 ## What is where
 
@@ -32,7 +32,9 @@ It is a plain website: no build step, no sign-up, no server code. The site is th
 | `public/pads.html` + `js/pads.js` | The pad stage: four pads that each play a drawing, a paper piece, words, a beat or the live camera, mixed on one stage, with a mirror, a kaleidoscope and Shatter |
 | `public/signin.html` + `js/signin.js` | AJ's sign-in page: choosing her password the first time, signing in and out, her hidden pieces |
 | `public/js/aj.js` | AJ's sign-in button in the header, the list of hidden pieces every page reads, and the only script that talks to the server |
-| `public/api/aj.php` | The only code that runs on the server: AJ's password, her sign-in and her hidden pieces. It says at the top what it keeps and how to reset a forgotten password |
+| `public/api/aj.php` | The only code that runs on the server: AJ's password, her sign-in and her hidden pieces, and the sketchbook login. It says at the top what it keeps and how to reset a forgotten password |
+| `public/locker.html` + `js/locker.js` | The sketchbook login page: making a login with an invite word, signing in and out. Not linked from any page a visitor sees |
+| `tools/locker-test.sh` | Tries every door and every refusal of both sign-ins, on this computer only, with test passwords it makes up and never keeps |
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
 | `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
@@ -96,9 +98,24 @@ Nothing is deleted: the file stays in `public/art` or `public/paper`. To take a 
 
 A forgotten password: in 20i's File Manager, open the folder `qriousart-private` beside the site's folder (or `api/private` inside it) and delete `password.php` and `signins.php`. The sign-in page then asks for a new password. Hidden pieces stay hidden.
 
+## The sketchbook login (by invite only)
+
+A login is a sketchbook name and a password. It is there so that, later, a sketchbook can follow its owner from one device to another. Today it only signs up, in and out: drawings still stay on each device. Nobody can make a login without an invite word, and visitors are not offered it.
+
+To give somebody a login (at first, only AJ):
+
+1. Open https://qriousart.com/signin.html and sign in as AJ.
+2. Under **The sketchbook login**, type an invite word (at least 6 letters or numbers) and press **Save the invite word**. Choose it yourself. Never write it in a chat or a file.
+3. On the device that is to have the login, open https://qriousart.com/locker.html, press **Make a new login**, and type the invite word, a made-up sketchbook name and a password.
+4. The word is now used up, and sign-up is shut again. The sign-in page says how many logins exist.
+
+**Shut sign-up** on the sign-in page takes an unused word away. Five wrong invite words rest sign-up for 15 minutes; five wrong passwords rest that sketchbook name for 15 minutes.
+
+A forgotten sketchbook password: there is no email, so there is no reset link. While AJ's is the only login, open the folder `qriousart-private` in 20i's File Manager (or `api/private`), delete `lockers.php` and `locker-signins.php`, then set a new invite word and make the login again.
+
 ## Turning a part off
 
-Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home. Set `signin` to `false` and AJ's button and the sign-in page go away; pieces she has hidden stay hidden. Set `doodles` to `false` and the doodle desk and the doodle trail brush go away, and the egg goes back to its picture. Drawings already made with the doodle trail still replay.
+Every new part has a switch at the top of `public/js/core.js` (`QA.SWITCHES`). Set `paper` to `false` and the paper desk, the paper pieces and the timeline go away: their links are hidden and their pages send the visitor home. Set `signin` to `false` and AJ's button and the sign-in page go away; pieces she has hidden stay hidden. Set `locker` to `false` and the sketchbook login page and the invite word box go away; logins already made are kept on the server. Set `doodles` to `false` and the doodle desk and the doodle trail brush go away, and the egg goes back to its picture. Drawings already made with the doodle trail still replay.
 
 ## The egg
 

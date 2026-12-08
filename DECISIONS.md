@@ -29,6 +29,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 
 - "Yes, go live": AJ's sign-in went onto qriousart.com on 8 Dec 2026. Asked whether to hold it for the artist's door instead, Clive chose "Go live now anyway".
 - "Can we give AJ a really nice sign-in button?" and "I mean sign into the site", then "OK, go for it": AJ's own sign-in on qriousart.com, so she can look after her timeline (8 Dec 2026). The session offered hide or delete and suggested hide; Clive's "go for it" was read as hide.
+- The sketchbook login (8 Dec 2026): "Build a login so a sketchbook can follow its owner between devices: a sketchbook name and a password, no email, by invite word only." "Just AJ at first, so nobody can make an account without the invite word, and there is no open sign-up." "I set the invite word myself." "Passwords stored scrambled, a limit on wrong guesses, nothing public, visitors without a login unchanged." Leg 1 of 3 is "sign up, sign in, sign out only". Built on a side line; not a yes to go live.
 
 ## AJ's answers to the 40 questions (7 Dec 2026)
 The questions are `docs/artist-questions.html`. What she chose:
@@ -106,3 +107,13 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: AJ's sign-in was built on the branch `aj-signin` and went live with Clive's yes. The artist's door, when it is built, replaces its password with the passcode and the tablet's key (`docs/DOOR.md`), and its Hide becomes the door's hide.
 - 8 Dec 2026 (the artist's door, still a plan): the door is built onto AJ's sign-in, not beside it. The password stays as the strong lock, used about once a month on a device; the passcode is the quick one, asked every time. 20i's own lock is not used.
 - 8 Dec 2026: leg 0's test page was not put up once the live sign-in had answered its questions. It is kept, unsent, on a branch on Clive's computer only (`door-leg0-unsent`).
+- 8 Dec 2026 (the sketchbook login, leg 1): it is a second sign-in beside AJ's, not a change to hers. AJ's sign-in looks after the site (hide and show); a sketchbook login only says whose sketchbook it is, and has no power over the site. Whether the two become one is for Clive, with the artist's door.
+- 8 Dec 2026: the invite word is set on AJ's sign-in page by whoever is signed in as AJ, the same way the password was chosen: on the site, kept scrambled, never in the project or the chat. At least 6 letters or numbers; capitals and extra spaces do not matter.
+- 8 Dec 2026: one invite word makes one login and is then used up, so a word that gets about cannot be used twice. With no word set, sign-up is shut. That is how "just AJ at first" is kept.
+- 8 Dec 2026: a sketchbook name is 2 to 24 letters, numbers, spaces, dashes or underscores, and "AJ" and "aj" are the same name. The page asks for a made-up name, not a full name. A password is at least 8 characters and cannot be the invite word or the name.
+- 8 Dec 2026: five wrong passwords rest that sketchbook name for 15 minutes; forty across all names rest every sketchbook sign-in; five wrong invite words rest sign-up. A name that does not exist gets the same answer as a wrong password, and a wrong invite word says nothing about names. Nothing about the person guessing is kept, not even where they came from.
+- 8 Dec 2026: a sketchbook sign-in lasts 30 days on a device, on up to five devices, and there can be at most 50 logins. The same numbers as AJ's sign-in where there is one.
+- 8 Dec 2026: the login page (`locker.html`) is linked only from AJ's sign-in page, and there is no button for it in the header. A visitor is never offered it. `tools/check.sh` fails if a link is added anywhere else.
+- 8 Dec 2026: the code went into the two files the sign-in already has (`public/api/aj.php`, `public/js/aj.js`) and not into new ones, so the rule "one program on the server, one script that talks to it" was not loosened. It has a second cookie (`qa_locker`) with the same rules as the first.
+- 8 Dec 2026: there is no "forgot my password", because there is no email. The README says how Clive resets it while AJ's is the only login.
+- 8 Dec 2026: leg 1 was built on the branch `claude/qriousart-login-locker-926dd7` and waits for Clive's yes before it goes onto the live site.

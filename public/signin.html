@@ -77,6 +77,22 @@
         <h2>Hidden pieces</h2>
         <div id="hiddenList"><p class="soft">Looking.</p></div>
       </div>
+      <div class="aj-hidden" id="inviteBox" data-switch="locker">
+        <h2>The sketchbook login</h2>
+        <p class="soft" id="inviteState">Looking.</p>
+        <form id="inviteForm" novalidate>
+          <label class="aj-field" for="inviteWord">A new invite word
+            <span class="aj-pw"><input id="inviteWord" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60"></span>
+          </label>
+          <p class="soft aj-hint">At least 6 letters or numbers. Capitals don't matter. One word makes one sketchbook login, then it is used up. Give it only to the person it is for, and never write it in a chat or a file.</p>
+          <p class="aj-acts lk-left">
+            <button class="btn primary small" type="submit">Save the invite word</button>
+            <button class="btn small" id="inviteShut" type="button">Shut sign-up</button>
+          </p>
+          <p class="aj-msg" id="inviteMsg" role="alert"></p>
+        </form>
+        <p class="soft aj-hint">The login page is <a href="locker.html">qriousart.com/locker.html</a>.</p>
+      </div>
     </div>
 
     <div id="paneOff" hidden>

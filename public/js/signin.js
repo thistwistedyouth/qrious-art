@@ -78,7 +78,40 @@
     show("paneDone");
     if (fresh) cheer();
     listHidden();
+    paintInvite();
   }
+
+  // ---------- the sketchbook login's invite word (the switch `locker`) ----------
+  // Signed in as AJ, this is where the invite word is set. Without one, nobody can make a sketchbook login.
+  function paintInvite() {
+    if (!QA.isOn("locker")) return;
+    QA.aj.locker.state(true).then(function (s) {
+      if (!s.ok) { say("inviteState", "The sketchbook login isn't answering just now."); return; }
+      var n = s.count === null ? "" : (s.count === 0 ? " Nobody has a sketchbook login yet." : s.count === 1 ? " One sketchbook login exists." : " " + s.count + " sketchbook logins exist.");
+      say("inviteState", (s.open
+        ? "SIGN-UP IS OPEN: an invite word is set, and the next person to use it makes one sketchbook login."
+        : "Sign-up is shut: no invite word is set, so nobody can make a sketchbook login.") + n);
+      $("inviteShut").hidden = !s.open;
+    });
+  }
+  function inviteAnswer(r, good) {
+    busy($("inviteForm"), false);
+    if (r.ok) { $("inviteWord").value = ""; say("inviteMsg", good); paintInvite(); return; }
+    if (r.status === 401) { QA.toast("You've been signed out. Sign in again."); show("paneIn"); return; }
+    say("inviteMsg", r.error === "length" ? "The invite word needs 6 to 60 letters or numbers."
+      : r.status === 0 ? "The site can't be reached. Check the internet and try again." : "Something went wrong. Try again in a moment.");
+  }
+  $("inviteForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var w = $("inviteWord").value.replace(/\s+/g, " ").trim();
+    if (w.length < 6) { say("inviteMsg", "The invite word needs at least 6 letters or numbers."); $("inviteWord").focus(); return; }
+    say("inviteMsg", "Saving."); busy(this, true);
+    QA.aj.locker.setInvite(w).then(function (r) { inviteAnswer(r, "Saved. Sign-up is open for one new sketchbook login."); });
+  });
+  $("inviteShut").addEventListener("click", function () {
+    say("inviteMsg", "Shutting."); busy($("inviteForm"), true);
+    QA.aj.locker.setInvite("").then(function (r) { inviteAnswer(r, "Sign-up is shut."); });
+  });
 
   function listHidden() {
     var box = $("hiddenList");

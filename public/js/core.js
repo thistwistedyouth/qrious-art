@@ -35,6 +35,7 @@
     lessons: true,  // step cards, the step card maker, and drawing along with a ghost in the studio (7 Dec 2026)
     pads: true,     // the pad stage: four pads that play drawings, mixed on one stage (7 Dec 2026)
     camera: true,   // the camera pad on the pad stage: the device's camera, live, on by a tap only (8 Dec 2026)
+    locker: true,   // the sketchbook login: locker.html and the invite word on AJ's sign-in page (8 Dec 2026)
     signin: true    // AJ's sign-in: her button in the header, signin.html, and Hide on her timeline (8 Dec 2026)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };

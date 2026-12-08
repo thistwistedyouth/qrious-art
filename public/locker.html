@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sketchbook login · QriousArt</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="The sketchbook login, by invite word only.">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+<script src="js/aj.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <a class="btn primary" href="studio.html">Open the studio</a>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap aj-page">
+  <section class="aj-card" id="card" aria-live="polite">
+    <div class="aj-hero" aria-hidden="true">
+      <img src="img/egg-0.svg" alt="" width="96" height="120">
+      <span class="aj-spark s1"></span><span class="aj-spark s2"></span><span class="aj-spark s3"></span>
+    </div>
+
+    <div id="paneWait">
+      <h1>One moment</h1>
+      <p class="soft">Asking the server.</p>
+    </div>
+
+    <form id="paneIn" hidden novalidate>
+      <h1>Sketchbook login</h1>
+      <p class="soft">Sign in with your sketchbook name and your password.</p>
+      <label class="aj-field" for="inName">Sketchbook name
+        <span class="aj-pw"><input id="inName" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" required></span>
+      </label>
+      <label class="aj-field" for="inPw">Password
+        <span class="aj-pw"><input id="inPw" type="password" autocomplete="current-password" maxlength="200" required>
+        <button class="btn small aj-show" type="button" data-for="inPw">Show</button></span>
+      </label>
+      <button class="btn primary aj-go" type="submit">Sign in</button>
+      <p class="aj-msg" id="inMsg" role="alert"></p>
+      <p class="soft aj-hint lk-foot" id="joinOffer" hidden>Been given an invite word? <button class="btn small" id="toJoin" type="button">Make a new login</button></p>
+      <p class="soft aj-hint lk-foot" id="joinShut" hidden>New logins are by invite only, and no invite is open just now.</p>
+    </form>
+
+    <form id="paneJoin" hidden novalidate>
+      <h1>Make a sketchbook login</h1>
+      <p class="soft">You need the invite word you were given. No email, nothing else about you.</p>
+      <label class="aj-field" for="joinInvite">Invite word
+        <span class="aj-pw"><input id="joinInvite" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" required></span>
+      </label>
+      <label class="aj-field" for="joinName">Sketchbook name
+        <span class="aj-pw"><input id="joinName" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" required></span>
+      </label>
+      <p class="soft aj-hint">2 to 24 letters, numbers, spaces or dashes. Make one up: not your full name.</p>
+      <label class="aj-field" for="joinPw">Password
+        <span class="aj-pw"><input id="joinPw" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+        <button class="btn small aj-show" type="button" data-for="joinPw">Show</button></span>
+      </label>
+      <label class="aj-field" for="joinPw2">Type it again
+        <span class="aj-pw"><input id="joinPw2" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
+        <button class="btn small aj-show" type="button" data-for="joinPw2">Show</button></span>
+      </label>
+      <p class="soft aj-hint">At least 8 letters, numbers or spaces. A short sentence is easy to remember and hard to guess. There is no email here, so nobody can send you a forgotten password: keep it somewhere safe.</p>
+      <button class="btn primary aj-go" type="submit">Make my login</button>
+      <p class="aj-msg" id="joinMsg" role="alert"></p>
+      <p class="soft aj-hint lk-foot">Already have a login? <button class="btn small" id="toIn" type="button">Sign in</button></p>
+    </form>
+
+    <div id="paneDone" hidden>
+      <h1 id="doneHi">Hello</h1>
+      <p class="soft">You're signed in to your sketchbook on this device.</p>
+      <p class="soft">For now your drawings still live on each device, as before. Soon this login will carry your sketchbook from one device to another.</p>
+      <p class="aj-acts">
+        <a class="btn primary" href="studio.html">Open the studio</a>
+        <button class="btn" id="outBtn" type="button">Sign out</button>
+      </p>
+    </div>
+
+    <div id="paneOff" hidden>
+      <h1>The login isn't answering</h1>
+      <p class="soft">Try again in a little while. Nothing on the site has changed, and your drawings are safe on this device.</p>
+      <p class="aj-acts"><button class="btn" id="againBtn" type="button">Try again</button></p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <p>You don't need a login to use QriousArt. Everyone can draw, replay and keep their work on their own device with no account at all.</p>
+  </footer>
+</main>
+
+<script src="js/locker.js"></script>
+</body>
+</html>

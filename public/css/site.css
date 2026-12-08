@@ -393,6 +393,10 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .aj-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .aj-name { flex: 1; min-width: 8em; font-weight: 600; overflow-wrap: anywhere; }
 
+/* The sketchbook login (8 Dec 2026, the switch `locker`): it wears the sign-in's card */
+.lk-foot { text-align: center; border-top: 1px solid var(--line); padding-top: 12px; }
+.lk-left { justify-content: flex-start; }
+
 /* AJ's tools on the timeline */
 .aj-note { margin: 4px 0 0; font-size: 15px; }
 .tl-acts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }

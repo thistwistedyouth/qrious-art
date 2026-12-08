@@ -6,6 +6,8 @@
  * For AJ: the sign-in button in the header, and the questions to the server (api/aj.php) that sign her in
  * and out and hide or show a piece. This is the only script on the site that sends anything to the server.
  *
+ * For a sketchbook login (the locker, further down): signing up with the invite word, signing in and out.
+ *
  * The button only shows on a device that has opened the sign-in page (signin.html) once. That is not the lock,
  * only tidiness, so visitors are not offered a sign-in that is not for them. The lock is her password,
  * checked on the server.
@@ -74,12 +76,38 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return j; });
     }, function () { return { status: 0, error: "offline" }; }).then(function (j) {
+      if (j.locker) lockerP = Promise.resolve(lockerNorm(j.locker));
       if (j.hidden) hiddenP = Promise.resolve(norm(j.hidden));
       if (typeof j.signedIn === "boolean") stateP = Promise.resolve({ ok: true, ready: true, signedIn: j.signedIn });
       if (j.signedIn) { remember(); mountButton(); }
       paintButton();
       return j;
     });
+  }
+
+  // ---------- the sketchbook login, "the locker" (8 Dec 2026, behind the switch `locker`) ----------
+  // A second, separate sign-in: a sketchbook name and a password, by invite word only. This leg signs up,
+  // in and out and nothing more: no drawing is sent. Only locker.html and AJ's sign-in page ask these.
+  var lockerP = null;
+  function lockerNorm(l) {
+    l = l || {};
+    return {
+      ok: true, signedIn: !!l.signedIn, open: !!l.open,
+      name: typeof l.name === "string" ? l.name : "",
+      count: typeof l.count === "number" ? l.count : null
+    };
+  }
+  function lockerState(fresh) {
+    if (!lockerP || fresh) {
+      lockerP = fetch(API + "?a=locker", { credentials: "same-origin", cache: "no-store" })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j || j.ok !== true) throw new Error("no answer");
+          return lockerNorm(j.locker);
+        })
+        .catch(function () { return { ok: false, signedIn: false, open: false, name: "", count: null }; });
+    }
+    return lockerP;
   }
 
   // ---------- the button in the header ----------
@@ -116,6 +144,13 @@
     signIn: function (pw) { return ask("signin", { password: pw }); },
     signOut: function () { return ask("signout"); },
     hide: function (kind, file) { return ask("hide", { kind: kind, file: file }); },
-    show: function (kind, file) { return ask("show", { kind: kind, file: file }); }
+    show: function (kind, file) { return ask("show", { kind: kind, file: file }); },
+    locker: {
+      state: lockerState,
+      join: function (invite, name, pw) { return ask("locker-join", { invite: invite, name: name, password: pw }); },
+      signIn: function (name, pw) { return ask("locker-in", { name: name, password: pw }); },
+      signOut: function () { return ask("locker-out"); },
+      setInvite: function (word) { return ask("invite", { word: word }); }   // AJ's sign-in only
+    }
   };
 })();

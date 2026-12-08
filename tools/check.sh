@@ -91,7 +91,13 @@ if [ -f public/api/aj.php ]; then
   grep -q "'path' => '/api/'" public/api/aj.php && grep -q "'httponly' => true" public/api/aj.php && grep -q "'samesite' => 'Strict'" public/api/aj.php \
     && ok "AJ's sign-in cookie is kept to the api/ folder, out of reach of scripts and other sites." \
     || say "AJ's sign-in cookie must keep path /api/, httponly and SameSite Strict (public/api/aj.php)."
+  # The sketchbook login (8 Dec 2026) has a second cookie. Both are set in the one place, so both keep those rules.
+  [ "$(grep -c 'setcookie(' public/api/aj.php)" = "1" ] && ok "Every cookie is set in the one place that keeps those rules." || say "public/api/aj.php must set cookies in one place only (the function sendCookie)."
 fi
+# The sketchbook login is by invite only and is not offered to visitors: no page but AJ's sign-in page links to it.
+# Offering it to everyone is Clive's decision, not a session's.
+found="$(grep -lE "[\"'=]locker\.html" public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/signin\.html$' -e '^public/locker\.html$' | tr '\n' ' ')"
+[ -z "$found" ] && ok "The sketchbook login is not offered to visitors." || say "A link to locker.html is in: $found That needs Clive's yes first."
 found="$(scan -il 'api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis|api\.mistral\.ai|openrouter\.ai|api\.replicate\.com|api-inference\.huggingface' public tools .github 2>/dev/null | grep -v '^tools/check.sh$' | tr '\n' ' ')"
 [ -z "$found" ] && ok "No AI is called." || say "An AI service is called in: $found"
 found="$(scan -il 'checkout|stripe|paypal|pay now|add to (cart|basket)|card number' public 2>/dev/null | tr '\n' ' ')"
@@ -104,7 +110,7 @@ found="$(find public \( -name '*.php' -o -name '*.cgi' -o -name '*.py' -o -name 
 found="$(scan -il '<form[^>]*action=|method="post"|XMLHttpRequest|sendBeacon|new WebSocket|fetch\([^)]*(POST|PUT)|method: *"(POST|PUT)"' public 2>/dev/null | grep -v '^public/js/aj\.js$' | grep -v '^public/api/aj\.php$' | tr '\n' ' ')"
 [ -z "$found" ] && ok "Nothing a visitor makes leaves their device (only AJ's sign-in talks to the server)." || say "Something sends data away from the device in: $found That needs Clive's yes first."
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
-found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' \) 2>/dev/null | tr '\n' ' ')"
+found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "The server's own sign-in files are not in the project." || say "These belong to the server only and must not be in the project: $found"
 if [ -f public/api/aj.php ]; then
   if command -v php >/dev/null 2>&1; then

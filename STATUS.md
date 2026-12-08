@@ -6,12 +6,23 @@ LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the
 ## AJ's sign-in: LIVE since 8 Dec 2026 (switch `signin`)
 Clive said "Yes, go live". A sign-in for AJ only (`signin.html`), her button in the header, and Hide and Show again on her timeline; Delete on "My timeline" for anyone. It is the first code that runs on the server (`public/api/aj.php`). Straight after the upload Clive opens https://qriousart.com/signin.html on AJ's tablet and chooses her password with her. If that page asks to SIGN IN instead of to choose a password, somebody got there first: stop and ask a session (the README says how to reset). DONE: on 8 Dec Clive confirmed that he chose the password himself.
 
+## The sketchbook login, leg 1 of 3: BUILT, NOT LIVE (8 Dec 2026, switch `locker`)
+Clive asked for "a login so a sketchbook can follow its owner between devices: a sketchbook name and a password, no email, by invite word only", just AJ at first. Leg 1 is sign up, sign in and sign out, and nothing else: no drawing is sent or kept yet. It is on the branch `claude/qriousart-login-locker-926dd7` and WAITS FOR CLIVE'S YES to go live. It is a SAFE part.
+- THE PAGE is `locker.html`. No page a visitor sees links to it, and there is no header button.
+- THE INVITE WORD is set by Clive on `signin.html`, signed in as AJ, under "The sketchbook login". With no word set, nobody can sign up. One word makes one login, then it is used up.
+- THE SERVER WAS CHECKED FIRST (8 Dec): the live `api/aj.php?a=ping` answers, so it runs small programs (PHP 8.3), and `api/private/` answers 403, shut.
+- It lives in `public/api/aj.php` and `public/js/aj.js`, beside AJ's sign-in, which was left working as it was.
+- AFTER GO-LIVE, Clive: sign in as AJ, set an invite word, then make AJ's login on her tablet at `locker.html` (the README says how). Until a word is set, sign-up is shut, so there is no rush this time.
+- LEGS 2 AND 3 are not written down in this project. This session took them to be: the sketchbook goes up to the locker, then comes down on another device. Each sends what a person draws to the server for the first time and needs Clive's yes first.
+
 ## Next
 1. The podcast player (`docs/PLAN.md`, step 5). It needs the sound files of the episodes, which are not in the project yet.
 
 PLANNED, NOT BUILT: the artist's door (`docs/DOOR.md`, 8 Dec 2026). Clive asked for a plan for a door just for AJ, to post her work and look after the site. Nothing of the door is built. AJ's password sign-in (below) went live first and the door's lock will replace it.
 
 ## Waiting for Clive or AJ
+- THE SKETCHBOOK LOGIN: his yes for leg 1 to go live, and what legs 2 and 3 are to be.
+- THREE SIDE LINES NOW CHANGE THE SIGN-IN'S FILES and none is live: this one, `wishes` and `door-leg1`. Each adds to `public/api/aj.php`, `public/js/aj.js`, `signin.html` or `tools/check.sh`. Whichever goes live second and third must be joined to the first by a session, by hand, and the tests run again. Say which goes first.
 - THE ARTIST'S DOOR: Clive has answered his four questions (posts go straight up, one login, AJ holds the switches, a door on the site with a passcode). LEG 0 IS DONE (8 Dec): the live sign-in showed the server runs a small program, keeps a private drawer and shuts a folder, so no test page was put up. Still waiting: his yes to leg 1 (the shelf, read only), and AJ's five answers (`docs/DOOR.md`).
 - Somebody to try the camera pad with a real camera, on a phone or tablet and on a computer.
 - The sound files for the podcast player, when that is next.
@@ -74,7 +85,24 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - The test drawings and test files were removed again.
 - After the go-live on 8 Dec 2026: the upload's own check said "AJ's sign-in answers" (20i runs PHP), the live `api/aj.php?a=state` answered with no password chosen yet, and the server refused to hand out `api/.htaccess`. The upload's last step reads `api/aj.php?a=ping` every time and warns if the server ever shows the code instead of running it.
 
+## Tried on 8 Dec 2026 (the sketchbook login, on PHP's own server on this computer)
+With made-up test passwords and invite words, made by chance on each run and never written down.
+- 59 QUESTIONS PUT STRAIGHT TO THE SERVER CODE, all answered as they should be. A visitor: told nothing but "sign-up shut", given no cookie. Refused: sign-up with no invite word set, a wrong invite word, the word a second time, a name too short, too long or with odd marks, a short password, a password the same as the invite word, a taken name, a question without the site's header, a question from another website, and setting the invite word when not signed in as AJ.
+- The right invite word made the login and signed in; signing out; a wrong password; a name that does not exist getting the very same answer as a wrong password; signing in on a second device.
+- Five wrong passwords: the 15 minute rest, which held even for the right password, did not rest another name, and did not sign out a device already in. Signing in once the rest was over. The same for five wrong invite words.
+- A sketchbook login could not hide a piece or set an invite word.
+- On the test server's disk: the password, the invite word and the sign-in key were each kept scrambled, never as typed.
+- The cookie: for `/api/` only, unreadable by scripts, SameSite Strict.
+- AJ's own sign-in afterwards: sign in, sign out, Hide, Show again and "cannot choose a password twice" all as before.
+- IN A TEST BROWSER: the login page as a visitor ("no invite is open just now"); the invite word set on AJ's sign-in page; a wrong invite word, then the right one in small letters; "Hi" with the sketchbook name; sign out; a wrong password; signing in again; the sign-in page then saying "One sketchbook login exists"; a phone-sized screen.
+- `tools/check.sh` was shown to fail when a link to `locker.html` was put on the front page (and the link was taken out again).
+- NOT tried: the live server (it is not live), the switch `locker` set to off, a real tablet, and a password keeper offering to save the login.
+- The test files were removed again.
+
 ## Known issues
+- THE SKETCHBOOK LOGIN (not live yet): somebody who knows a sketchbook name can type five wrong passwords and rest that name for 15 minutes, again and again. Devices already signed in are not affected. AJ's own sign-in has the same weakness.
+- THE SKETCHBOOK LOGIN: a forgotten password cannot be reset by its owner. Clive does it in 20i's File Manager (the README says how), and that way only works while AJ's is the only login.
+- THE SKETCHBOOK LOGIN does nothing yet but sign in and out. The page says so.
 - AJ'S PASSWORD IS NOT CHOSEN until Clive opens https://qriousart.com/signin.html. Until then, whoever opens that page first chooses it. Do it straight away.
 - Until AJ hides something, `api/hidden.json` does not exist, so every page's quiet check for it gets a "not found" in the browser's own log. Harmless.
 - A hidden piece can still be opened by a direct link to it, and its file is still in the public project. Hiding is "off the shelves", not secret.
@@ -112,4 +140,5 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - After a save, look at the live site in a browser, not only at the green tick: the tick on 7 Dec was green while the Doodles page was broken.
 - How the site was built is written up on qriouscoding.com (its journals 074, 075 and 076). That site does not name the artist; keep it so until Clive says.
 - AJ's sign-in: the rules are in `CLAUDE.md` ("AJ's sign-in") and the top of `public/api/aj.php`. `tools/check.sh` allows server code, a cookie and a sending script only in those two files. Try it on this computer with `php -S 127.0.0.1:8791 -t public`. The device remembers it has signed in with `qa-aj-key` in the browser's simple storage (that is only what shows the button; the cookie is the sign-in).
+- The sketchbook login: the rules are in `CLAUDE.md` ("The sketchbook login") and the top of `public/api/aj.php`. Everything of its own in that file starts with `locker` or `invite`, so it cannot clash with the `wishes` side line's names. Its answers carry `locker: {...}` and never a top-level `signedIn`, which belongs to AJ's sign-in. The page asks through `QA.aj.locker` (`public/js/aj.js`). Before and after changing it, or joining it to another side line, run the 59 questions: start `php -S 127.0.0.1:8791 -t public`, then `bash tools/locker-test.sh`. It asks this computer only, never the live site, makes up its own test passwords on each run and keeps none, and it covers AJ's own sign-in too.
 - No `docs/MAP.md` yet. The README's table is the map for now.

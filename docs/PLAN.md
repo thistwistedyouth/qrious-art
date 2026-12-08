@@ -60,6 +60,12 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 - The first SAFE part, and the first server code: `public/api/aj.php`. It is a first stone for step 7 below, but only AJ's account exists.
 - Also: Delete on each piece of "My timeline", for anyone, on their own device.
 
+## Built, not live: the sketchbook login, leg 1 of 3 (8 Dec 2026, behind the switch `locker`)
+- A LOGIN IS A SKETCHBOOK NAME AND A PASSWORD, with no email. It is the start of step 7 below, cut down: by invite word only, and just AJ at first.
+- THE INVITE WORD is set by Clive on AJ's sign-in page. With none set, nobody can sign up. One word makes one login.
+- LEG 1 signs up, in and out on `locker.html`, and nothing more. No drawing leaves a device. Visitors are not offered it and nothing changes for them.
+- LEGS 2 AND 3 (the sketchbook goes up to the locker, then comes down on another device) each need Clive's yes: they are the first time what a person draws is sent to the server.
+
 ## Next, in this order
 1. (done, above)
 2. (done, above, apart from sticker reactions)
@@ -67,7 +73,7 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 4. (done, above: both parts and the camera pad.) Audience voting waits with the SAFE parts.
 5. THE PODCAST PLAYER. "Listen while you draw", our own audio only: the Qrious Coding episodes about building the site, and later AJ talking about her pieces.
 6. THE CLASS WALL, "FINISH THIS" AND THE STORY RELAY. The first parts where a visitor's work is seen by others. Approval first. SAFE rules.
-7. SIGN-UP. Sync across devices and a permanent portfolio. Anyone under 13 sits under a parent's account.
+7. SIGN-UP. Sync across devices and a permanent portfolio. Anyone under 13 sits under a parent's account. (Started small on 8 Dec 2026 as the sketchbook login, above: by invite word only, just AJ at first. Opening it to visitors is still this step, and still a long way off.)
 
 ## Planned, not built: the artist's door (8 Dec 2026)
 A page with a passcode where AJ posts her own work, puts her gallery and timeline in order and looks after the site, without GitHub in the middle. It is for AJ only: visitors still have no sign-up. The whole plan, its eight legs, what Clive decided and the questions for AJ are in `docs/DOOR.md`. It is a SAFE part: nothing is built until Clive says yes, and it can come before or after the podcast player.
