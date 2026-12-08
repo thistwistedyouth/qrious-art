@@ -12,7 +12,7 @@ Clive said "Yes, go live". A sign-in for AJ only (`signin.html`), her button in 
 PLANNED, NOT BUILT: the artist's door (`docs/DOOR.md`, 8 Dec 2026). Clive asked for a plan for a door just for AJ, to post her work and look after the site. Nothing of the door is built. AJ's password sign-in (below) went live first and the door's lock will replace it.
 
 ## Waiting for Clive or AJ
-- THE ARTIST'S DOOR: Clive has answered his four questions (posts go straight up, one login, AJ holds the switches, a door on the site with a passcode). LEG 0 IS DONE (8 Dec): the live sign-in showed the server runs a small program, keeps a private drawer and shuts a folder, so no test page was put up. Still waiting: his yes to leg 1 (the shelf, read only), and AJ's five answers (`docs/DOOR.md`).
+- THE ARTIST'S DOOR: Clive has answered his four questions (posts go straight up, one login, AJ holds the switches, a door on the site with a passcode). LEG 0 IS DONE (8 Dec): the live sign-in showed the server runs a small program, keeps a private drawer and shuts a folder, so no test page was put up. LEG 1 (the shelf, read only) IS BUILT on the branch `door-leg1` and waits for his "Yes, go live"; it shows a visitor nothing new. Still waiting after that: his yes to leg 2 (the passcode), and AJ's five answers (`docs/DOOR.md`).
 - Somebody to try the camera pad with a real camera, on a phone or tablet and on a computer.
 - The sound files for the podcast player, when that is next.
 - Somebody to listen to the three beats on the pad stage and say if they are right.
@@ -75,6 +75,7 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - After the go-live on 8 Dec 2026: the upload's own check said "AJ's sign-in answers" (20i runs PHP), the live `api/aj.php?a=state` answered with no password chosen yet, and the server refused to hand out `api/.htaccess`. The upload's last step reads `api/aj.php?a=ping` every time and warns if the server ever shows the code instead of running it.
 
 ## Known issues
+- Every page asks the server for `shelf/index.json`, and until AJ's first post there is none, so a browser's own log shows one "not found" line. It is harmless and nobody sees it. (`api/hidden.json` does the same until she first hides a piece.)
 - AJ'S PASSWORD IS NOT CHOSEN until Clive opens https://qriousart.com/signin.html. Until then, whoever opens that page first chooses it. Do it straight away.
 - Until AJ hides something, `api/hidden.json` does not exist, so every page's quiet check for it gets a "not found" in the browser's own log. Harmless.
 - A hidden piece can still be opened by a direct link to it, and its file is still in the public project. Hiding is "off the shelves", not secret.
@@ -112,4 +113,5 @@ The tiny-doodle save uploaded cleanly, but for a few minutes the live Doodles pa
 - After a save, look at the live site in a browser, not only at the green tick: the tick on 7 Dec was green while the Doodles page was broken.
 - How the site was built is written up on qriouscoding.com (its journals 074, 075 and 076). That site does not name the artist; keep it so until Clive says.
 - AJ's sign-in: the rules are in `CLAUDE.md` ("AJ's sign-in") and the top of `public/api/aj.php`. `tools/check.sh` allows server code, a cookie and a sending script only in those two files. Try it on this computer with `php -S 127.0.0.1:8791 -t public`. The device remembers it has signed in with `qa-aj-key` in the browser's simple storage (that is only what shows the button; the cookie is the sign-in).
+- THE SHELF (leg 1 of `docs/DOOR.md`): read a published list with `QA.published("art")` or `QA.published("paper")`, and build the address of a piece or its small picture with `QA.pieceUrl(folder, name)`, never by hand. A name that starts `shelf_` is on the server's shelf. Nothing under `public/shelf/` but its `.htaccess` is ever in the project.
 - No `docs/MAP.md` yet. The README's table is the map for now.

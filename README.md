@@ -18,6 +18,7 @@ It is a plain website: no build step, no sign-up, no server code. The site is th
 | `public/css/site.css` | All the styling, including the four looks (night, day, magic, neon) |
 | `public/img/egg-0.svg` to `egg-5.svg` | The egg at each stage. Replace them with AJ's own drawings, same names. |
 | `public/art/` | AJ's published studio drawings |
+| `public/shelf/` | Only its rule (`.htaccess`). The shelf itself is on the server: what AJ posts through her door will be kept there (`docs/DOOR.md`). Never put a piece here |
 | `public/paper.html` + `js/paper-desk.js` | The paper desk: a video or photos of a paper drawing become a timelapse with notes and a voice note |
 | `public/paper-replay.html` + `js/paper-replay.js` | Watching a paper piece |
 | `public/timeline.html` + `js/timeline.js` | The timeline: every piece in date order, studio and paper together |

@@ -66,7 +66,7 @@
   function getDoc(piece) {
     if (piece.demo) return Promise.resolve(cache.demo || (cache.demo = QA.demoDoc()));
     if (cache[piece.file]) return Promise.resolve(cache[piece.file]);
-    return fetch("art/" + piece.file).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); })
+    return fetch(QA.pieceUrl("art", piece.file)).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); })
       .then(function (d) { if (!QA.isDoc(d)) throw new Error("not a drawing"); cache[piece.file] = d; return d; });
   }
 
@@ -191,7 +191,7 @@
         var thumb = QA.el("a", { class: "thumb", href: href, "aria-label": "Watch " + (p.title || "this paper piece") + " being drawn" });
         if (p.w > 0 && p.h > 0) thumb.style.aspectRatio = Number(p.w) + " / " + Number(p.h);
         if (typeof p.thumb === "string" && /^[a-z0-9][a-z0-9._-]*\.jpg$/i.test(p.thumb)) {
-          thumb.appendChild(QA.el("img", { src: "paper/" + p.thumb, alt: "", loading: "lazy" }));
+          thumb.appendChild(QA.el("img", { src: QA.pieceUrl("paper", p.thumb), alt: "", loading: "lazy" }));
         }
         box.appendChild(QA.el("div", { class: "piece" }, [
           thumb,

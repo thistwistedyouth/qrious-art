@@ -27,6 +27,7 @@ function checkFolder(folder, ending) {
       problems.push(folder + '/index.json has a file name that is missing or uses other than letters, numbers, dots, dashes and underscores: ' + JSON.stringify(name));
       continue;
     }
+    if (/^shelf_/i.test(name)) { problems.push(folder + '/index.json lists ' + name + ': a name that starts "shelf_" is kept for the shelf on the server (docs/DOOR.md). Give the file another name'); continue; }
     listed.add(name);
     const file = path.join(dir, name);
     if (!fs.existsSync(file)) { problems.push(folder + '/index.json lists ' + name + ' but that file is not in the folder'); continue; }

@@ -8,3 +8,7 @@ __pycache__/
 qriousart-private/
 public/api/private/
 public/api/hidden.json
+
+# The shelf: what AJ posts lives on the server only. A test shelf on this computer never goes in the project.
+public/shelf/*
+!public/shelf/.htaccess

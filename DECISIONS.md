@@ -25,6 +25,7 @@ One line per decision AJ or Clive makes: the date and their words where we have 
 - "plan an artist's door just for AJ please so she can edit timelines etc and post pics and do admin" (8 Dec 2026): a plan was asked for and written, `docs/DOOR.md`. Not a yes to build it: every leg waits for his word.
 - The artist's door, his four answers (8 Dec 2026). Posts go straight up with no tick from him: "no is fine can trust" (he first pressed "Yes, my tick first", then wrote this; the later answer stands). "One login". AJ holds the switches: "aj". A door on the site: "ok site please but make as elegant as possible eg a passcode ?"
 - "Yes, run leg 0" (8 Dec 2026): the harmless look at what the server can do. No test page was put up in the end: AJ's sign-in went live from another session first, and reading it answered the questions.
+- "Yes, build leg 1" (8 Dec 2026): the shelf, read only.
 - "Yes, add it": `public/.htaccess` tells browsers to check pages and lists with the server on every visit, because a test browser showed the old front page from its own memory after the step cards save (7 Dec 2026).
 
 - "Yes, go live": AJ's sign-in went onto qriousart.com on 8 Dec 2026. Asked whether to hold it for the artist's door instead, Clive chose "Go live now anyway".
@@ -106,3 +107,8 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 8 Dec 2026: AJ's sign-in was built on the branch `aj-signin` and went live with Clive's yes. The artist's door, when it is built, replaces its password with the passcode and the tablet's key (`docs/DOOR.md`), and its Hide becomes the door's hide.
 - 8 Dec 2026 (the artist's door, still a plan): the door is built onto AJ's sign-in, not beside it. The password stays as the strong lock, used about once a month on a device; the passcode is the quick one, asked every time. 20i's own lock is not used.
 - 8 Dec 2026: leg 0's test page was not put up once the live sign-in had answered its questions. It is kept, unsent, on a branch on Clive's computer only (`door-leg0-unsent`).
+- 8 Dec 2026 (the door, leg 1): a piece on the shelf is told from a piece in the project by its name, which starts `shelf_`. The project refuses that name for its own pieces.
+- 8 Dec 2026: the shelf has one list for everything on it, `shelf/index.json`, so a page asks the server one extra question, not three.
+- 8 Dec 2026: the shelf's pieces are shown before the project's, until AJ can set her own order (leg 4).
+- 8 Dec 2026: the shelf has its own switch, `shelf`, and its folder's rule (`public/shelf/.htaccess`) shuts everything but its list, its pieces and their small pictures.
+- 8 Dec 2026: leg 1 was built on the branch `door-leg1` and waits for Clive's yes before it goes onto the live site.
