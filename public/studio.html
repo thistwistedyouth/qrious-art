@@ -7,6 +7,7 @@
 <meta name="description" content="The QriousArt studio: draw with pencil, ink and watercolour, then watch your drawing replay.">
 <link rel="stylesheet" href="css/site.css">
 <script src="js/core.js"></script>
+<script src="js/aj.js"></script>
 </head>
 <body class="studio">
 
@@ -18,6 +19,8 @@
   <button class="btn" id="redoBtn" type="button">Redo</button>
   <button class="btn" id="layersBtn" type="button">Layers</button>
   <button class="btn" id="zoomInto" type="button" data-switch="zoom">Zoom into</button>
+  <button class="btn" id="rerunBtn" type="button" data-switch="rerun">Replay</button>
+  <button class="btn" id="putBtn" type="button" hidden>Put on my timeline</button>
   <button class="btn" id="moreBtn" type="button" aria-expanded="false">More</button>
   <button class="btn primary" id="finishBtn" type="button">Finish and replay</button>
   <div class="along" id="alongBar" hidden>
@@ -49,6 +52,13 @@
       </label>
       <button class="btn small danger" id="levelRemove" type="button">Remove this level</button>
     </span>
+  </div>
+  <div class="along" id="rerunBar" hidden>
+    <button class="btn small" id="rrPlay" type="button">Pause</button>
+    <input class="scrub" id="rrScrub" type="range" min="0" max="1000" value="0" aria-label="Where you are in the replay">
+    <output id="rrClock" for="rrScrub">0:00 / 0:00</output>
+    <label for="rrSpeed" class="small">Speed <select id="rrSpeed"><option value="1">Real speed</option><option value="4">4 times</option><option value="16">16 times</option><option value="64">64 times</option></select></label>
+    <button class="btn small primary" id="rrBack" type="button">Back to drawing</button>
   </div>
   <div class="along" id="pickBar" hidden>
     <span class="along-cap" id="pickCap"></span>
@@ -93,6 +103,7 @@
     <div class="sheet" id="sheet">
       <canvas id="view"></canvas>
       <canvas id="ghost" hidden></canvas>
+      <canvas id="rerun" hidden></canvas>
       <canvas id="guides"></canvas>
     </div>
     <div id="cursor"></div>

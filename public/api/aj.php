@@ -98,9 +98,14 @@
  *                            and where it shows (on: {timeline, feed}). Nothing else is kept.
  *   shelf/retired/           a drawing taken down is moved here, not wiped. Its name ends .php and its first
  *                            line shows nothing, so nobody can open it from a browser and it can never run.
- * ADDED 15 Dec 2026 (Clive: "Yes, go live with packing"): a drawing (locker-put, post-put) may come packed with
- *   gzip (X-QA-Pack: gzip): unpacked here, stopping at the same limit as an unpacked one, then looked over the
- *   same way. What is kept is always the unpacked drawing.
+ * ADDED 15 Dec 2026 (Clive: "Both", and the quick pictures):
+ *   POST ?a=post-pic&id=ID&size=big|small   a public drawing's finished picture (about 800 across, 512 KB at
+ *                        most) or small picture (360 across, 128 KB): a real JPEG, checked here. Kept as
+ *                        shelf/art/shelf_ID_STAMP.jpg (the small one ends _s.jpg), a name made here; the list
+ *                        names them as pic and thumb, with a few facts (strokes, size, time taken, levels,
+ *                        step cards, when begun), so pages show the picture and open the drawing only to replay it.
+ *   A drawing (locker-put, post-put) may come packed with gzip (X-QA-Pack: gzip): unpacked here, stopping at the
+ *   same limit as an unpacked one, then looked over the same way. What is kept is always the unpacked drawing.
  * NOTHING POSTED CAN EVER RUN: every file name is made here from the drawing's id (letters, numbers, dash,
  * underscore), and the shelf's own rule (shelf/.htaccess) hands out lists, pieces and small pictures only.
  * No new cookie, and nothing about any visitor.
@@ -121,6 +126,9 @@ const LOCKER_TEXT = 2000;      // the longest piece of text inside a drawing (a 
 const POST_ONE = 3145728;      // the biggest drawing AJ can put on show: 3 MB
 const POST_COUNT = 200;        // public drawings on the shelf at most
 const POST_PLACES = ['timeline', 'feed'];   // where a public drawing can show: AJ's timeline, the front page
+const POST_PIC = 524288;       // a public drawing's finished picture (a JPEG about 800 across): 512 KB at most
+const POST_SMALL = 131072;     // and its small picture (360 across): 128 KB at most
+const POST_FACTS = ['took' => 1e9, 'levels' => 8, 'steps' => 24, 'created' => 9e15, 'strokes' => 1e7, 'w' => 4000, 'h' => 4000];
 const DAYS = 30;        // a sign-in lasts this long on a device
 const MAX_TRIES = 5;    // wrong passwords before the pause
 const PAUSE = 900;      // the pause, in seconds (15 minutes)
@@ -498,10 +506,10 @@ function lockerDrawing(string $raw): ?array
     $updated = $d['updated'] ?? 0;
     $updated = (is_int($updated) || is_float($updated)) && $updated > 0 && $updated < 9e15 ? (int) $updated : 0;
     return ['id' => $id, 'title' => function_exists('mb_substr') ? mb_substr($title, 0, 120, 'UTF-8') : substr($title, 0, 120),
-        'updated' => $updated, 'strokes' => $strokes];
+        'updated' => $updated, 'strokes' => $strokes, 'w' => (int) $d['w'], 'h' => (int) $d['h']];
 }
 
-// The body of a question that carries a drawing (locker-put, post-put): read whole, refused if it is too big.
+// The body of a question that carries a file (locker-put, post-put, post-pic): read whole, refused if too big.
 function sentBody(int $max): string
 {
     if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $max) out(413, ['error' => 'big', 'max' => $max]);
@@ -510,9 +518,9 @@ function sentBody(int $max): string
     return $raw;
 }
 
-// A drawing (locker-put, post-put). Since 15 Dec 2026 (Clive: "Yes, go live with packing") the page may send it
-// packed small with gzip, marked X-QA-Pack: gzip. It is unpacked here with a hard stop at $max, so a small packed
-// file can never unpack into something huge, then looked over exactly as an unpacked one is. It is kept unpacked.
+// A drawing (locker-put, post-put). Since 15 Dec 2026 (Clive chose "Both") the page may send it packed small
+// with gzip, marked X-QA-Pack: gzip. It is unpacked here with a hard stop at $max, so a small packed file can
+// never unpack into something huge, then looked over exactly as an unpacked one is. It is kept unpacked.
 function sentDrawing(int $max): string
 {
     if (($_SERVER['HTTP_X_QA_PACK'] ?? '') !== 'gzip') return sentBody($max);
@@ -572,14 +580,53 @@ function postIndex(): array
         if (!is_array($p) || !isset($p['file']) || !is_string($p['file'])
             || !preg_match('/^shelf_([A-Za-z][A-Za-z0-9_-]{0,63})\.json$/', $p['file'], $m)) continue;
         $on = isset($p['on']) && is_array($p['on']) ? $p['on'] : [];
-        $out[$m[1]] = [
+        $line = [
             'file' => $p['file'],
             'title' => isset($p['title']) && is_string($p['title']) ? $p['title'] : '',
             'day' => postDay($p['day'] ?? ''),
             'on' => ['timeline' => ($on['timeline'] ?? false) === true, 'feed' => ($on['feed'] ?? false) === true],
         ];
+        // Since 15 Dec 2026: its two pictures, by names this code made, and the few facts a list shows,
+        // so a page can show it without opening the drawing (post-pic, below).
+        foreach (['pic' => '', 'thumb' => '_s'] as $k => $end) {
+            if (isset($p[$k]) && is_string($p[$k]) && preg_match('/^shelf_' . preg_quote($m[1], '/') . '_[a-z0-9]{1,20}' . $end . '\.jpg$/', $p[$k])) $line[$k] = $p[$k];
+        }
+        $line += postFacts($p);
+        $out[$m[1]] = $line;
     }
     return $out;
+}
+
+// The few facts a list shows about a public drawing, each a whole number in its range, or left out.
+function postFacts($from): array
+{
+    $out = [];
+    foreach (POST_FACTS as $k => $top) {
+        $v = is_array($from) ? ($from[$k] ?? null) : null;
+        if (is_string($v) && preg_match('/^\d{1,16}$/', $v)) $v = (int) $v;
+        if (is_int($v) && $v >= 0 && $v <= $top) $out[$k] = $v;
+    }
+    return $out;
+}
+
+// Takes a public drawing's pictures away (they are made from the drawing, so nothing is lost).
+function postPicsGone(array $line, string $keep = ''): void
+{
+    foreach (['pic', 'thumb'] as $k) if (isset($line[$k]) && $line[$k] !== $keep) @unlink(postDir() . '/art/' . $line[$k]);
+}
+
+// Is this a real JPEG, no bigger than $side on its longest side? Read by GD where the server has it.
+function postJpeg(string $raw, int $side): bool
+{
+    if (substr($raw, 0, 3) !== "\xFF\xD8\xFF" || substr($raw, -2) !== "\xFF\xD9") return false;
+    $s = @getimagesizefromstring($raw);
+    if (!$s || $s[2] !== IMAGETYPE_JPEG || $s[0] < 16 || $s[1] < 16 || max($s[0], $s[1]) > $side) return false;
+    if (!function_exists('imagecreatefromstring')) return true;
+    $im = @imagecreatefromstring($raw);
+    if (!$im) return false;
+    $ok = imagesx($im) === $s[0] && imagesy($im) === $s[1];
+    imagedestroy($im);
+    return $ok;
 }
 
 function postSave(array $index): void
@@ -624,9 +671,11 @@ function postTake(array &$index, string $id): void
         if (!putFile($to, "<?php http_response_code(404); exit; __halt_compiler(); ?>\n" . $raw)) out(500, ['error' => 'store']);
         @chmod($to, 0600);
     }
+    $line = $index[$id];
     unset($index[$id]);
     postSave($index);
     @unlink(postDir() . '/art/' . $name);
+    postPicsGone($line);
     $h = hiddenList();
     if (in_array($name, $h['art'], true)) {
         $h['art'] = array_values(array_filter($h['art'], function ($f) use ($name) { return $f !== $name; }));
@@ -669,7 +718,7 @@ if ($origin !== '') {
 }
 
 // Every question but two is a few words. The two that carry a drawing (locker-put, post-put) read it themselves, further down.
-$in = in_array($a, ['locker-put', 'post-put'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
+$in = in_array($a, ['locker-put', 'post-put', 'post-pic'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
 if (!is_array($in)) $in = [];
 
 // One change at a time.
@@ -897,10 +946,34 @@ switch ($a) {
         // The date is the day it was drawn, as the page that sent it shows it. A newer copy keeps the date it had.
         $day = postDay($_GET['day'] ?? '');
         if ($day === '') $day = isset($index[$id]) && $index[$id]['day'] !== '' ? $index[$id]['day'] : gmdate('Y-m-d');
-        $line = ['file' => $name, 'title' => $card['title'], 'day' => $day, 'on' => $on];
+        // The facts a list shows: counted here, or sent by the page as whole numbers (how long it took to draw,
+        // its levels and step cards, when it was begun). The old pictures go: the page sends new ones next.
+        $line = ['file' => $name, 'title' => $card['title'], 'day' => $day, 'on' => $on]
+            + postFacts(['strokes' => $card['strokes'], 'w' => $card['w'], 'h' => $card['h']] + $_GET);
+        if (isset($index[$id])) postPicsGone($index[$id]);
         if (isset($index[$id])) $index[$id] = $line;
         else $index = [$id => $line] + $index;   // a new one goes to the front: the front page draws it first
         postSave($index);
+        out(200, ['ok' => true, 'post' => postBox($index)]);
+
+    // A public drawing's finished picture (&size=big, about 800 across) or small picture (&size=small, 360 across),
+    // so pages show it without drawing every stroke (15 Dec 2026). A real JPEG only, of a drawing already public.
+    case 'post-pic':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $id = lockerId($_GET['id'] ?? null);
+        $small = ($_GET['size'] ?? '') === 'small';
+        if ($id === '' || (!$small && ($_GET['size'] ?? '') !== 'big')) out(400, ['error' => 'pic']);
+        $index = postIndex();
+        if (!isset($index[$id])) out(404, ['error' => 'gone']);
+        $raw = sentBody($small ? POST_SMALL : POST_PIC);
+        if (!postJpeg($raw, $small ? 480 : 1200)) out(400, ['error' => 'pic']);
+        $k = $small ? 'thumb' : 'pic';
+        $pic = 'shelf_' . $id . '_' . base_convert((string) time(), 10, 36) . bin2hex(random_bytes(3)) . ($small ? '_s' : '') . '.jpg';
+        if (!putFile(postDir() . '/art/' . $pic, $raw, '.tmp')) out(500, ['error' => 'store']);
+        $was = $index[$id];
+        $index[$id][$k] = $pic;
+        postSave($index);
+        if (isset($was[$k])) @unlink(postDir() . '/art/' . $was[$k]);
         out(200, ['ok' => true, 'post' => postBox($index)]);
 
     case 'post-mark':

@@ -104,6 +104,9 @@ The plan in plain words, as Clive asked for it.
 ## Built: the blend tools (live since 8 Dec 2026, behind the switch `blend`)
 - The Blender rubs what is on the paper smooth. Smudge pushes it along. Neither lays colour of its own.
 
+## Built on a side line, not live: studio drawings kept, packed sending, quick pictures, replay in the studio, a quicker studio (15 Dec 2026, switches `lockerauto`, `pack`, `pics`, `puton`, `rerun`, `quickopen`)
+- A copy of each studio drawing follows it to the locker by itself; drawings are packed small before sending; "Put on my timeline" in the studio and on "My timeline" sends the drawing with a finished picture and a small one, which the timeline and the front page show without opening the drawing; Replay in the studio, with "Back to drawing"; Edit on the replay page; the studio opens from kept layer pictures instead of drawing every stroke again. Waiting for Clive's "Yes, go live" (`STATUS.md`).
+
 ## Next, in this order
 1. (done, above)
 2. (done, above, apart from sticker reactions)

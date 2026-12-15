@@ -77,6 +77,16 @@
     return publishedList("art").then(function (all) {
       var list = all.filter(function (p) { return p && PP.okFile(p.file); });
       return Promise.all(list.map(function (p) {
+        // A drawing put up with its pictures (15 Dec 2026): shown from the list alone, nothing opened or drawn.
+        if (p.pic) {
+          var day = PP.isDay(p.day) ? p.day : PP.dayOf(p.created || Date.now()), n = Number(p.strokes) || 0, lv = Number(p.levels) || 1;
+          return {
+            kind: "studio", day: day, time: PP.dayTime(day), tie: Number(p.created) || 0,
+            title: String(p.title || "Untitled"), href: "replay.html?art=" + encodeURIComponent(p.file),
+            facts: (p.took ? "Drawn in " + QA.fmtTime(Number(p.took)) + ", " : "") + plural(n, "stroke") + (lv > 1 ? ", zooms " + lv + " deep" : ""),
+            notes: [], voice: false, img: "", pic: QA.picOf(p), w: Number(p.w) || 4, h: Number(p.h) || 3, folder: "art", file: p.file, hidden: !!p.hidden
+          };
+        }
         // The small picture and the facts come from the device's own speed copy when the drawing has not changed.
         return QA.piece("art", p.file).then(function (pc) {
           var c = pc.card, day = PP.isDay(p.day) ? p.day : PP.dayOf(c.created || Date.now());
@@ -168,7 +178,8 @@
   function thumbFor(e) {
     var a = QA.el("a", { class: "thumb", href: e.href, "aria-label": "Watch " + e.title + " being made" });
     a.style.aspectRatio = e.w + " / " + e.h;
-    if (e.img) a.appendChild(QA.el("img", { src: e.img, alt: "", loading: "lazy" }));
+    if (e.pic) a.appendChild(e.pic.cloneNode());
+    else if (e.img) a.appendChild(QA.el("img", { src: e.img, alt: "", loading: "lazy" }));
     else if (e.doc) {
       var c = QA.el("canvas", { width: 400, height: Math.round(400 * e.h / e.w) });
       a.appendChild(c);
@@ -197,7 +208,8 @@
     ln.hidden = !(box && who === "mine");
     if (!ln.hidden) {
       ln.textContent = "Your locker, " + box.name + ": " + box.items.length + " of " + box.max.count + " drawings, " + mb(box.bytes) + " of " + mb(box.max.total) +
-        ". A drawing goes there only when you press Keep a copy in my locker, and only your sketchbook login can reach it.";
+        (LK.autoOn() ? ". Each studio drawing goes there by itself when the studio saves it" : ". A drawing goes there only when you press Keep a copy in my locker") +
+        ", and only your sketchbook login can reach it.";
     }
     var pn = $("postNote");
     pn.hidden = !(PO && pub && ajIn && who === "mine");
@@ -277,6 +289,9 @@
       if (e.snap) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Older version" }));
       var kept = who === "mine" && e.local && !e.snap && e.kind === "studio" ? inBox[e.local] : null;
       if (kept) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag lk", text: e.updated > kept.updated ? "In my locker: an older copy" : "In my locker" }));
+      // The locker kept up to date by itself (15 Dec 2026): if a copy did not get there, say why, in words.
+      var ak = LK && LK.autoOn() && who === "mine" && e.local && !e.snap && e.kind === "studio" ? LK.autoState(e.local) : null;
+      if (ak && !ak.ok && !(kept && kept.updated >= e.updated)) body.appendChild(QA.el("p", { class: "soft facts", role: "status", text: AUTO_WHY[ak.err] || AUTO_WHY[""] }));
       var art = QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") + (onPic(e) ? " has-tools" : "") },
         [choose ? tickPic(e) : onPic(e) ? picFor(e) : thumbFor(e), body]);
       if (choose) {
@@ -543,6 +558,15 @@
     var tools = QA.el("div", { class: "tl-tools" });
     if (canEdit) { var eb = editBtn(e); eb.classList.add("primary"); tools.appendChild(eb); }
     tools.appendChild(QA.el("a", { class: "btn small", href: e.href, text: "Replay" }));
+    // One obvious tap (15 Dec 2026, the switch `puton`): the same as switching "On AJ's timeline" on.
+    if (canPost(e) && !isPub[e.local] && QA.isOn("puton")) {
+      var put = QA.el("button", { class: "btn small primary", type: "button", text: "Put on my timeline" });
+      put.addEventListener("click", function () {
+        put.disabled = true; put.textContent = "Putting it up";
+        sendPublic(e, { timeline: true, feed: false }, "It's on your timeline now. Everyone can see it.", function () { put.disabled = false; put.textContent = "Put on my timeline"; });
+      });
+      tools.appendChild(put);
+    }
     tools.appendChild(saveBtn("Save picture", function () { return savePicture(e); }));
     if (canRoll) tools.appendChild(rollBtn(e));
     tools.appendChild(saveBtn("Save file", function () { return saveFile(e); }));
@@ -573,10 +597,11 @@
     if (undo) undo();
     QA.toast(postTrouble(r));
   }
-  // The one place a drawing is sent to be public: a first switch going on, or "Show the newer one".
+  // The one place a drawing is sent to be public: "Put on my timeline", a first switch going on, or "Show the
+  // newer one". Since 15 Dec 2026 its finished picture goes with it (QA.aj.post.publish, the switch `pics`).
   function sendPublic(e, on, good, undo) {
     QA.store.get(e.local).then(function (doc) {
-      return QA.isDoc(doc) ? PO.put(doc, on, e.day) : { status: 400, error: "drawing" };
+      return QA.isDoc(doc) ? PO.publish(doc, on, e.day) : { status: 400, error: "drawing" };
     }, function () { return { status: 400, error: "drawing" }; }).then(function (r) { postDone(r, good, undo); });
   }
   function postRow(e, up, stale) {
@@ -614,7 +639,16 @@
     return row;
   }
 
-  // ---------- the locker: a copy of a drawing goes to the server only by one of these taps ----------
+  var AUTO_WHY = {
+    "": "A copy goes to your locker by itself in a moment.",
+    out: "Not copied to your locker: this device is signed out of your sketchbook. Sign in again on the sketchbook login page.",
+    big: "Not copied to your locker: it is too big. The most is " + mb(3145728) + " for one drawing.",
+    full: "Not copied to your locker: it is full. Take a drawing out first.",
+    guard: "Not copied to your locker yet: the hosting company's guard turned it away. It will try again by itself. Tell Clive: it is a setting at the host.",
+    offline: "Not copied to your locker yet: the site couldn't be reached. It will try again by itself.",
+    other: "Not copied to your locker yet: the site said no. It will try again by itself."
+  };
+  // ---------- the locker: a copy of a drawing goes to the server by one of these taps, or by itself from the studio ----------
   function lockerTrouble(r) {
     if (r.status === 401) { setBox(null); refresh(); return "Your sketchbook is signed out on this device. Sign in again on the sketchbook login page."; }
     if (r.status === 413 || r.error === "big") return "This drawing is too big for the locker. The most is " + mb(LK.ONE) + " for one drawing.";

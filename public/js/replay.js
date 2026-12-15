@@ -133,5 +133,27 @@
     $("canvas").toBlob(function (b) { if (b) QA.download(QA.slug(doc.title) + ".png", b); }, "image/png");
   });
 
+  // Edit, always in view (15 Dec 2026, the switch `rerun`): for a drawing on this device, or one of AJ's public
+  // drawings that came from this device. As on My timeline, the old one is kept first, then the studio opens.
+  function offerEdit(id) {
+    if (!QA.isOn("rerun") || !QA.isOn("edit") || !id) return;
+    QA.store.get(id).then(function (d) {
+      if (!QA.isDoc(d) || d.snapOf) return;
+      var b = $("editBtn");
+      b.hidden = false;
+      b.addEventListener("click", function () {
+        b.disabled = true; b.textContent = "Keeping the old one";
+        if (player) player.pause();
+        QA.store.snapshot(id).then(function () { location.href = "studio.html?id=" + encodeURIComponent(id); }, function () {
+          b.disabled = false; b.textContent = "Edit";
+          QA.toast("The old one couldn't be kept, so nothing was opened. Make some room on this device and try again.");
+        });
+      });
+    }, function () {});
+  }
+  offerEdit(localId || (/^shelf_([A-Za-z][A-Za-z0-9_-]{0,63})\.json$/.exec(art || "") || [])[1]);
+  // Leaving the page lets go of the places to jump back to at once: on a tablet they are a lot of memory.
+  window.addEventListener("pagehide", function () { if (player) { player.pause(); if (player._dropKeys) player._dropKeys(); else if (player.pl && player.pl._dropKeys) player.pl._dropKeys(); } });
+
   load().then(start, function () { fail("That drawing couldn't be loaded."); });
 })();

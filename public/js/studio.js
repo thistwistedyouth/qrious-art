@@ -100,16 +100,18 @@
   }
 
   // ---------- opening and saving ----------
-  function open(d) {
+  // pics: the pictures of the first level's layers kept at the last save (quick open, below), or nothing.
+  function open(d, pics) {
     root = d; rootThumb = "";
     chain = zoomOn ? QA.allLevels(d) : [d];
     endPick();
     Z.chips = [];
-    showLevel(0);
+    showLevel(0, pics);
+    if (pubs) putPaint();
     try { history.replaceState(null, "", "studio.html?id=" + encodeURIComponent(d.id) + alongQuery(d.along)); } catch (e) {}
   }
   // Puts one level of the drawing on the paper. Each level is a drawing of its own, with its own undo.
-  function showLevel(k) {
+  function showLevel(k, pics) {
     var d = chain[k];
     lv = k; doc = d;
     if (!doc.nextLayer) doc.nextLayer = 2;
@@ -117,9 +119,10 @@
     sheet.style.width = d.w + "px"; sheet.style.height = d.h + "px";
     if (P) P.free();
     P = new QA.Painting(d);
-    var end = 0;
+    var end = 0, quick = !!(k === 0 && pics && pics.n === d.log.length && pics.sig === logSig(d) && P.adopt(d.log, pics));
+    if (pics) [].concat(pics.layers || [], pics.snaps || []).forEach(function (l) { if (l.img && l.img.close) l.img.close(); });
     d.log.forEach(function (op) {
-      P.apply(op);
+      if (!quick) P.apply(op);
       var dur = 0;
       if (op.k === "s") for (var j = 3; j < op.p.length; j += QA.STRIDE) dur += op.p[j];
       end = Math.max(end, (op.t || 0) + dur);
@@ -134,6 +137,9 @@
     dirty = true;
     setAlong();
     setZoomGuide();
+    // Drawn the long way: keep its pictures now, so it opens quickly next time.
+    if (k === 0 && !quick && d.log.length) keepSoon();
+    QA.lastOpen = { quick: quick, at: Math.round(performance.now()) };   // for the test browser: was it quick, and when it was ready
   }
 
   // The strokes of every level.
@@ -163,17 +169,71 @@
     var deep = QA.levels(root).length;
     if (deep > 1) meta.levels = deep;                   // "zooms 3 deep" on the timeline
     if (root.snapOf) meta.snapOf = root.snapOf;   // an older version stays marked as one
-    return QA.store.save(root, meta).catch(function () {
+    var saved = QA.store.save(root, meta);
+    saved.then(function () {
+      keepSoon();
+      // The locker kept up to date by itself (js/aj.js): a copy follows a little later, in the background.
+      if (QA.aj && !root.snapOf) QA.aj.autoKeep(root.id);
+    }, function () {});
+    return saved.catch(function () {
       QA.toast("Couldn't save on this device. Use More, then Download drawing file, to keep it.");
     });
+  }
+
+  // ---------- quick open (15 Dec 2026, the switch `quickopen`) ----------
+  // After a save, a picture of each layer of the first level is kept on the device (QA.layerPics, js/core.js),
+  // with the undo's snapshots. Opening the drawing again lays those down instead of drawing every stroke,
+  // and an undo redraws from strokes only what lies past them (QA.Painting.adopt, js/engine.js).
+  // A sum of the log, so pictures kept for another version of the drawing are never used.
+  function logSig(d) {
+    var s = 0, i, o;
+    for (i = 0; i < d.log.length; i++) { o = d.log[i]; s = (s * 31 + (o.t || 0) + (o.p ? o.p.length : 0) + o.k.length) % 2147483647; }
+    return s;
+  }
+  var lpTimer = 0, lpSeq = 0, lpSnaps = new Map();   // the snapshots' pictures already made: a snapshot never changes
+  function keepSoon() { clearTimeout(lpTimer); lpTimer = setTimeout(keepLayers, 2500); }
+  function pngOf(c) {
+    return new Promise(function (res) { c.toBlob(function (b) { c.width = 0; res(b); }, "image/png"); });
+  }
+  function keepLayers() {
+    clearTimeout(lpTimer);
+    if (!QA.isOn("quickopen") || !window.createImageBitmap || lv !== 0 || !P || P.live || drawing || !root.log.length) return;
+    var d = doc, seq = ++lpSeq;
+    function copy(src) { var c = QA.el("canvas", { width: d.w, height: d.h }); c.getContext("2d").drawImage(src, 0, 0); return c; }
+    // Copied now, all at one moment, so the pictures match the log exactly; turned into files afterwards.
+    var layers = P.layers.map(function (l) { return { id: l.id, n: l.n, b: pngOf(copy(l.canvas)) }; });
+    var keep = new Map();
+    P.snaps.forEach(function (s) { keep.set(s, lpSnaps.get(s) || { id: s.id, n: s.n, b: pngOf(copy(s.canvas)) }); });
+    lpSnaps = keep;
+    var rec = { id: root.id, n: d.log.length, sig: logSig(d), w: d.w, h: d.h };
+    var all = layers.concat(Array.from(keep.values()));
+    Promise.all(all.map(function (x) { return x.b; })).then(function (blobs) {
+      if (seq !== lpSeq || blobs.some(function (b) { return !b; })) return;
+      function line(x, i) { return { id: x.id, n: x.n, blob: blobs[i] }; }
+      rec.layers = layers.map(line);
+      rec.snaps = all.slice(layers.length).map(function (x, i) { return line(x, i + layers.length); });
+      QA.layerPics.put(rec);
+    });
+  }
+  // The kept pictures of a drawing, made ready to lay down: {n, sig, layers: [{id, n, img}], snaps}, or null.
+  function loadPics(id) {
+    if (!QA.isOn("quickopen") || !window.createImageBitmap) return Promise.resolve(null);
+    return QA.layerPics.get(id).then(function (rec) {
+      if (!rec || !Array.isArray(rec.layers)) return null;
+      function bmp(x) { return createImageBitmap(x.blob).then(function (img) { return { id: x.id, n: x.n, img: img }; }); }
+      return Promise.all([Promise.all(rec.layers.map(bmp)), Promise.all((rec.snaps || []).map(bmp))]).then(function (r) {
+        return { n: rec.n, sig: rec.sig, layers: r[0], snaps: r[1] };
+      });
+    }).catch(function () { return null; });
   }
   function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 900); }
 
   function afterChange() {
     dirty = true; doc.updated = root.updated = Date.now();
     ensureLayer(); updateButtons(); scheduleSave();
+    if (pubs) putPaint();
   }
-  function record(op) { doc.log.push(op); P.apply(op); afterChange(); }
+  function record(op) { if (RR) return; doc.log.push(op); P.apply(op); afterChange(); }
 
   function updateButtons() {
     $("undoBtn").disabled = !P.active.length;
@@ -262,7 +322,7 @@
     showLevel(k);
   }
   function startPick() {
-    if (!zoomOn || !doc || drawing) return;
+    if (!zoomOn || !doc || drawing || RR) return;
     if (!doc.deeper && chain.length >= QA.MAX_LEVELS) { QA.toast("This drawing is as deep as it can go: " + QA.MAX_LEVELS + " levels."); return; }
     if (!doc.log.some(function (op) { return op.k === "s"; })) { QA.toast("Draw something first, then zoom into it."); return; }
     var b = QA.zoomBox(doc), r = stage.getBoundingClientRect(), w = doc.w * 0.25;
@@ -494,8 +554,8 @@
   $("layersBtn").addEventListener("click", function () { $("layersPanel").hidden = !$("layersPanel").hidden; });
 
   // ---------- undo ----------
-  function undo() { if (!drawing && P.active.length) record({ k: "undo", t: now() }); }
-  function redo() { if (!drawing && P.redo.length) record({ k: "redo", t: now() }); }
+  function undo() { if (!drawing && !RR && P.active.length) record({ k: "undo", t: now() }); }
+  function redo() { if (!drawing && !RR && P.redo.length) record({ k: "redo", t: now() }); }
   $("undoBtn").addEventListener("click", undo);
   $("redoBtn").addEventListener("click", redo);
 
@@ -610,6 +670,7 @@
 
   stage.addEventListener("pointerdown", function (e) {
     if (!doc) return;
+    if (RR) { e.preventDefault(); return; }   // a replay is playing over the paper: no drawing until "Back to drawing"
     if (A && A.show) { stopShow(); e.preventDefault(); return; }   // a tap on the paper ends "Show me"
     if (Z.pick) { if (!Z.drag) pickDown(e); e.preventDefault(); return; }   // choosing the zoom box: no drawing
     var role = "ignore";
@@ -817,7 +878,89 @@
     e.preventDefault();
     save().then(function () { location.href = "index.html"; });
   });
-  document.addEventListener("visibilitychange", function () { if (document.hidden) save(); });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { save(); keepLayers(); } });
+
+  // ---------- "Put on my timeline" (15 Dec 2026, the switch `puton`): one tap, for AJ signed in ----------
+  // The same as switching "On AJ's timeline" on, on My timeline. Only offered on a device signed in as AJ,
+  // in the first sketchbook. The finished picture goes with it (QA.aj.post.publish, js/aj.js).
+  var PO = QA.aj && !QA.book() && ["signin", "shelf", "post", "puton"].every(QA.isOn) ? QA.aj.post : null, pubs = null, putBtn = $("putBtn");
+  function putPaint() {
+    if (!pubs || !root) return;
+    var it = pubs.items.filter(function (x) { return x.id === root.id; })[0];
+    putBtn.hidden = !!root.snapOf;
+    putBtn.disabled = !!(it && root.updated <= it.updated);
+    putBtn.textContent = !it ? "Put on my timeline" : putBtn.disabled ? "Public" : "Show the newer one";
+    return it;
+  }
+  if (PO && QA.aj.remembered()) QA.aj.state().then(function (s) {
+    if (s.ok && s.signedIn) PO.list().then(function (r) { if (r.ok) { pubs = r.post; putPaint(); } });
+  });
+  putBtn.addEventListener("click", function () {
+    if (!pubs || !root || RR) return;
+    if (!strokeCount()) { QA.toast("Draw something first, then put it on your timeline."); return; }
+    var it = putPaint(), c = new Date(root.created || Date.now()), day = c.getFullYear() + "-" + ("0" + (c.getMonth() + 1)).slice(-2) + "-" + ("0" + c.getDate()).slice(-2);
+    putBtn.disabled = true; putBtn.textContent = "Putting it up";
+    save().then(function () {
+      var full = null;
+      if (lv === 0) { full = QA.el("canvas", { width: doc.w, height: doc.h }); P.render(full.getContext("2d")); }
+      return PO.publish(root, it ? it.on : { timeline: true, feed: false }, day, full).then(function (r) { if (full) full.width = 0; return r; });
+    }).then(function (r) {
+      if (r.ok) { pubs = r.post; QA.shelfAgain(); QA.toast(it ? "The newer one is public now." : "It's on your timeline now. Everyone can see it."); }
+      else QA.toast(r.status === 401 ? "You've been signed out. Sign in again, then try." : r.status === 413 || r.error === "big" ? "This drawing is too big to put on show."
+        : r.status === 403 && !r.error ? "The hosting company's guard turned this drawing away. Tell Clive: it is a setting at the host."
+        : r.status === 0 ? "The site can't be reached. Try again in a moment." : "That didn't work (the site answered " + r.status + "). Try again in a moment.");
+      putPaint();
+    });
+  });
+
+  // ---------- Replay in the studio (15 Dec 2026, the switch `rerun`) ----------
+  // The drawing plays itself on a canvas of its own, over the paper. The paper, the layers and the undo
+  // underneath are not touched, so "Back to drawing" is exactly where she was, with nothing lost.
+  var RR = null, rerun = $("rerun");
+  function rrClock(ms) { var s = Math.floor(ms / 1000); return Math.floor(s / 60) + ":" + ("0" + s % 60).slice(-2); }
+  function rrPaint(p) {
+    if (!rrScrub) $("rrScrub").value = String(Math.round(1000 * p.clock / Math.max(1, p.duration())));
+    $("rrClock").textContent = rrClock(p.clock) + " / " + rrClock(p.duration());
+  }
+  function rrStart() {
+    if (RR || drawing || !root) return;
+    if (!strokeCount()) { QA.toast("Draw something first, then watch it replay."); return; }
+    if (A && A.show) stopShow();
+    endPick();
+    save();
+    RR = QA.replayer(root, rerun, {
+      speed: Number($("rrSpeed").value) || 1, skip: false, sound: true, back: true, keys: true, onframe: rrPaint,
+      onend: function () { $("rrPlay").textContent = "Play"; }
+    });
+    rerun.hidden = false; $("rerunBar").hidden = false; document.body.classList.add("rerunning"); $("undoBtn").disabled = $("redoBtn").disabled = true;
+    $("rrPlay").textContent = "Pause";
+    rrPaint(RR);
+    RR.play();
+  }
+  function rrStop() {
+    if (!RR) return;
+    RR.destroy(); RR = null; rrScrub = false;
+    rerun.hidden = true; rerun.width = rerun.height = 0;
+    $("rerunBar").hidden = true; document.body.classList.remove("rerunning");
+    dirty = true; updateButtons();
+  }
+  var rrScrub = false, rrTo = -1, rrRaf = 0;
+  if (QA.isOn("rerun")) {
+    $("rerunBtn").addEventListener("click", rrStart);
+    $("rrBack").addEventListener("click", rrStop);
+    $("rrPlay").addEventListener("click", function () {
+      if (!RR) return;
+      if (RR.playing) { RR.pause(); $("rrPlay").textContent = "Play"; } else { RR.play(); $("rrPlay").textContent = "Pause"; }
+    });
+    $("rrSpeed").addEventListener("change", function (e) { if (RR) RR.setSpeed(Number(e.target.value) || 1); });
+    // The bar: redrawn once a frame at its latest place, as on the replay page.
+    $("rrScrub").addEventListener("input", function (e) {
+      if (!RR) return;
+      rrScrub = true; rrTo = Number(e.target.value);
+      if (!rrRaf) rrRaf = requestAnimationFrame(function () { rrRaf = 0; if (RR && rrTo >= 0) RR.seek(RR.duration() * rrTo / 1000); rrTo = -1; });
+    });
+    $("rrScrub").addEventListener("change", function () { rrScrub = false; });
+  }
 
   // ---------- drawing along with a lesson ----------
   // The lesson's own lines lie over the paper as a ghost, one step at a time. The learner's drawing is an
@@ -992,8 +1135,8 @@
     });
   }
   if (id) {
-    QA.store.get(id).then(function (d) {
-      if (QA.isDoc(d)) open(d); else fresh();
+    Promise.all([QA.store.get(id), loadPics(id)]).then(function (r) {
+      if (QA.isDoc(r[0])) open(r[0], r[1]); else fresh();
     }, fresh);
   } else fresh();
 })();

@@ -125,6 +125,13 @@
         ])
       ]);
       box.appendChild(card);
+      // A drawing put up with its pictures (15 Dec 2026): its picture is shown as it is, nothing is drawn.
+      var own = QA.picOf(piece);
+      if (own) {
+        if (piece.w > 0 && piece.h > 0) c.parentNode.style.aspectRatio = piece.w + " / " + piece.h;
+        c.parentNode.replaceChild(own, c);
+        return;
+      }
       // Draw the finished picture for the thumbnail, one piece at a time so the page stays smooth.
       // The small picture: from the device's own speed copy if the drawing has not changed (QA.piece, js/core.js).
       // Otherwise the finished picture is drawn here, one piece at a time so the page stays smooth, and kept.
@@ -165,6 +172,12 @@
         QA.el("div", { class: "meta" }, [name, when, QA.el("div", { class: "acts" }, [QA.el("a", { class: "btn small", href: href, text: "See the steps" })])])
       ]);
       box.appendChild(card);
+      var own = QA.picOf(piece);
+      if (own && piece.title) {
+        if (piece.w > 0 && piece.h > 0) c.parentNode.style.aspectRatio = piece.w + " / " + piece.h;
+        c.parentNode.replaceChild(own, c);
+        return;
+      }
       setTimeout(function () {
         getDoc(piece).then(function (d) {
           if (!name.textContent) name.textContent = d.title || "Untitled";

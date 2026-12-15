@@ -50,7 +50,13 @@
     books: true,    // a second sketchbook on this device, kept apart from the first, with its switch in Settings (8 Dec 2026)
     quick: true,    // speed: a replay keeps places to jump back to, and a published drawing's small picture is kept on the device (8 Dec 2026)
     post: true,     // AJ chooses what is public: the two switches on My timeline and the list on her sign-in page, for AJ signed in (8 Dec 2026, docs/ideas/aj-public.md)
-    pack: true      // a drawing is sent to the server packed small with gzip, and unpacked there (15 Dec 2026, Clive: "Yes, go live with packing")
+    // 15 Dec 2026, on the side line studio-locker-speed, not live until Clive says "Yes, go live":
+    lockerauto: true, // the studio keeps a signed-in sketchbook's locker up to date by itself, studio drawings only (js/aj.js)
+    pack: true,     // a drawing is sent to the server packed small with gzip, and unpacked there
+    pics: true,     // a public drawing carries its finished picture and a small one, so lists show those instead of drawing strokes
+    puton: true,    // "Put on my timeline": one tap on My timeline and in the studio, for AJ signed in
+    rerun: true,    // Replay in the studio, with "Back to drawing"; and Edit always in view on a replay of a drawing on this device
+    quickopen: true // the studio keeps a picture of each layer, so opening a drawing does not redraw every stroke
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 
@@ -92,6 +98,14 @@
     if (!shelfP) shelfP = getList("shelf/index.json").then(function (j) { return j && typeof j === "object" ? j : {}; }, function () { return {}; });
     return shelfP;
   };
+  // A public drawing's own picture (the switch `pics`, 15 Dec 2026), or null if it has none: the small one, or the
+  // bigger one on a sharp screen, fetched only when it scrolls near. Nothing is drawn from strokes.
+  QA.picOf = function (p) {
+    if (!p || !p.pic || !p.thumb) return null;
+    var s = QA.pieceUrl("art", p.thumb);
+    return QA.el("img", { src: s, srcset: s + " 360w, " + QA.pieceUrl("art", p.pic) + " 800w", sizes: "(max-width: 700px) 92vw, 400px",
+      alt: "", loading: "lazy", decoding: "async" });
+  };
   // After AJ changes what is public, the next read asks the server for the shelf's list afresh.
   QA.shelfAgain = function () { shelfP = null; };
   // AJ's published pieces in one folder ("art" or "paper"): the shelf's first, then the project's.
@@ -108,6 +122,7 @@
         var q = {}, k;
         for (k in p) if (Object.prototype.hasOwnProperty.call(p, k)) q[k] = p[k];
         if (!(typeof q.thumb === "string" && SHELF_PIC.test(q.thumb))) delete q.thumb;
+        if (!(typeof q.pic === "string" && SHELF_PIC.test(q.pic)) || !q.thumb || !QA.isOn("pics")) { delete q.pic; delete q.thumb; }
         q.shelf = true;
         return q;
       });
@@ -328,11 +343,39 @@
       });
     },
     remove: function (id) {
+      QA.layerPics.del(id);
       return tx(["docs", "meta"], "readwrite", function (t) {
         t.objectStore("docs").delete(id);
         t.objectStore("meta").delete(id);
       });
     }
+  };
+
+  // ---------- pictures of a drawing's layers (the switch `quickopen`, 15 Dec 2026) ----------
+  // So the studio opens a drawing without drawing every stroke again. Kept in a store of their own, never
+  // inside the drawing, so the drawing file is as it always was. One line per drawing (its first level):
+  // {id, n: steps in the log, sig, w, h, layers: [{id, n, blob}], snaps: [{id, n, blob}]}. Nothing is sent anywhere.
+  var lpp = null;
+  function lpTx(mode, fn) {
+    if (!lpp) lpp = new Promise(function (res, rej) {
+      var rq;
+      try { rq = indexedDB.open(QA.bookKey("qriousart-layers"), 1); } catch (e) { rej(e); return; }
+      rq.onupgradeneeded = function () { if (!rq.result.objectStoreNames.contains("levels")) rq.result.createObjectStore("levels", { keyPath: "id" }); };
+      rq.onsuccess = function () { res(rq.result); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+    return lpp.then(function (db) {
+      return new Promise(function (res, rej) {
+        var t = db.transaction("levels", mode), r = fn(t.objectStore("levels"));
+        t.oncomplete = function () { res(r && r.result); };
+        t.onerror = t.onabort = function () { rej(t.error); };
+      });
+    });
+  }
+  QA.layerPics = {
+    get: function (id) { return QA.isOn("quickopen") ? lpTx("readonly", function (s) { return s.get(id); }).catch(function () { return null; }) : Promise.resolve(null); },
+    put: function (rec) { return lpTx("readwrite", function (s) { s.put(rec); }).catch(function () {}); },
+    del: function (id) { return lpTx("readwrite", function (s) { s.delete(id); }).catch(function () {}); }
   };
 
   // Which drawings have been finished on this device (the egg counts these).

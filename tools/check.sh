@@ -123,6 +123,15 @@ found="$(scan -il '<form[^>]*action=|method="post"|XMLHttpRequest|sendBeacon|new
 found="$(grep -lE 'locker\.put|lockerPut|locker-put' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' | tr '\n' ' ')"
 [ -z "$found" ] && ok "A drawing is sent to a locker from one place only, the button on My timeline." || say "A drawing is sent to the locker from: $found Only the button on My timeline may do that."
 [ "$(grep -c 'LK\.put(' public/js/timeline.js)" = "1" ] && ok "My timeline sends a drawing in one place only, inside a button's tap." || say "public/js/timeline.js must call LK.put in exactly one place (the tap on Keep a copy in my locker)."
+# The locker kept up to date by itself (15 Dec 2026, Clive chose "Studio drawings"): the studio's save is the one
+# other way a copy goes to a locker. Only the studio asks for it, in one place, and js/aj.js sends it only with the
+# switch lockerauto on, in the first sketchbook, never for an older version.
+found="$(grep -lE 'autoKeep\(' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/studio\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && [ "$(grep -c 'autoKeep(' public/js/studio.js)" = "1" ] \
+  && grep -A1 '^  function akOn()' public/js/aj.js | grep -q 'QA.isOn("lockerauto") && !(QA.book && QA.book())' \
+  && grep -q 'doc.snapOf || ' public/js/aj.js \
+  && ok "A copy goes to a locker by itself only from the studio's save, studio drawings only, first sketchbook only." \
+  || say "The locker kept up to date by itself has changed: only js/studio.js may call autoKeep, once, and js/aj.js must keep its checks (switch lockerauto, first sketchbook, no older versions). $found"
 if [ -f public/api/aj.php ]; then
   grep -q '^const LOCKER_ONE = 3145728;' public/api/aj.php && grep -q '^const LOCKER_COUNT = 40;' public/api/aj.php && grep -q '^const LOCKER_TOTAL = 41943040;' public/api/aj.php \
     && ok "The locker's limits are as Clive agreed: 3 MB a drawing, 40 drawings, 40 MB." \
@@ -146,15 +155,17 @@ found="$(grep -lE 'LK\.get\(' public/*.html public/js/*.js 2>/dev/null | grep -v
 
 # AJ chooses what is public (8 Dec 2026, the run aj-public): a drawing is put on show from one place only, a tap on
 # one of AJ's switches on "My timeline", and only AJ's sign-in may. No other page or script may send one.
-found="$(grep -lE 'post\.put|postPut|post-put|PO\.put' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' | tr '\n' ' ')"
-[ -z "$found" ] && ok "A drawing is put on show from one place only, AJ's switches on My timeline." || say "A drawing is put on show from: $found Only AJ's switches on My timeline may do that."
-[ "$(grep -c 'PO\.put(' public/js/timeline.js)" = "1" ] && ok "My timeline puts a drawing on show in one place only, inside a tap." || say "public/js/timeline.js must call PO.put in exactly one place (sendPublic, reached only by a tap)."
+# (15 Dec 2026, Clive asked for "Put on my timeline" in the studio too: the studio became the second place, and a
+# drawing now goes up with its pictures through QA.aj.post.publish, so PO.put became PO.publish.)
+found="$(grep -lE 'post\.put|postPut|post-put|PO\.put|post\.publish|postPublish|PO\.publish|post-pic|postPics' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' -e '^public/js/studio\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && ! grep -qE 'PO\.put\(' public/js/timeline.js public/js/studio.js && ok "A drawing is put on show from two places only, AJ's taps on My timeline and in the studio." || say "A drawing is put on show from: $found Only AJ's taps on My timeline and in the studio may do that."
+[ "$(grep -c 'PO\.publish(' public/js/timeline.js)" = "1" ] && [ "$(grep -c 'PO\.publish(' public/js/studio.js)" = "1" ] && ok "My timeline and the studio each put a drawing on show in one place only, inside a tap." || say "public/js/timeline.js (sendPublic) and public/js/studio.js (Put on my timeline) must each call PO.publish in exactly one place."
 if [ -f public/api/aj.php ]; then
   grep -q '^const POST_ONE = 3145728;' public/api/aj.php && grep -q '^const POST_COUNT = 200;' public/api/aj.php \
     && ok "The limits on what AJ puts on show are as Clive agreed: 3 MB a drawing, 200 public drawings." \
     || say "The limits on what AJ puts on show were changed (public/api/aj.php). They are 3 MB a drawing and 200 public drawings: ask Clive first."
   # Every question that changes what is public asks for AJ's sign-in first, and looks a drawing over with the locker's own check.
-  [ "$(grep -A1 -E "^    case 'post-(put|mark|take)':" public/api/aj.php | grep -c "if (!signedIn()) out(401")" = "3" ] \
+  [ "$(grep -A1 -E "^    case 'post-(put|mark|take|pic)':" public/api/aj.php | grep -c "if (!signedIn()) out(401")" = "4" ] \
     && grep -A2 "if (\$a === 'post-list')" public/api/aj.php | grep -q "if (!signedIn()) out(401" \
     && grep -A6 "^    case 'post-put':" public/api/aj.php | grep -q 'lockerDrawing(\$raw)' \
     && ok "Only AJ's sign-in can put a drawing on show, change where it shows, take it down or read her list, and only a studio drawing goes up." \
@@ -164,12 +175,15 @@ if [ -f public/api/aj.php ]; then
     || say "A file name on the shelf must be made by the server from the drawing's id (public/api/aj.php): ask Clive first."
 fi
 
-# Packed drawings (15 Dec 2026, Clive: "Yes, go live with packing"): a packed drawing is unpacked a little at a
-# time and stopped at the same limit as an unpacked one.
+# Packed drawings and public pictures (15 Dec 2026, Clive: "Both" and the quick pictures): a packed drawing is
+# unpacked a little at a time and stopped at the same limit as an unpacked one, and a public picture is a real
+# JPEG of a set size (512 KB and 128 KB at most).
 if [ -f public/api/aj.php ]; then
-  grep -A20 '^function sentDrawing' public/api/aj.php | grep -q "if (strlen(\$raw) > \$max) out(413" && grep -A20 '^function sentDrawing' public/api/aj.php | grep -q 'inflate_add' \
-    && ok "A packed drawing stops at the agreed limit when it is unpacked." \
-    || say "The unpacking of a drawing changed (public/api/aj.php): ask Clive first."
+  grep -A20 '^function sentDrawing' public/api/aj.php | grep -q "if (strlen(\$raw) > \$max) out(413" && grep -A20 '^function sentDrawing' public/api/aj.php | grep -q 'lockerDrawing\|inflate_add' \
+    && grep -q '^const POST_PIC = 524288;' public/api/aj.php && grep -q '^const POST_SMALL = 131072;' public/api/aj.php \
+    && grep -A12 "^    case 'post-pic':" public/api/aj.php | grep -q 'postJpeg(\$raw' \
+    && ok "A packed drawing stops at the agreed limit when unpacked, and a public picture must be a real JPEG within its limits." \
+    || say "The unpacking of a drawing or the check of a public picture changed (public/api/aj.php): ask Clive first."
 fi
 
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.

@@ -418,6 +418,51 @@
     for (var i = 0; i < act.length; i++) this._do(act[i]);
   };
 
+  // Opening a drawing without drawing it (15 Dec 2026, the switch `quickopen`). The undo lists come from the log
+  // with no stroke drawn; each layer is laid down from a picture kept when the studio last saved it, and the
+  // pictures of its snapshots come back too, so an undo redraws from strokes only what lies past them.
+  // pics: {layers: [{id, img}], snaps: [{id, n, img}]}. Answers false, and changes nothing, unless every
+  // picture fits the log exactly. The result is the very same Painting that drawing every step would make.
+  Painting.prototype.adopt = function (log, pics) {
+    var act = [], redo = [], vis = {}, ids = [1], n = {}, i, op, self = this;
+    for (i = 0; i < log.length; i++) {
+      op = log[i];
+      if (op.k === "undo") { if (act.length) redo.push(act.pop()); }
+      else if (op.k === "redo") { if (redo.length) act.push(redo.pop()); }
+      else if (op.k === "vis") vis[op.id] = !!op.on;
+      else { act.push(op); redo.length = 0; }
+    }
+    for (i = 0; i < act.length; i++) {
+      op = act[i];
+      if (op.k === "layer-") return false;   // rare: such a drawing is simply drawn
+      if (op.k === "layer+" && ids.indexOf(op.id) < 0) ids.push(op.id);
+      if (op.k === "s" || op.k === "clear") {
+        if (ids.indexOf(op.layer) < 0) return false;
+        n[op.layer] = (n[op.layer] || 0) + 1;
+      }
+    }
+    var L = pics && pics.layers, byId = {};
+    if (!L || L.length !== ids.length) return false;
+    for (i = 0; i < L.length; i++) {
+      if (!L[i].img || L[i].img.width !== this.w || L[i].img.height !== this.h || L[i].n !== (n[L[i].id] || 0)) return false;
+      byId[L[i].id] = L[i].img;
+    }
+    if (!ids.every(function (id) { return byId[id]; })) return false;
+    this.reset();
+    ids.forEach(function (id) {
+      var l = self.layer(id) || (self._addLayer(id), self.layer(id));
+      l.ctx.drawImage(byId[id], 0, 0); l.n = n[id] || 0;
+    });
+    (pics.snaps || []).forEach(function (s) {
+      if (!s.img || s.img.width !== self.w || s.img.height !== self.h || !(s.n > 0 && s.n <= (n[s.id] || 0)) || ids.indexOf(s.id) < 0) return;
+      var c = makeCanvas(self.w, self.h);
+      c.getContext("2d").drawImage(s.img, 0, 0);
+      self.snaps.push({ id: s.id, n: s.n, canvas: c });
+    });
+    this.active = act; this.redo = redo; this.vis = vis;
+    return true;
+  };
+
   // Applies a finished step and keeps the undo lists right.
   Painting.prototype.apply = function (op) {
     var o;
@@ -665,7 +710,10 @@
   // They are never part of the picture: a replay that jumps to one and carries on draws exactly what a
   // replay from the first stroke draws. Together they are held to KEY_BYTES of memory: when they pass it,
   // every other one is let go and they are taken half as often.
-  var KEY_BYTES = 64 * 1024 * 1024;
+  // On a tablet or phone it is 20 MB (15 Dec 2026): iPad Safari caps all canvases together and blanks them
+  // past the cap, and the Painting already holds about 90 MB. There one place may take the whole 20 MB.
+  var TOUCH = (navigator.maxTouchPoints || 0) > 1 || !!(window.matchMedia && matchMedia("(pointer: coarse)").matches);
+  var KEY_BYTES = (TOUCH ? 20 : 64) * 1024 * 1024;
   Player.prototype._keep = function () {
     var K = this._keys, P = this.P;
     if (!K || this.inStroke || P.live || this.i <= 0 || this.i >= this.tl.steps.length) return;
@@ -673,7 +721,7 @@
     for (j = 0; j < K.length; j++) if (Math.abs(this._work[K[j].i] - at) < this._gap) return;
     if (at < this._gap) return;
     var bytes = P.layers.length * P.w * P.h * 4;
-    if (bytes > KEY_BYTES / 2) return;
+    if (bytes > (TOUCH ? KEY_BYTES : KEY_BYTES / 2)) return;
     var vis = {}, id;
     for (id in P.vis) vis[id] = P.vis[id];
     K.push({
@@ -809,7 +857,9 @@
     else this.clock = 0;
     this.skip = skip;
   };
-  Player.prototype.destroy = function () { this.pause(); this._dropKeys(); this.P.reset(); };
+  // Gives back every canvas at once (15 Dec 2026: it used to keep the paper and the work canvases).
+  Player.prototype.destroy = function () { this.pause(); this._dropKeys(); this.P.free(); };
+  QA.TOUCH = TOUCH;
 
   QA.Player = Player;
 

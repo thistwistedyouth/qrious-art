@@ -250,7 +250,7 @@ check "No cookie came with it" '! grep -qi "^set-cookie:" "$HERE/post-hdr.txt"'
 check "The public copy is exactly as it was sent, under a name the server chose" 'cmp -s "$SHELF/art/shelf_dpub1.json" "$HERE/pub1.json"'
 check "The shelf holds the list, that one drawing and nothing else" '[ "$(find "$SHELF" -type f ! -name .htaccess | wc -l | tr -d " ")" = "2" ]'
 web index.json;                                         want "Any browser can read the shelf's list" 200 '"file": "shelf_dpub1.json"'
-check "The list keeps only the file name, the title, the date and where it shows" 'php -r "\$j=json_decode(file_get_contents(\$argv[1]),true); \$k=array_keys(\$j[\"art\"][0]); sort(\$k); exit(array_keys(\$j)===[\"art\"] && \$k===[\"day\",\"file\",\"on\",\"title\"] && array_keys(\$j[\"art\"][0][\"on\"])===[\"timeline\",\"feed\"] ? 0 : 1);" "$SHELF/index.json"'
+check "The list keeps only the file name, the title, the date, where it shows, and since 15 Dec the strokes and size" 'php -r "\$j=json_decode(file_get_contents(\$argv[1]),true); \$k=array_keys(\$j[\"art\"][0]); sort(\$k); exit(array_keys(\$j)===[\"art\"] && \$k===[\"day\",\"file\",\"h\",\"on\",\"strokes\",\"title\",\"w\"] && array_keys(\$j[\"art\"][0][\"on\"])===[\"timeline\",\"feed\"] ? 0 : 1);" "$SHELF/index.json"'
 web art/shelf_dpub1.json;                               want "Any browser can read the public drawing" 200 '"title":"Test egg"'
 check "It reads exactly as it was sent" 'cmp -s "$HERE/web.out" "$HERE/pub1.json"'
 get post-list "$JA";                                    want "AJ's list of what is public shows it, and which copy it is" 200 '"on":{"timeline":true,"feed":false},"updated":5'
@@ -279,16 +279,17 @@ post "$(doc dpub1 'Test egg' 10)" "feed&day=2026-12-01" "$JA"; want "A full shel
 cp "$HERE/post.json" "$HERE/pub1.json"
 if [ -f "$HERE/index-keep.json" ]; then cp "$HERE/index-keep.json" "$SHELF/index.json"; else rm -f "$SHELF/index.json"; fi
 
-echo "== packed drawings (15 Dec 2026, Clive: Yes, go live with packing): gzip, unpacked by the server with a hard stop"
+echo "== packed drawings (15 Dec 2026, Clive: Both): gzip, unpacked by the server with a hard stop"
 pk() { # $1 action (and what follows it), $2 the file to send, $3 cookie jar, [$4 the type]
   local out
   out="$(curl -sS -X POST "$B?a=$1" -H "Content-Type: ${4:-application/octet-stream}" -H 'X-QriousArt: 1' -H 'X-QA-Pack: gzip' -b "$3" -c "$3" --data-binary "@$2" -w '\n%{http_code}')"
   CODE="${out##*$'\n'}"; RES="${out%$'\n'*}"
 }
 doc dzip1 'Packed test' 7 > "$HERE/z1.json"; gzip -9 -n -c "$HERE/z1.json" > "$HERE/z1.gz"
-pk "post-put&on=timeline&day=2026-12-03" "$HERE/z1.gz" "$JN"; want "A visitor cannot send a packed drawing either" 401 '"error":"signed-out"'
-pk "post-put&on=timeline&day=2026-12-03" "$HERE/z1.gz" "$JA"; want "AJ puts a packed drawing on show" 200 '"id":"dzip1"'
+pk "post-put&on=timeline&day=2026-12-03&took=61000&levels=1&steps=0&created=1" "$HERE/z1.gz" "$JN"; want "A visitor cannot send a packed drawing either" 401 '"error":"signed-out"'
+pk "post-put&on=timeline&day=2026-12-03&took=61000&levels=1&steps=0&created=1" "$HERE/z1.gz" "$JA"; want "AJ puts a packed drawing on show" 200 '"id":"dzip1"'
 check "It is kept unpacked, exactly as it was before packing" 'cmp -s "$SHELF/art/shelf_dzip1.json" "$HERE/z1.json"'
+check "The list carries the facts the page sent, as whole numbers" 'grep -q "\"took\": 61000" "$SHELF/index.json" && grep -q "\"levels\": 1" "$SHELF/index.json"'
 gzip -9 -n -c "$HERE/big.json" > "$HERE/big.gz"
 pk "post-put&on=timeline" "$HERE/big.gz" "$JA";         want "A packed drawing that unpacks to over 3 MB is refused" 413 '"error":"big"'
 head -c 300000000 /dev/zero | gzip -9 -n -c > "$HERE/bomb.gz"
@@ -304,7 +305,41 @@ pk locker-put "$HERE/zl.gz" "$JL";                    want "A sketchbook keeps a
 check "The locker keeps it unpacked, exactly as it was" 'tail -n +2 "$(BOOK)/dzipL.php" | cmp -s - "$HERE/zl.json"'
 back '{"id":"dzipL"}' "$JL";                            want "It comes back down as it was" 200 '"title":"Packed locker test"'
 ask locker-take '{"id":"dzipL"}' "$JL";                 want "And is taken out again" 200 '"ok":true'
-ask post-take '{"id":"dzip1"}' "$JA";                   want "The packed public drawing is taken down again" 200 '"ok":true'
+
+echo "== the quick pictures of a public drawing (15 Dec 2026): real JPEGs only"
+pic() { # $1 id, $2 size, $3 file, $4 cookie jar
+  local out
+  out="$(curl -sS -X POST "$B?a=post-pic&id=$1&size=$2" -H 'Content-Type: image/jpeg' -H 'X-QriousArt: 1' -b "$4" -c "$4" --data-binary "@$3" -w '\n%{http_code}')"
+  CODE="${out##*$'\n'}"; RES="${out%$'\n'*}"
+}
+mkjpg() { php -r '$i=imagecreatetruecolor((int)$argv[2],(int)$argv[3]); imagefill($i,0,0,imagecolorallocate($i,240,230,220)); for($k=0;$k<(int)$argv[4];$k++){imagesetpixel($i,mt_rand(0,(int)$argv[2]-1),mt_rand(0,(int)$argv[3]-1),imagecolorallocate($i,mt_rand(0,255),mt_rand(0,255),mt_rand(0,255)));} imagejpeg($i,$argv[1],(int)$argv[5]);' "$1" "$2" "$3" "${4:-50}" "${5:-85}"; }
+mkjpg "$HERE/big.jpg" 800 600; mkjpg "$HERE/small.jpg" 360 270; mkjpg "$HERE/huge.jpg" 1600 1200; mkjpg "$HERE/heavy.jpg" 1100 1100 900000 100
+php -r '$i=imagecreatetruecolor(360,270); imagepng($i,$argv[1]);' "$HERE/real.png"
+{ printf '\377\330\377\340'; printf '<script>alert(1)</script>'; printf '\377\331'; } > "$HERE/fake.jpg"
+pic dzip1 big "$HERE/big.jpg" "$JN";                    want "A visitor cannot send a picture" 401 '"error":"signed-out"'
+pic dzip1 big "$HERE/big.jpg" "$JL";                    want "A sketchbook login cannot send a picture" 401 '"error":"signed-out"'
+pic dnever big "$HERE/big.jpg" "$JA";                   want "A picture for a drawing that is not public is refused" 404 '"error":"gone"'
+pic dzip1 middle "$HERE/big.jpg" "$JA";                 want "A size that is not big or small is refused" 400 '"error":"pic"'
+pic '../x' big "$HERE/big.jpg" "$JA";                    want "A badly shaped id is refused" 400 '"error":"pic"'
+pic dzip1 small "$HERE/real.png" "$JA";                 want "A PNG is refused: JPEGs only" 400 '"error":"pic"'
+pic dzip1 small "$HERE/fake.jpg" "$JA";                 want "Something dressed up as a JPEG is refused" 400 '"error":"pic"'
+pic dzip1 big "$HERE/huge.jpg" "$JA";                   want "A picture bigger than 1200 across is refused" 400 '"error":"pic"'
+pic dzip1 small "$HERE/big.jpg" "$JA";                  want "A small picture that is not small is refused" 400 '"error":"pic"'
+pic dzip1 big "$HERE/heavy.jpg" "$JA";                  want "A picture over 512 KB is refused" 413 '"error":"big"'
+check "None of those left a file on the shelf" '[ -z "$(ls "$SHELF"/art/*.jpg 2>/dev/null)" ]'
+pic dzip1 big "$HERE/big.jpg" "$JA";                    want "AJ's finished picture goes up" 200 '"ok":true'
+pic dzip1 small "$HERE/small.jpg" "$JA";                want "And its small picture" 200 '"ok":true'
+P1="$(php -r '$j=json_decode(file_get_contents($argv[1]),true); foreach($j["art"] as $p) if($p["file"]==="shelf_dzip1.json") echo $p["pic"]," ",$p["thumb"];' "$SHELF/index.json")"
+check "The list names both, by names the server made" 'echo "$P1" | grep -qE "^shelf_dzip1_[a-z0-9]+\.jpg shelf_dzip1_[a-z0-9]+_s\.jpg$"'
+check "They are kept exactly as sent" 'cmp -s "$SHELF/art/${P1%% *}" "$HERE/big.jpg" && cmp -s "$SHELF/art/${P1##* }" "$HERE/small.jpg"'
+web "art/${P1##* }"; check "Any browser can read the small picture, as it was sent" '[ "$CODE" = "200" ] && cmp -s "$HERE/web.out" "$HERE/small.jpg"'
+pic dzip1 small "$HERE/small.jpg" "$JA";                want "A new small picture replaces the old one" 200 '"ok":true'
+check "The old small picture is gone, the new one listed" '[ ! -e "$SHELF/art/${P1##* }" ] && [ "$(ls "$SHELF"/art/*_s.jpg | wc -l | tr -d " ")" = "1" ]'
+pk "post-put&on=timeline" "$HERE/z1.gz" "$JA";          want "A newer copy of the drawing goes up" 200 '"id":"dzip1"'
+check "Its old pictures went with it: the page sends new ones" '[ -z "$(ls "$SHELF"/art/*.jpg 2>/dev/null)" ] && ! grep -q "\"pic\"" "$SHELF/index.json"'
+pic dzip1 big "$HERE/big.jpg" "$JA";                    want "The new finished picture goes up" 200 '"ok":true'
+ask post-take '{"id":"dzip1"}' "$JA";                   want "Taking the drawing down" 200 '"ok":true'
+check "takes its pictures away too" '[ -z "$(ls "$SHELF"/art/*.jpg 2>/dev/null)" ]'
 
 echo "== AJ chooses what is public: taking a drawing down"
 post "$(doc dpub2 'Second test' 5)" "timeline,feed&day=2026-12-02" "$JA"; want "A second drawing goes on the timeline and the feed at once" 200 '"id":"dpub2","file":"shelf_dpub2.json","title":"Second test","day":"2026-12-02","on":{"timeline":true,"feed":true}'
