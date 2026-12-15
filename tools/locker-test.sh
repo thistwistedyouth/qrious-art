@@ -3,7 +3,7 @@
 # that start "post"): every door and every refusal, asked straight of the server code.
 # ON THIS COMPUTER ONLY. It never touches the live site: the address below is this computer's own.
 # First start the site with PHP's own server, from the project folder:
-#     php -S 127.0.0.1:8791 -t public
+#     php -S 127.0.0.1:${QA_PORT:-8791} -t public
 # then, in another window:
 #     bash tools/locker-test.sh
 # The passwords and invite words are made up by chance on each run, held in memory and never printed or kept.
@@ -13,12 +13,12 @@
 set -u
 cd "$(dirname "$0")/.."
 PROJ="$(pwd)"
-B="http://127.0.0.1:8791/api/aj.php"
-curl -sS --max-time 5 "$B?a=ping" 2>/dev/null | grep -q '"app":"qriousart"' || { echo "The site is not running on this computer. Start it first:  php -S 127.0.0.1:8791 -t public"; exit 1; }
+B="http://127.0.0.1:${QA_PORT:-8791}/api/aj.php"
+curl -sS --max-time 5 "$B?a=ping" 2>/dev/null | grep -q '"app":"qriousart"' || { echo "The site is not running on this computer. Start it first:  php -S 127.0.0.1:${QA_PORT:-8791} -t public"; exit 1; }
 HERE="$(mktemp -d)"
 PRIV="$PROJ/qriousart-private"
 JA="$HERE/jar-admin.txt"; JL="$HERE/jar-locker.txt"; JV="$HERE/jar-visitor.txt"; JL2="$HERE/jar-locker2.txt"
-SHELF="$PROJ/public/shelf"; S="http://127.0.0.1:8791/shelf"
+SHELF="$PROJ/public/shelf"; S="http://127.0.0.1:${QA_PORT:-8791}/shelf"
 rm -rf "$PRIV" "$SHELF/art" "$SHELF/retired"; rm -f "$SHELF/index.json"
 
 AJPW="t-$(openssl rand -hex 9)"; INV1="Word $(openssl rand -hex 5)"; INV2="word $(openssl rand -hex 5)"
@@ -278,6 +278,33 @@ check "The 201st was not kept" '[ ! -e "$SHELF/art/shelf_dpub4.json" ]'
 post "$(doc dpub1 'Test egg' 10)" "feed&day=2026-12-01" "$JA"; want "A full shelf still takes a newer copy of one it has" 200 '"updated":10'
 cp "$HERE/post.json" "$HERE/pub1.json"
 if [ -f "$HERE/index-keep.json" ]; then cp "$HERE/index-keep.json" "$SHELF/index.json"; else rm -f "$SHELF/index.json"; fi
+
+echo "== packed drawings (15 Dec 2026, Clive: Yes, go live with packing): gzip, unpacked by the server with a hard stop"
+pk() { # $1 action (and what follows it), $2 the file to send, $3 cookie jar, [$4 the type]
+  local out
+  out="$(curl -sS -X POST "$B?a=$1" -H "Content-Type: ${4:-application/octet-stream}" -H 'X-QriousArt: 1' -H 'X-QA-Pack: gzip' -b "$3" -c "$3" --data-binary "@$2" -w '\n%{http_code}')"
+  CODE="${out##*$'\n'}"; RES="${out%$'\n'*}"
+}
+doc dzip1 'Packed test' 7 > "$HERE/z1.json"; gzip -9 -n -c "$HERE/z1.json" > "$HERE/z1.gz"
+pk "post-put&on=timeline&day=2026-12-03" "$HERE/z1.gz" "$JN"; want "A visitor cannot send a packed drawing either" 401 '"error":"signed-out"'
+pk "post-put&on=timeline&day=2026-12-03" "$HERE/z1.gz" "$JA"; want "AJ puts a packed drawing on show" 200 '"id":"dzip1"'
+check "It is kept unpacked, exactly as it was before packing" 'cmp -s "$SHELF/art/shelf_dzip1.json" "$HERE/z1.json"'
+gzip -9 -n -c "$HERE/big.json" > "$HERE/big.gz"
+pk "post-put&on=timeline" "$HERE/big.gz" "$JA";         want "A packed drawing that unpacks to over 3 MB is refused" 413 '"error":"big"'
+head -c 300000000 /dev/zero | gzip -9 -n -c > "$HERE/bomb.gz"
+pk "post-put&on=timeline" "$HERE/bomb.gz" "$JA";        want "A tiny packed file that would unpack to 300 MB is stopped at 3 MB" 413 '"error":"big"'
+printf 'this is not gzip' > "$HERE/junk.gz"
+pk "post-put&on=timeline" "$HERE/junk.gz" "$JA";        want "A file that is not really packed is refused" 400 '"error":"pack"'
+head -c 2000 "$HERE/z1.gz" | head -c 40 > "$HERE/cut.gz"
+pk "post-put&on=timeline" "$HERE/cut.gz" "$JA";         want "A packed file cut short is refused" 400 '"error":"pack"'
+printf '%s' '{"app":"qriousart","kind":"paper","v":1,"id":"ppub9","w":4,"h":3,"frames":["x"],"log":[{"k":"s"}]}' | gzip -c > "$HERE/paper.gz"
+pk "post-put&on=timeline" "$HERE/paper.gz" "$JA";       want "A packed paper piece is still refused" 400 '"error":"drawing"'
+doc dzipL 'Packed locker test' 3 > "$HERE/zl.json"; gzip -c "$HERE/zl.json" > "$HERE/zl.gz"
+pk locker-put "$HERE/zl.gz" "$JL";                    want "A sketchbook keeps a packed drawing in its locker" 200 '"id":"dzipL"'
+check "The locker keeps it unpacked, exactly as it was" 'tail -n +2 "$(BOOK)/dzipL.php" | cmp -s - "$HERE/zl.json"'
+back '{"id":"dzipL"}' "$JL";                            want "It comes back down as it was" 200 '"title":"Packed locker test"'
+ask locker-take '{"id":"dzipL"}' "$JL";                 want "And is taken out again" 200 '"ok":true'
+ask post-take '{"id":"dzip1"}' "$JA";                   want "The packed public drawing is taken down again" 200 '"ok":true'
 
 echo "== AJ chooses what is public: taking a drawing down"
 post "$(doc dpub2 'Second test' 5)" "timeline,feed&day=2026-12-02" "$JA"; want "A second drawing goes on the timeline and the feed at once" 200 '"id":"dpub2","file":"shelf_dpub2.json","title":"Second test","day":"2026-12-02","on":{"timeline":true,"feed":true}'

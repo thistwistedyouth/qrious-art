@@ -164,6 +164,14 @@ if [ -f public/api/aj.php ]; then
     || say "A file name on the shelf must be made by the server from the drawing's id (public/api/aj.php): ask Clive first."
 fi
 
+# Packed drawings (15 Dec 2026, Clive: "Yes, go live with packing"): a packed drawing is unpacked a little at a
+# time and stopped at the same limit as an unpacked one.
+if [ -f public/api/aj.php ]; then
+  grep -A20 '^function sentDrawing' public/api/aj.php | grep -q "if (strlen(\$raw) > \$max) out(413" && grep -A20 '^function sentDrawing' public/api/aj.php | grep -q 'inflate_add' \
+    && ok "A packed drawing stops at the agreed limit when it is unpacked." \
+    || say "The unpacking of a drawing changed (public/api/aj.php): ask Clive first."
+fi
+
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
 found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'locker-book*' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "The server's own sign-in files are not in the project." || say "These belong to the server only and must not be in the project: $found"

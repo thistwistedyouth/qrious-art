@@ -49,7 +49,8 @@
     roll: true,     // My timeline: Save to camera roll, through the device's own share sheet, where the device has one (8 Dec 2026)
     books: true,    // a second sketchbook on this device, kept apart from the first, with its switch in Settings (8 Dec 2026)
     quick: true,    // speed: a replay keeps places to jump back to, and a published drawing's small picture is kept on the device (8 Dec 2026)
-    post: true      // AJ chooses what is public: the two switches on My timeline and the list on her sign-in page, for AJ signed in (8 Dec 2026, docs/ideas/aj-public.md)
+    post: true,     // AJ chooses what is public: the two switches on My timeline and the list on her sign-in page, for AJ signed in (8 Dec 2026, docs/ideas/aj-public.md)
+    pack: true      // a drawing is sent to the server packed small with gzip, and unpacked there (15 Dec 2026, Clive: "Yes, go live with packing")
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 

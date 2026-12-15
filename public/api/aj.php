@@ -98,6 +98,9 @@
  *                            and where it shows (on: {timeline, feed}). Nothing else is kept.
  *   shelf/retired/           a drawing taken down is moved here, not wiped. Its name ends .php and its first
  *                            line shows nothing, so nobody can open it from a browser and it can never run.
+ * ADDED 15 Dec 2026 (Clive: "Yes, go live with packing"): a drawing (locker-put, post-put) may come packed with
+ *   gzip (X-QA-Pack: gzip): unpacked here, stopping at the same limit as an unpacked one, then looked over the
+ *   same way. What is kept is always the unpacked drawing.
  * NOTHING POSTED CAN EVER RUN: every file name is made here from the drawing's id (letters, numbers, dash,
  * underscore), and the shelf's own rule (shelf/.htaccess) hands out lists, pieces and small pictures only.
  * No new cookie, and nothing about any visitor.
@@ -499,11 +502,32 @@ function lockerDrawing(string $raw): ?array
 }
 
 // The body of a question that carries a drawing (locker-put, post-put): read whole, refused if it is too big.
-function sentDrawing(int $max): string
+function sentBody(int $max): string
 {
     if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $max) out(413, ['error' => 'big', 'max' => $max]);
     $raw = (string) file_get_contents('php://input', false, null, 0, $max + 1);
     if (strlen($raw) > $max) out(413, ['error' => 'big', 'max' => $max]);
+    return $raw;
+}
+
+// A drawing (locker-put, post-put). Since 15 Dec 2026 (Clive: "Yes, go live with packing") the page may send it
+// packed small with gzip, marked X-QA-Pack: gzip. It is unpacked here with a hard stop at $max, so a small packed
+// file can never unpack into something huge, then looked over exactly as an unpacked one is. It is kept unpacked.
+function sentDrawing(int $max): string
+{
+    if (($_SERVER['HTTP_X_QA_PACK'] ?? '') !== 'gzip') return sentBody($max);
+    if (!function_exists('inflate_init')) out(415, ['error' => 'pack']);
+    $packed = sentBody($max);
+    $z = @inflate_init(ZLIB_ENCODING_GZIP);
+    $raw = '';
+    // A little at a time (4 KB in can come out as 4 MB at most), so the stop comes before the memory runs out.
+    for ($at = 0, $n = strlen($packed); $at < $n && $z; $at += 4096) {
+        $part = @inflate_add($z, substr($packed, $at, 4096), $at + 4096 >= $n ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
+        if (!is_string($part)) out(400, ['error' => 'pack']);
+        $raw .= $part;
+        if (strlen($raw) > $max) out(413, ['error' => 'big', 'max' => $max]);
+    }
+    if (!$z || $raw === '' || inflate_get_status($z) !== ZLIB_STREAM_END) out(400, ['error' => 'pack']);
     return $raw;
 }
 

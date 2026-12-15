@@ -77,11 +77,13 @@
     return stateP;
   }
 
-  function ask(action, body) {
+  // type: a file sent as it is (a packed drawing), with that type. Otherwise body is sent as JSON.
+  function ask(action, body, type) {
+    var h = { "Content-Type": type || "application/json", "X-QriousArt": "1" };
+    if (type === GZ) { h["Content-Type"] = "application/octet-stream"; h["X-QA-Pack"] = "gzip"; }
     return fetch(API + "?a=" + action, {
       method: "POST", credentials: "same-origin", cache: "no-store",
-      headers: { "Content-Type": "application/json", "X-QriousArt": "1" },
-      body: JSON.stringify(body || {})
+      headers: h, body: type ? body : JSON.stringify(body || {})
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return j; });
     }, function () { return { status: 0, error: "offline" }; }).then(function (j) {
@@ -91,6 +93,29 @@
       if (j.signedIn) { remember(); mountButton(); }
       paintButton();
       return j;
+    });
+  }
+
+  // ---------- a drawing sent packed small (15 Dec 2026, Clive: "Yes, go live with packing"; the switch `pack`) ----------
+  // A drawing is mostly numbers, so gzip packs it 3 to 5 times smaller, and it goes as a file. That also gets it
+  // past the host's guard, which turns away big JSON (tried live on 15 Dec 2026). The server unpacks it with a hard
+  // stop at the same limit and looks it over as before. Where the browser cannot pack (no CompressionStream), or
+  // the server cannot unpack (415), it goes unpacked, as it always did.
+  var GZ = "gzip";
+  function pack(json) {
+    if (!QA.isOn("pack") || !window.CompressionStream || !window.Response) return Promise.resolve(null);
+    try {
+      return new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).blob().catch(function () { return null; });
+    } catch (e) { return Promise.resolve(null); }
+  }
+  // Sends one drawing. Too big a drawing (unpacked) is turned away here, before anything is sent.
+  function sendDoc(action, doc, max) {
+    var json;
+    try { json = JSON.stringify(doc); } catch (e) { return Promise.resolve({ ok: false, status: 400, error: "drawing" }); }
+    if (new Blob([json]).size > max) return Promise.resolve({ ok: false, status: 413, error: "big" });
+    return pack(json).then(function (z) {
+      if (!z) return ask(action, json, "application/json");
+      return ask(action, z, GZ).then(function (j) { return j.status === 415 ? ask(action, json, "application/json") : j; });
     });
   }
 
@@ -144,10 +169,7 @@
   }
   // Sends one drawing to the locker. Too big a drawing is turned away here, before anything is sent.
   function lockerPut(doc) {
-    var size;
-    try { size = new Blob([JSON.stringify(doc)]).size; } catch (e) { return Promise.resolve({ ok: false, status: 400, error: "drawing" }); }
-    if (size > LOCKER_ONE) return Promise.resolve({ ok: false, status: 413, error: "big" });
-    return ask("locker-put", doc).then(boxNorm);
+    return sendDoc("locker-put", doc, LOCKER_ONE).then(boxNorm);
   }
 
   // ---------- AJ chooses what is public (8 Dec 2026, behind the switch `post`) ----------
@@ -176,13 +198,11 @@
   // Puts one drawing on show. on is {timeline, feed}; day is the day it was drawn, as the page shows it.
   // Too big a drawing is turned away here, before anything is sent.
   function postPut(doc, on, day) {
-    var size, where = [];
+    var where = [];
     if (on && on.timeline) where.push("timeline");
     if (on && on.feed) where.push("feed");
     if (!where.length) return Promise.resolve({ ok: false, status: 400, error: "on" });
-    try { size = new Blob([JSON.stringify(doc)]).size; } catch (e) { return Promise.resolve({ ok: false, status: 400, error: "drawing" }); }
-    if (size > POST_ONE) return Promise.resolve({ ok: false, status: 413, error: "big" });
-    return ask("post-put&on=" + where.join(",") + (/^\d{4}-\d{2}-\d{2}$/.test(day || "") ? "&day=" + day : ""), doc).then(postNorm);
+    return sendDoc("post-put&on=" + where.join(",") + (/^\d{4}-\d{2}-\d{2}$/.test(day || "") ? "&day=" + day : ""), doc, POST_ONE).then(postNorm);
   }
 
   // ---------- the button in the header ----------
