@@ -3,7 +3,7 @@
 # that start "post"): every door and every refusal, asked straight of the server code.
 # ON THIS COMPUTER ONLY. It never touches the live site: the address below is this computer's own.
 # First start the site with PHP's own server, from the project folder:
-#     php -S 127.0.0.1:${QA_PORT:-8791} -t public
+#     php -d memory_limit=1024M -S 127.0.0.1:${QA_PORT:-8791} -t public   (1024M as on the live server, so the 40 MB stop is tried)
 # then, in another window:
 #     bash tools/locker-test.sh
 # The passwords and invite words are made up by chance on each run, held in memory and never printed or kept.
@@ -131,7 +131,7 @@ put "$(doc dtest1 'Test egg' 5)" "$JN";                 want "A visitor cannot p
 put "$(doc dtest1 'Test egg' 5)" "$JA";                 want "AJ's own sign-in is not a locker: it cannot put one either" 401 '"error":"signed-out"'
 put "$(doc dtest1 'Test egg' 5)" "$JL" "X-Nothing: 1";  want "A drawing sent without the site's own header is refused" 403 'forbidden'
 check "Nothing was kept by any of those" '[ -z "$(BOOK)" ]'
-get locker-list "$JL";                                  want "A signed-in sketchbook starts with an empty locker and is told the limits" 200 '"items":[],"bytes":0,"max":{"one":10485760,"count":5000,"total":10737418240}'
+get locker-list "$JL";                                  want "A signed-in sketchbook starts with an empty locker and is told the limits" 200 '"items":[],"bytes":0,"max":{"one":10485760,"count":5000,"total":10737418240,"unpacked":'
 put "$(doc dtest1 'Test egg' 5)" "$JL";                 want "A signed-in sketchbook keeps a studio drawing" 200 '"id":"dtest1","title":"Test egg","updated":5,"strokes":1'
 check "The answer is the card only, never the drawing" '! echo "$RES" | grep -q "\"log\""'
 check "It is kept in the private folder, exactly as sent" 'tail -n +2 "$(BOOK)/dtest1.php" | cmp -s - "$HERE/put.json"'
@@ -247,7 +247,7 @@ echo "== AJ chooses what is public: a drawing goes up"
 post "$(doc dpub1 'Test egg' 5)" "timeline&day=2026-12-01" "$JA"; want "AJ, signed in, puts a studio drawing on her timeline" 200 '"id":"dpub1","file":"shelf_dpub1.json","title":"Test egg","day":"2026-12-01","on":{"timeline":true,"feed":false}'
 cp "$HERE/post.json" "$HERE/pub1.json"
 check "The answer is the card only, never the drawing" '! echo "$RES" | grep -q "\"log\""'
-check "The answer names the limits: 10 MB a drawing, 200 drawings" 'echo "$RES" | grep -qF "\"max\":{\"one\":10485760,\"count\":200}"'
+check "The answer names the limits: 10 MB a drawing, 200 drawings" 'echo "$RES" | grep -qF "\"max\":{\"one\":10485760,\"count\":200,\"unpacked\":"'
 check "No cookie came with it" '! grep -qi "^set-cookie:" "$HERE/post-hdr.txt"'
 check "The public copy is exactly as it was sent, under a name the server chose" 'cmp -s "$SHELF/art/shelf_dpub1.json" "$HERE/pub1.json"'
 check "The shelf holds the list, that one drawing and nothing else" '[ "$(find "$SHELF" -type f ! -name .htaccess | wc -l | tr -d " ")" = "2" ]'
@@ -293,7 +293,20 @@ pk "post-put&on=timeline&day=2026-12-03&took=61000&levels=1&steps=0&created=1" "
 check "It is kept unpacked, exactly as it was before packing" 'cmp -s "$SHELF/art/shelf_dzip1.json" "$HERE/z1.json"'
 check "The list carries the facts the page sent, as whole numbers" 'grep -q "\"took\": 61000" "$SHELF/index.json" && grep -q "\"levels\": 1" "$SHELF/index.json"'
 gzip -9 -n -c "$HERE/big.json" > "$HERE/big.gz"
-pk "post-put&on=timeline" "$HERE/big.gz" "$JA";         want "A packed drawing that unpacks to over 10 MB is refused" 413 '"error":"big"'
+# Since 15 Dec 2026 the limit counts what is sent: 10 MB packed, unpacking to 40 MB at most where the server has the
+# memory (512 MB or more), otherwise 10 MB. Start the test server with -d memory_limit=1024M to try the 40 MB stop.
+get locker-list "$JL"; TOPU="$(echo "$RES" | grep -oE '"unpacked":[0-9]+' | head -1 | cut -d: -f2)"
+check "The answer names the unpacked limit, 40 MB or 10 MB by the server's memory ($TOPU)" '[ "$TOPU" = "41943040" ] || [ "$TOPU" = "10485760" ]'
+if [ "$TOPU" = "41943040" ]; then
+  pk "post-put&on=timeline" "$HERE/big.gz" "$JA";       want "A drawing of over 10 MB unpacked but small packed now goes on show" 200 '"id":"dbig"'
+  ask post-take '{"id":"dbig"}' "$JA";                  want "and comes down again" 200 '"ok":true'
+  php -r '$n=str_repeat("10,10,128,0,0,", 3100000); echo "{\"app\":\"qriousart\",\"id\":\"dhuge\",\"w\":1600,\"h\":1200,\"log\":[{\"k\":\"s\",\"p\":[".$n."1]}]}";' | gzip -c > "$HERE/huge.gz"
+  pk locker-put "$HERE/huge.gz" "$JL";                  want "A packed drawing that unpacks to over 40 MB is refused" 413 '"error":"big"'
+else
+  pk "post-put&on=timeline" "$HERE/big.gz" "$JA";       want "On a server with little memory, a packed drawing over 10 MB unpacked is refused" 413 '"error":"big"'
+fi
+head -c 11000000 /dev/urandom | gzip -c > "$HERE/fat.gz"
+pk locker-put "$HERE/fat.gz" "$JL";                    want "A packed file over 10 MB is refused before it is unpacked" 413 '"error":"big"'
 php -r 'mt_srand(7); $s=[]; for($i=0;$i<7400;$i++){$p=[]; for($j=0;$j<60;$j++){array_push($p,round(400+mt_rand(0,8000)/10,1),round(300+mt_rand(0,6000)/10,1),0.53,$j*16);} $s[]=["k"=>"s","t"=>"pencil","c"=>"#2b2b33","s"=>4,"p"=>$p];} echo json_encode(["app"=>"qriousart","v"=>1,"id"=>"dnear","title"=>"Nearly ten","w"=>1600,"h"=>1200,"created"=>1,"updated"=>1,"log"=>$s]);' > "$HERE/near.json"
 gzip -c "$HERE/near.json" > "$HERE/near.gz"
 check "(The nearly-10 MB test drawing is between 9 and 10 MB)" '[ "$(wc -c < "$HERE/near.json")" -gt 9437184 ] && [ "$(wc -c < "$HERE/near.json")" -lt 10485760 ]'
@@ -301,7 +314,7 @@ pk locker-put "$HERE/near.gz" "$JL";                  want "A drawing of nearly 
 check "and is kept exactly as it was" 'tail -n +2 "$(BOOK)/dnear.php" | cmp -s - "$HERE/near.json"'
 ask locker-take '{"id":"dnear"}' "$JL";                 want "And is taken out again" 200 '"ok":true'
 head -c 300000000 /dev/zero | gzip -9 -n -c > "$HERE/bomb.gz"
-pk "post-put&on=timeline" "$HERE/bomb.gz" "$JA";        want "A tiny packed file that would unpack to 300 MB is stopped at 10 MB" 413 '"error":"big"'
+pk "post-put&on=timeline" "$HERE/bomb.gz" "$JA";        want "A tiny packed file that would unpack to 300 MB is stopped at the unpacked limit" 413 '"error":"big"'
 printf 'this is not gzip' > "$HERE/junk.gz"
 pk "post-put&on=timeline" "$HERE/junk.gz" "$JA";        want "A file that is not really packed is refused" 400 '"error":"pack"'
 head -c 2000 "$HERE/z1.gz" | head -c 40 > "$HERE/cut.gz"
@@ -366,6 +379,61 @@ check "A retired copy can never run: its first line stops the server reading any
 ask post-take '{"id":"dpub1"}' "$JA";                   want "Taking down what is not up changes nothing" 200 '"items":[]'
 get locker-list "$JL";                                  want "The sketchbook's locker was not touched by any of it" 200 '"name":"Robin Red"'
 check "A visitor still has no cookie after all of that" '! grep -q qa_ "$JN" 2>/dev/null'
+
+echo "== her friends ask AJ to show a drawing (15 Dec 2026): AJ decides"
+KEYOF() { echo "$RES" | grep -oE '"key":"w[a-f0-9]{20}"' | head -1 | cut -d'"' -f4; }
+ask locker-in "{\"name\":\"Wren\",\"password\":\"$PW\"}" "$JW";  want "The friend, Wren, signs in to their sketchbook" 200 '"name":"Wren"'
+doc dfr1 'Wren asks' 9 > "$HERE/fr1.json"; gzip -c "$HERE/fr1.json" > "$HERE/fr1.gz"
+get friend-list "$JN";                                  want "A visitor is told nothing about friends" 401 '"error":"signed-out"'
+pk friend-ask "$HERE/fr1.gz" "$JN";                     want "A visitor cannot ask" 401 '"error":"signed-out"'
+pk "friend-ask&took=5000&levels=1&steps=0&created=1" "$HERE/fr1.gz" "$JW"; want "A friend asks AJ to show one drawing" 200 '"wait":["dfr1"]'
+check "It waits in the private folder, not on the shelf" '[ -n "$(ls "$PRIV"/friend-wait/w*.php 2>/dev/null)" ] && ! grep -q dfr1 "$SHELF/index.json" 2>/dev/null'
+check "A waiting drawing can never run: its first line stops the server" 'head -1 "$(ls "$PRIV"/friend-wait/w*.php | head -1)" | grep -q "http_response_code(404); exit; __halt_compiler();"'
+get friend-list "$JW";                                  want "The friend sees it waiting" 200 '"wait":["dfr1"]'
+check "A friend is not told what AJ has waiting" '! echo "$RES" | grep -q "\"key\""'
+get friend-list "$JL";                                  want "Another sketchbook does not see it" 200 '"wait":[]'
+get friend-list "$JA";                                  want "AJ sees it waiting, with the friend's sketchbook name" 200 '"name":"Wren","title":"Wren asks"'
+KEY="$(KEYOF)"
+check "AJ is not told which folder it came from" '! echo "$RES" | grep -q "locker-book" && [ -n "$KEY" ]'
+ask friend-get "{\"key\":\"$KEY\"}" "$JW";              want "A friend cannot fetch a waiting drawing" 401 '"error":"signed-out"'
+ask friend-yes "{\"key\":\"$KEY\"}" "$JW";              want "A friend cannot say yes" 401 '"error":"signed-out"'
+ask friend-yes "{\"key\":\"$KEY\"}" "$JN";              want "A visitor cannot say yes" 401 '"error":"signed-out"'
+ask friend-get '{"key":"../lockers"}' "$JA";            want "A made-up key is refused" 404 '"error":"gone"'
+ask friend-get "{\"key\":\"$KEY\"}" "$JA";              want "AJ looks at it" 200 '"title":"Wren asks"'
+ask friend-yes "{\"key\":\"$KEY\"}" "$JA";              want "AJ shows it" 200 '"id":"dfr1"'
+check "On the main gallery only, never AJ's own timeline, by Wren" 'grep -A12 "\"file\": \"shelf_dfr1.json\"" "$SHELF/index.json" | tr -d " \n" | grep -q "\"on\":{\"timeline\":false,\"feed\":true}" && grep -A12 "\"file\": \"shelf_dfr1.json\"" "$SHELF/index.json" | grep -q "\"by\": \"Wren\""'
+check "It is public exactly as the friend sent it, and no longer waiting" 'cmp -s "$SHELF/art/shelf_dfr1.json" "$HERE/fr1.json" && [ -z "$(ls "$PRIV"/friend-wait/w*.php 2>/dev/null)" ]'
+get friend-list "$JW";                                  want "The friend sees it on the gallery" 200 '"shown":["dfr1"]'
+ask friend-take '{"id":"dfr1"}' "$JL";                  want "Another sketchbook cannot take it down" 200 '"shown":[]'
+check "It is still up" 'grep -q shelf_dfr1 "$SHELF/index.json"'
+ask friend-take '{"id":"dfr1"}' "$JW";                  want "The friend takes their own down" 200 '"shown":[]'
+check "Taken down, and moved to the retired folder, not wiped" '! grep -q shelf_dfr1 "$SHELF/index.json" && [ -n "$(GONE dfr1)" ]'
+doc dfr2 'Wren two' 9 | gzip -c > "$HERE/fr2.gz"
+pk friend-ask "$HERE/fr2.gz" "$JW";                     want "The friend asks about a second one" 200 '"wait":["dfr2"]'
+get friend-list "$JA"; KEY="$(KEYOF)"
+ask friend-no "{\"key\":\"$KEY\"}" "$JW";               want "A friend cannot say no either" 401 '"error":"signed-out"'
+ask friend-no "{\"key\":\"$KEY\"}" "$JA";               want "AJ says no thanks" 200 '"wait":[]'
+get friend-list "$JW";                                  want "The friend is told AJ chose not to show it" 200 '"no":["dfr2"]'
+check "Not shown, and kept aside in friend-retired, not wiped" '! grep -q dfr2 "$SHELF/index.json" && [ -n "$(ls "$PRIV"/friend-retired/w*.php 2>/dev/null)" ]'
+doc dfr3 'Wren three' 9 | gzip -c > "$HERE/fr3.gz"
+pk friend-ask "$HERE/fr3.gz" "$JW";                     want "A third one is asked about" 200 '"wait":["dfr3"]'
+ask friend-take '{"id":"dfr3"}' "$JW";                  want "and the friend stops asking" 200 '"wait":[]'
+post "$(doc dpub9 'AJ nine' 5)" "timeline" "$JA";       want "AJ puts her own drawing on show" 200 '"id":"dpub9"'
+doc dpub9 'Not mine' 9 | gzip -c > "$HERE/fr9.gz"
+pk friend-ask "$HERE/fr9.gz" "$JW";                     want "A friend cannot ask over AJ's own drawing" 409 '"error":"taken"'
+ask post-take '{"id":"dpub9"}' "$JA";                   want "AJ takes hers down again" 200 '"ok":true'
+doc dfr4 'Wren four' 9 | gzip -c > "$HERE/fr4.gz"
+pk friend-ask "$HERE/fr4.gz" "$JW"; get friend-list "$JA"; KEY="$(KEYOF)"
+ask friend-yes "{\"key\":\"$KEY\"}" "$JA";              want "AJ shows another" 200 '"by":"Wren"'
+ask post-take '{"id":"dfr4"}' "$JA";                    want "AJ can take a friend's drawing down herself" 200 '"ok":true'
+get friend-list "$JW";                                  want "and the friend sees it is down" 200 '"shown":[]'
+for i in $(seq 1 20); do doc "dmany$i" "Many $i" 9 | gzip -c > "$HERE/m.gz"; pk friend-ask "$HERE/m.gz" "$JW"; done
+want "A friend can have 20 waiting" 200 '"dmany20"'
+doc dmany21 'Many 21' 9 | gzip -c > "$HERE/m.gz"
+pk friend-ask "$HERE/m.gz" "$JW";                       want "but not 21" 409 '"error":"full"'
+for i in $(seq 1 20); do ask friend-take "{\"id\":\"dmany$i\"}" "$JW"; done
+want "and can stop asking about them all" 200 '"wait":[]'
+web index.json;                                         want "The public list is empty again after the friends' tests" 200 '"art": []'
 
 echo "== AJ's own sign-in still works as before"
 get state "$JA";                                        want "AJ's sign-in is still signed in" 200 '"ready":true,"signedIn":true'

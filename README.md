@@ -116,7 +116,9 @@ A forgotten password: in 20i's File Manager, open the folder `qriousart-private`
 
 A login is a sketchbook name and a password. It is there so that, later, a sketchbook can follow its owner from one device to another. Leg 1 (live) signs up, in and out. Leg 2 (live since 8 Dec 2026) lets a signed-in sketchbook keep a copy of a studio drawing on the server: on **My timeline**, press **Keep a copy in my locker**. Since 15 Dec 2026 a copy also goes by itself a little after each studio save, on a device signed in to a sketchbook (the switch `lockerauto`). One drawing can be 10 MB, a locker 5,000 drawings and 10 GB. **Take out of my locker** deletes the server's copy for good; the drawing on the device is not touched. Getting a copy back on another device is leg 3 (live since 8 Dec 2026: on the login page, signed in, press **Bring to this device** beside a drawing; the copy stays in the locker, and a drawing already on the device is never silently replaced). Nobody can make a login without an invite word, and visitors are not offered it.
 
-To give somebody a login (at first, only AJ):
+AJ's friends (since 15 Dec 2026, the switch `friends`): every page has a **Sign in** button. A friend signs up there with an invite word AJ made for them (they need to be 13 or over), and their drawings are theirs: on their device and in their own locker. Under a studio drawing on **My timeline** they can press **Ask AJ to show this**. AJ, signed in, sees **Your friends asked you** at the top of **My timeline**: **Look at it**, then **Show it on the main gallery** or **No thanks**. A shown drawing goes on the front page only, "by" the friend's sketchbook name, and either of them can take it down. To turn it off, set `friends` to `false` in `public/js/core.js` (the button and the asking go; what is already shown stays until taken down).
+
+To give somebody a login (AJ, or one of her friends):
 
 1. Open https://qriousart.com/signin.html and sign in as AJ.
 2. Under **The sketchbook login**, type an invite word (at least 6 letters or numbers) and press **Save the invite word**. Choose it yourself. Never write it in a chat or a file.
@@ -125,7 +127,7 @@ To give somebody a login (at first, only AJ):
 
 **Shut sign-up** on the sign-in page takes an unused word away. Five wrong invite words rest sign-up for 15 minutes; five wrong passwords rest that sketchbook name for 15 minutes.
 
-A forgotten sketchbook password: there is no email, so there is no reset link. While AJ's is the only login, open the folder `qriousart-private` in 20i's File Manager (or `api/private`), delete `lockers.php` and `locker-signins.php`, then set a new invite word and make the login again. The new login starts with an empty locker: the old one's copies stay in a folder whose name starts `locker-book-`, which can be deleted there too. The drawings on the device are not affected.
+A forgotten sketchbook password: there is no email, so there is no reset link. NOW THAT FRIENDS HAVE LOGINS, DO NOT DELETE `lockers.php`: that removes every login. A friend who forgets makes a new login with a new invite word. Before friends had logins, open the folder `qriousart-private` in 20i's File Manager (or `api/private`), delete `lockers.php` and `locker-signins.php`, then set a new invite word and make the login again. The new login starts with an empty locker: the old one's copies stay in a folder whose name starts `locker-book-`, which can be deleted there too. The drawings on the device are not affected.
 
 Where the copies are: in the same private folder, one folder for each login (`locker-book-` then the sketchbook name), one file for each drawing. No browser can open them. Whoever holds the 20i account can.
 

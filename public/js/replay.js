@@ -42,6 +42,12 @@
     doc = d;
     $("rTitle").textContent = d.title || "Untitled drawing";
     $("rBy").textContent = art ? "by AJ" : (d.demo ? "an example made by code" : "");
+    // A friend's drawing that AJ chose to show is by that friend (15 Dec 2026): the shelf's list says whose.
+    if (art && QA.onShelf(art) && QA.shelf) QA.shelf().then(function (j) {
+      (Array.isArray(j.art) ? j.art : []).forEach(function (p) {
+        if (p && p.file === art && typeof p.by === "string" && p.by) $("rBy").textContent = "by " + p.by;
+      });
+    });
     document.title = (d.title || "Replay") + " · QriousArt";
 
     // A drawing with levels to zoom into plays its whole journey. Any other drawing plays as it always has.

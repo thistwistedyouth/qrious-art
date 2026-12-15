@@ -29,6 +29,13 @@
  *   so pages show those and read the strokes only for a replay. QA.aj.post.publish does both, and only the
  *   two taps "Put on my timeline" (js/timeline.js, js/studio.js) call it (tools/check.sh holds that).
  *
+ * Added 15 Dec 2026 (Clive: 20i's memory raised, "just build live is fine"):
+ * - THE LIMIT COUNTS WHAT IS SENT (switch `packlimit`): a packed drawing may be 10 MB packed and unpack to 40 MB
+ *   (the server says which in max.unpacked). sizeOf measures a drawing exactly that way, for the pop-up.
+ * - HER FRIENDS (switch `friends`): a "Sign in" button on every page, to the sketchbook login; and QA.aj.friend,
+ *   with which a friend asks AJ to show a drawing on the main gallery and AJ says yes or no. A friend's drawing is
+ *   sent only by QA.aj.friend.ask, and only the tap "Ask AJ to show this" on "My timeline" calls it.
+ *
  * The button only shows on a device that has opened the sign-in page (signin.html) once. That is not the lock,
  * only tidiness, so visitors are not offered a sign-in that is not for them. The lock is her password,
  * checked on the server.
@@ -98,6 +105,7 @@
       return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return j; });
     }, function () { return { status: 0, error: "offline" }; }).then(function (j) {
       if (j.locker) lockerP = Promise.resolve(lockerNorm(j.locker));
+      learnTop(j);
       if (j.hidden) hiddenP = Promise.resolve(norm(j.hidden));
       if (typeof j.signedIn === "boolean") stateP = Promise.resolve({ ok: true, ready: true, signedIn: j.signedIn });
       if (j.signedIn) { remember(); mountButton(); }
@@ -117,15 +125,51 @@
       return new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).blob().catch(function () { return null; });
     } catch (e) { return Promise.resolve(null); }
   }
-  // Sends one drawing. Too big a drawing (unpacked) is turned away here, before anything is sent.
+  // How big a packed drawing may unpack, as the server last said (max.unpacked): 40 MB on a server with the
+  // memory for it, 10 MB otherwise (15 Dec 2026, the switch `packlimit`).
+  var TOP = "qa-unpacked", ONE_MB10 = 10485760;
+  function unpackTop() {
+    var n = 0;
+    try { n = Number(localStorage.getItem(TOP)) || 0; } catch (e) {}
+    return n >= ONE_MB10 && n <= 41943040 ? n : 41943040;
+  }
+  function learnTop(j) {
+    var m = j && ((j.box && j.box.max) || (j.post && j.post.max) || (j.mine && j.mine.max) || null), n = m ? Number(m.unpacked) : 0;
+    if (n >= ONE_MB10 && n <= 41943040) try { localStorage.setItem(TOP, String(n)); } catch (e) {}
+  }
+  // A drawing measured as the server measures it. sent: what goes (packed if it can be); over / near: past the
+  // limit, or within 80% of it. With the switch `packlimit` off, the unpacked size counts, as before.
+  function measure(json, max) {
+    var u = new Blob([json]).size, on = QA.isOn("packlimit");
+    return (on ? pack(json) : Promise.resolve(null)).then(function (z) {
+      var top = z ? unpackTop() : max, sent = z ? z.size : u;
+      var over = sent > max || u > top;
+      return { json: json, z: z, sent: sent, unpacked: u, max: max, top: top, over: over,
+        near: !over && (sent >= max * 0.8 || u >= top * 0.8) };
+    });
+  }
+  function sizeOf(doc) {
+    var json;
+    try { json = JSON.stringify(doc); } catch (e) { return Promise.resolve(null); }
+    return measure(json, LOCKER_ONE).then(function (m) { delete m.json; delete m.z; return m; });
+  }
+  // Sends one drawing. Too big a drawing is turned away here, before anything is sent.
   function sendDoc(action, doc, max) {
     var json;
     try { json = JSON.stringify(doc); } catch (e) { return Promise.resolve({ ok: false, status: 400, error: "drawing" }); }
-    if (new Blob([json]).size > max) return Promise.resolve({ ok: false, status: 413, error: "big" });
-    return pack(json).then(function (z) {
-      if (!z) return ask(action, json, "application/json");
-      return ask(action, z, GZ).then(function (j) { return j.status === 415 ? ask(action, json, "application/json") : j; });
-    });
+    var BIG = { ok: false, status: 413, error: "big" };
+    if (!QA.isOn("packlimit")) {   // as before: the unpacked size counts
+      if (new Blob([json]).size > max) return Promise.resolve(BIG);
+      return pack(json).then(go);
+    }
+    return measure(json, max).then(function (m) { return m.over ? BIG : go(m.z); });
+    function go(z) {
+      if (!z) return new Blob([json]).size > max ? { ok: false, status: 413, error: "big" } : ask(action, json, "application/json");
+      return ask(action, z, GZ).then(function (j) {
+        if (j.status !== 415) return j;
+        return new Blob([json]).size > max ? { ok: false, status: 413, error: "big" } : ask(action, json, "application/json");
+      });
+    }
   }
 
   // ---------- the sketchbook login, "the locker" (8 Dec 2026, behind the switch `locker`) ----------
@@ -267,7 +311,7 @@
         var on = it.on || {};
         return { id: it.id, file: it.file, title: String(it.title || "Untitled"), day: String(it.day || ""),
           on: { timeline: on.timeline === true, feed: on.feed === true },
-          updated: Number(it.updated) || 0, up: Number(it.up) || 0 };
+          updated: Number(it.updated) || 0, up: Number(it.up) || 0, by: typeof it.by === "string" ? it.by : "" };
       }),
       max: { one: Number(max.one) || POST_ONE, count: Number(max.count) || 0 }
     };
@@ -280,14 +324,17 @@
   }
   // Puts one drawing on show. on is {timeline, feed}; day is the day it was drawn, as the page shows it.
   // Too big a drawing is turned away here, before anything is sent.
+  // The few facts a list shows go with a drawing, so a page need not open it to show them (15 Dec 2026).
+  function factsQ(doc) {
+    var f = QA.journeyFacts ? QA.journeyFacts(doc) : null;
+    return f ? "&took=" + Math.round(f.totalKeep) + "&levels=" + f.levels + "&steps=" + (Array.isArray(doc.steps) ? Math.min(24, doc.steps.length) : 0)
+      + "&created=" + (Math.round(Number(doc.created)) || 0) : "";
+  }
   function postPut(doc, on, day) {
-    var where = [], f = QA.journeyFacts ? QA.journeyFacts(doc) : null, q = "";
+    var where = [], q = factsQ(doc);
     if (on && on.timeline) where.push("timeline");
     if (on && on.feed) where.push("feed");
     if (!where.length) return Promise.resolve({ ok: false, status: 400, error: "on" });
-    // The few facts a list shows go with it, so a page need not open the drawing to show them (15 Dec 2026).
-    if (f) q = "&took=" + Math.round(f.totalKeep) + "&levels=" + f.levels + "&steps=" + (Array.isArray(doc.steps) ? Math.min(24, doc.steps.length) : 0)
-      + "&created=" + (Math.round(Number(doc.created)) || 0);
     return sendDoc("post-put&on=" + where.join(",") + (/^\d{4}-\d{2}-\d{2}$/.test(day || "") ? "&day=" + day : "") + q, doc, POST_ONE).then(postNorm);
   }
 
@@ -335,6 +382,29 @@
     });
   }
 
+  // ---------- her friends ask AJ (15 Dec 2026, the switch `friends`) ----------
+  // A friend (a sketchbook login) asks AJ to show one of their studio drawings on the main gallery. AJ, signed in,
+  // sees what is waiting, looks at each, and says yes or no. Nothing of a friend's is shown until she says yes.
+  function friendNorm(j) {
+    j = j || {};
+    if (j.ok !== true) { j.ok = false; return j; }
+    if (Array.isArray(j.wait)) j.wait = j.wait.filter(function (w) { return w && typeof w.key === "string"; }).map(function (w) {
+      return { key: w.key, name: String(w.name || ""), title: String(w.title || "Untitled"), strokes: Number(w.strokes) || 0,
+        bytes: Number(w.bytes) || 0, sent: Number(w.sent) || 0 };
+    });
+    if (j.mine) {
+      var m = j.mine, ids = function (a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; };
+      j.mine = { wait: ids(m.wait), shown: ids(m.shown), no: ids(m.no), max: m.max || {} };
+    }
+    if (j.post) postNorm(j);
+    return j;
+  }
+  function friendList() {
+    return fetch(API + "?a=friend-list", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; learnTop(j); return friendNorm(j); });
+    }, function () { return { ok: false, status: 0, error: "offline" }; });
+  }
+
   // ---------- the button in the header ----------
   var button = null;
   function paintButton() {
@@ -342,7 +412,7 @@
     state().then(function (s) {
       var on = s.ok && s.signedIn;
       button.classList.toggle("in", on);
-      button.querySelector(".aj-word").textContent = on ? "Hi AJ" : "Sign in";
+      button.querySelector(".aj-word").textContent = on ? "Hi AJ" : QA.isOn("friends") ? "AJ" : "Sign in";
       button.setAttribute("aria-label", on ? "Signed in as AJ. Open your sign-in page" : "AJ, sign in");
     });
   }
@@ -358,6 +428,25 @@
     paintButton();
   }
   document.addEventListener("DOMContentLoaded", mountButton);
+
+  // The sketchbook login's button, on every page (15 Dec 2026, Clive: "Can we have a login button"; the switch
+  // `friends`). Signed in, it shows the sketchbook's name. The server is asked only on a device that has signed in
+  // to a sketchbook before; for everyone else it is a plain link.
+  function mountLockerButton() {
+    if (!QA.isOn || !QA.isOn("friends") || !QA.isOn("locker")) return;
+    var head = document.querySelector(".site-head .wrap");
+    if (!head || head.querySelector(".lk-btn")) return;
+    var word = QA.el("span", { class: "aj-word", text: "Sign in" });
+    var b = QA.el("a", { class: "aj-btn lk-btn", href: "locker.html", "aria-label": "Sign in to your sketchbook" }, [word]);
+    head.insertBefore(b, head.querySelector(".aj-btn") || head.querySelector("details.settings"));
+    if (lockerRemembered()) lockerState().then(function (s) {
+      if (!s.ok || !s.signedIn) return;
+      word.textContent = s.name;
+      b.classList.add("in");
+      b.setAttribute("aria-label", "Signed in as " + s.name + ". Open your sketchbook login");
+    });
+  }
+  document.addEventListener("DOMContentLoaded", mountLockerButton);
 
   QA.aj = {
     autoKeep: autoKeep,   // the studio calls this each time it saves (the locker kept up to date, above)
@@ -393,7 +482,18 @@
       list: postList,
       publish: postPublish,
       mark: function (id, timeline, feed) { return ask("post-mark", { id: id, timeline: !!timeline, feed: !!feed }).then(postNorm); },
-      take: function (id) { return ask("post-take", { id: id }).then(postNorm); }
+      take: function (id) { return ask("post-take", { id: id }).then(postNorm); },
+      pics: postPics   // a friend's drawing AJ said yes to gets its pictures this way (js/timeline.js only)
+    },
+    sizeOf: sizeOf,    // a drawing measured as the server measures it (js/slim.js, js/studio.js)
+    // Her friends (the switch `friends`). ask: a friend's own drawing, by their tap only. The rest are AJ's.
+    friend: {
+      list: friendList,
+      ask: function (doc) { return sendDoc("friend-ask" + factsQ(doc), doc, POST_ONE).then(friendNorm); },
+      take: function (id) { return ask("friend-take", { id: id }).then(friendNorm); },
+      get: function (key) { return ask("friend-get", { key: key }); },
+      yes: function (key) { return ask("friend-yes", { key: key }).then(friendNorm); },
+      no: function (key) { return ask("friend-no", { key: key }).then(friendNorm); }
     }
   };
 })();

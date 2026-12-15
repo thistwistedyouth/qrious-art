@@ -52,6 +52,16 @@
     if (pub) pub.items.forEach(function (it) { isPub[it.id] = it; });
   }
   function canPost(e) { return !!(PO && pub && ajIn && who === "mine" && e.local && !e.snap && e.kind === "studio"); }
+  // Her friends (15 Dec 2026, the switch `friends`). frMine: a friend's own drawings by state; frWait: what AJ has waiting.
+  var FR = QA.aj && !second && QA.isOn("friends") && QA.isOn("locker") ? QA.aj.friend : null;
+  var frMine = null, frWait = null;
+  function setFriend(r) {
+    if (!r || !r.ok) return;
+    if (r.mine) frMine = r.mine;
+    if (r.wait) frWait = r.wait;
+    if (r.post) setPub(r.post);
+  }
+  function canAsk(e) { return !!(FR && frMine && !ajIn && who === "mine" && e.local && !e.snap && e.kind === "studio"); }
   var onDevice = {};            // the studio drawings on this device, by id (for Edit on AJ's timeline)
   var picking = false, ticked = {}, tickEls = {}, shownNow = [];   // Choose: the ticked pieces, by kind:id
   function keyOf(e) { return e.kind + ":" + e.local; }
@@ -233,6 +243,7 @@
       shownNow.forEach(function (e) { here[keyOf(e)] = true; });
       Object.keys(ticked).forEach(function (k) { if (!here[k]) delete ticked[k]; });
     }
+    if (FR && ajIn && who === "mine" && !picking) friendsBox(list);
     if (!entries.length) {
       list.appendChild(QA.el("p", { class: "empty", text: who === "aj"
         ? "AJ's first pieces are on their way. Every one she finishes, in the studio or on paper, will be kept here in order. The old ones stay too."
@@ -286,6 +297,7 @@
       var up = canPost(e) ? isPub[e.local] : null, stale = !!(up && e.updated > up.updated);
       var choose = picking && e.local;
       if (canPost(e) && !picking) body.appendChild(postRow(e, up, stale));
+      if (canAsk(e) && !picking) body.appendChild(askRow(e));
       var acts = picking ? null : actsFor(e);
       if (acts) body.appendChild(acts);
       if (up) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag pub", text: stale ? "Public: an older copy" : "Public" }));
@@ -674,6 +686,131 @@
     offline: "Not copied to your locker yet: the site couldn't be reached. It will try again by itself.",
     other: "Not copied to your locker yet: the site said no. It will try again by itself."
   };
+  // ---------- her friends ask AJ (15 Dec 2026, the switch `friends`) ----------
+  // A friend, signed in to their sketchbook: under each of their studio drawings, "Ask AJ to show this". Nothing of
+  // theirs is public until AJ says yes. AJ, signed in: at the top of My timeline, what her friends asked her.
+  function friendTrouble(r) {
+    if (r.status === 401) return "You're signed out of your sketchbook. Sign in again with the Sign in button at the top.";
+    if (tooBig(r)) return "This drawing is too big to send. The most is 10 MB.";
+    if (r.error === "full") return "You have " + ((frMine && frMine.max && frMine.max.wait) || 20) + " drawings waiting for AJ already. Wait until she has looked at those.";
+    if (r.error === "busy") return "AJ has a lot waiting just now. Try again in a few days.";
+    if (r.error === "taken") return "That drawing can't be sent. Make a copy of it with Duplicate, and send the copy.";
+    if (r.error === "gone") return "That one isn't waiting any more.";
+    if (r.status === 0) return "The site can't be reached. Check the internet and try again.";
+    return "That didn't work (the site answered " + r.status + "). Try again in a moment.";
+  }
+  function askRow(e) {
+    var id = e.local, row = QA.el("div", { class: "tl-pub tl-ask" }), m = frMine;
+    var shown = m.shown.indexOf(id) >= 0, wait = m.wait.indexOf(id) >= 0, no = m.no.indexOf(id) >= 0;
+    var name = box && box.name ? box.name : "your sketchbook name";
+    function btn(word, cls, job) {
+      var b = QA.el("button", { class: "btn small" + (cls ? " " + cls : ""), type: "button", text: word });
+      b.addEventListener("click", function () { b.disabled = true; job(b); });
+      return b;
+    }
+    function after(b, word, good) {
+      return function (r) {
+        if (r.ok) { setFriend(r); QA.toast(good); refresh(); return; }
+        b.disabled = false; b.textContent = word;
+        QA.toast(friendTrouble(r));
+        if (tooBig(r)) slimOpen(e);
+      };
+    }
+    if (shown) {
+      row.appendChild(QA.el("span", { class: "tag pub", text: "On the main gallery" }));
+      row.appendChild(btn("Take it down", "", function (b) {
+        FR.take(id).then(after(b, "Take it down", "Taken down. Only you can see it now."));
+      }));
+    } else if (wait) {
+      row.appendChild(QA.el("span", { class: "soft", text: "Waiting for AJ to look at it." }));
+      row.appendChild(btn("Stop asking", "", function (b) {
+        FR.take(id).then(after(b, "Stop asking", "AJ won't be asked about this one now."));
+      }));
+    } else {
+      if (no) row.appendChild(QA.el("span", { class: "soft", text: "AJ chose not to show this one. It's still yours." }));
+      var word = no ? "Ask AJ again" : "Ask AJ to show this";
+      row.appendChild(btn(word, no ? "" : "primary", function (b) {
+        b.textContent = "Sending";
+        QA.store.get(id).then(function (doc) {
+          return QA.isDoc(doc) ? FR.ask(doc) : { status: 400, error: "drawing" };
+        }, function () { return { status: 400, error: "drawing" }; }).then(after(b, word, "Sent to AJ. She'll decide whether it goes on the main gallery, with your name, " + name + "."));
+      }));
+      row.appendChild(QA.el("span", { class: "soft facts", text: "If AJ says yes, everyone can see it on the main gallery, with your sketchbook name, " + name + "." }));
+    }
+    return row;
+  }
+  // AJ's box: what her friends asked her, each looked at before she says yes or no, and her friends' drawings on show.
+  function friendsBox(list) {
+    var waiting = frWait || [], up = pub ? pub.items.filter(function (it) { return it.by; }) : [];
+    if (!waiting.length && !up.length) return;
+    var sec = QA.el("section", { class: "tl-friends", "aria-label": "Your friends' drawings" });
+    if (waiting.length) {
+      sec.appendChild(QA.el("h2", { text: "Your friends asked you (" + waiting.length + ")" }));
+      sec.appendChild(QA.el("p", { class: "soft", text: "Each friend asked you to show one of their drawings on the main gallery. Look at it first. Show it and everyone can see it, with the friend's sketchbook name. No thanks, and it stays theirs. Nothing of theirs is public until you say yes." }));
+      waiting.forEach(function (w) { sec.appendChild(waitCard(w)); });
+    }
+    if (up.length) {
+      sec.appendChild(QA.el("h2", { text: "Your friends' drawings on the main gallery (" + up.length + ")" }));
+      up.forEach(function (it) {
+        var take = QA.el("button", { class: "btn small", type: "button", text: "Take it down" });
+        take.addEventListener("click", function () {
+          take.disabled = true;
+          PO.take(it.id).then(function (r) {
+            if (r.ok) { setPub(r.post); cache.aj = null; QA.shelfAgain(); QA.toast("Taken down. It's off the main gallery."); refresh(); return; }
+            take.disabled = false; QA.toast(postTrouble(r));
+          });
+        });
+        sec.appendChild(QA.el("div", { class: "tl-fr" }, [
+          QA.el("div", { class: "tl-frbody" }, [QA.el("strong", { text: it.title }), QA.el("span", { class: "soft", text: " by " + it.by })]), take
+        ]));
+      });
+    }
+    list.appendChild(sec);
+  }
+  function waitCard(w) {
+    var pic = QA.el("div", { class: "tl-frpic" }), doc = null;
+    var look = QA.el("button", { class: "btn small primary", type: "button", text: "Look at it" });
+    var yes = QA.el("button", { class: "btn small primary", type: "button", text: "Show it on the main gallery", hidden: true });
+    var no = QA.el("button", { class: "btn small", type: "button", text: "No thanks", hidden: true });
+    var when = "";
+    try { when = new Date(w.sent * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" }); } catch (e) {}
+    look.addEventListener("click", function () {
+      look.disabled = true; look.textContent = "Fetching";
+      FR.get(w.key).then(function (r) {
+        if (!r.ok || !QA.isDoc(r.doc)) { look.disabled = false; look.textContent = "Look at it"; QA.toast(friendTrouble(r)); return; }
+        doc = r.doc; look.textContent = "Drawing it";
+        var draw = QA.slim && QA.slim.picture ? QA.slim.picture(doc, 320) : Promise.reject(new Error("none"));
+        draw.then(function (c) { pic.textContent = ""; pic.appendChild(c); }, function () { pic.textContent = "The picture couldn't be drawn here."; })
+          .then(function () { look.hidden = true; yes.hidden = false; no.hidden = false; });
+      });
+    });
+    yes.addEventListener("click", function () {
+      yes.disabled = no.disabled = true; yes.textContent = "Putting it up";
+      FR.yes(w.key).then(function (r) {
+        if (!r.ok) { yes.disabled = no.disabled = false; yes.textContent = "Show it on the main gallery"; QA.toast(r.status === 409 && r.error === "full" ? "There are 200 public drawings already. Take one down first." : friendTrouble(r)); return; }
+        setFriend(r); cache.aj = null; QA.shelfAgain();
+        // Its pictures follow, as for her own, so the front page shows the picture without drawing every stroke.
+        var pics = QA.isOn("pics") && QA.renderFinal && doc ? PO.pics(doc).then(function (p) { if (p.ok) setPub(p.post); }, function () {}) : Promise.resolve();
+        pics.then(function () { QA.toast("It's on the main gallery now, by " + w.name + "."); refresh(); });
+      });
+    });
+    no.addEventListener("click", function () {
+      yes.disabled = no.disabled = true;
+      FR.no(w.key).then(function (r) {
+        if (!r.ok) { yes.disabled = no.disabled = false; QA.toast(friendTrouble(r)); return; }
+        setFriend(r); QA.toast("Not shown. It stays " + w.name + "'s."); refresh();
+      });
+    });
+    return QA.el("div", { class: "tl-fr" }, [
+      pic,
+      QA.el("div", { class: "tl-frbody" }, [
+        QA.el("strong", { text: w.title }),
+        QA.el("p", { class: "soft", text: "From " + w.name + (when ? ", " + when : "") + ". " + w.strokes + " strokes." }),
+        QA.el("p", { class: "tl-acts" }, [look, yes, " ", no])
+      ])
+    ]);
+  }
+
   // ---------- too big: a smaller copy (15 Dec 2026, the switch `slim`, js/slim.js) ----------
   var SLIM = QA.isOn("slim") && QA.slim ? QA.slim : null;
   function slimOpen(e) {
@@ -829,6 +966,8 @@
     if (ajIn && PO) return PO.list().then(function (r) { setPub(r.ok ? r.post : null); });
   }));
   if (LK && LK.remembered()) asks.push(LK.box().then(function (r) { setBox(r.ok ? r.box : null); }));
+  // Her friends: asked only on a device that has signed in as AJ or to a sketchbook before.
+  if (FR && ((AJ && AJ.remembered()) || (LK && LK.remembered()))) asks.push(FR.list().then(setFriend));
   Promise.all(asks).then(refresh, refresh);
   // Coming back from the studio with the Back button: show the list as it is now.
   window.addEventListener("pageshow", function (ev) { if (ev.persisted) refresh(); });

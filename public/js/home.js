@@ -63,6 +63,9 @@
   // ---------- AJ's pieces (the art folder) ----------
   var pieces = [], cache = {}, hero = null, heroIndex = 0, heroTimer = 0;
 
+  // A friend's drawing that AJ chose to show carries the friend's sketchbook name (15 Dec 2026). Every other is AJ's.
+  function byOf(piece) { return piece && typeof piece.by === "string" && piece.by ? piece.by : "AJ"; }
+
   function getDoc(piece) {
     if (piece.demo) return Promise.resolve(cache.demo || (cache.demo = QA.demoDoc()));
     if (cache[piece.file]) return Promise.resolve(cache[piece.file]);
@@ -77,7 +80,7 @@
     getDoc(piece).then(function (d) {
       if (hero) hero.destroy();
       $("heroTitle").textContent = piece.title || d.title || "Untitled";
-      $("heroBy").textContent = piece.demo ? "An example made by code. AJ's first piece will go here." : "by AJ" + (piece.date ? ", " + piece.date : "");
+      $("heroBy").textContent = piece.demo ? "An example made by code. AJ's first piece will go here." : "by " + byOf(piece) + (piece.date ? ", " + piece.date : "");
       $("heroLink").href = piece.demo ? "replay.html" : "replay.html?art=" + encodeURIComponent(piece.file);
       var tl = QA.journeyFacts(d);   // a zoom drawing plays its whole journey here
       hero = QA.replayer(d, $("heroCanvas"), {
@@ -121,7 +124,7 @@
         QA.el("a", { class: "thumb", href: "replay.html?art=" + encodeURIComponent(piece.file), "aria-label": "Watch " + (piece.title || "this drawing") + " being drawn" }, [c]),
         QA.el("div", { class: "meta" }, [
           QA.el("div", { class: "name", text: piece.title || "Untitled" }),
-          QA.el("div", { class: "when", text: piece.date || "" })
+          QA.el("div", { class: "when", text: (piece.by ? "by " + byOf(piece) + (piece.date ? ", " : "") : "") + (piece.date || "") })
         ])
       ]);
       box.appendChild(card);

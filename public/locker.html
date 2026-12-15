@@ -55,14 +55,14 @@
 
     <form id="paneJoin" hidden novalidate>
       <h1>Make a sketchbook login</h1>
-      <p class="soft">You need the invite word you were given. No email, nothing else about you.</p>
+      <p class="soft">You need the invite word you were given, and you need to be 13 or over. No email, nothing else about you.</p>
       <label class="aj-field" for="joinInvite">Invite word
         <span class="aj-pw"><input id="joinInvite" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60" required></span>
       </label>
       <label class="aj-field" for="joinName">Sketchbook name
         <span class="aj-pw"><input id="joinName" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" required></span>
       </label>
-      <p class="soft aj-hint">2 to 24 letters, numbers, spaces or dashes. Make one up: not your full name.</p>
+      <p class="soft aj-hint">2 to 24 letters, numbers, spaces or dashes. Make one up: not your full name. If AJ shows one of your drawings on the main gallery, this name goes with it.</p>
       <label class="aj-field" for="joinPw">Password
         <span class="aj-pw"><input id="joinPw" type="password" autocomplete="new-password" minlength="8" maxlength="200" required>
         <button class="btn small aj-show" type="button" data-for="joinPw">Show</button></span>
@@ -82,7 +82,7 @@
       <p class="soft">You're signed in to your sketchbook on this device.</p>
       <p class="soft" id="keepOff">For now your drawings still live on each device, as before. Soon this login will carry your sketchbook from one device to another.</p>
       <div id="keepOn" hidden>
-        <p class="soft">Your drawings live on this device, as before. On <strong>My timeline</strong>, each studio drawing has a button, <strong>Keep a copy in my locker</strong>. Nothing goes there unless you press it, and only this login can reach it. <span id="backOff">Getting a copy back on another device comes next.</span><span id="backOn" hidden>To get a drawing onto another device, sign in here on that device and press <strong>Bring to this device</strong>. The copy stays in your locker too.</span></p>
+        <p class="soft">Your drawings live on this device, as before. On <strong>My timeline</strong>, a copy of each studio drawing goes to your locker by itself a little after the studio saves it, or when you press <strong>Keep a copy in my locker</strong>. Only this login can reach it. To show a drawing to everyone, press <strong>Ask AJ to show this</strong> under it: AJ decides. <span id="backOff">Getting a copy back on another device comes next.</span><span id="backOn" hidden>To get a drawing onto another device, sign in here on that device and press <strong>Bring to this device</strong>. The copy stays in your locker too.</span></p>
         <p class="soft" id="boxCount"></p>
         <ul class="lk-list" id="boxList"></ul>
       </div>
@@ -101,7 +101,7 @@
   </section>
 
   <footer class="foot">
-    <p>You don't need a login to use QriousArt. Everyone can draw, replay and keep their work on their own device with no account at all.</p>
+    <p>With a login, your drawings are copied to your own locker, which only you can see, and you can ask AJ to show one on the main gallery. You don't need a login to use QriousArt. Everyone can draw, replay and keep their work on their own device with no account at all.</p>
   </footer>
 </main>
 

@@ -1147,8 +1147,9 @@
   if (!QA.isOn("saveas")) { $("saveCloseBtn").hidden = true; $("saveCopyBtn").hidden = true; }
 
   // ---------- near the 10 MB limit (15 Dec 2026, the switch `slim`, js/slim.js) ----------
-  // After a save, at most every 15 seconds, the drawing is measured the way the locker measures it. At 80% of the
-  // limit the pop-up comes once, and once more if it goes over. "Make a smaller copy" in More opens it any time.
+  // After a save, at most every 15 seconds, the drawing is measured the way the locker measures it (packed, since
+  // the switch `packlimit`). At 80% of the limit the pop-up comes once, and once more if it goes over. A drawing
+  // under 8 MB unpacked is under every limit, so only a bigger one is packed to measure it. "Make a smaller copy" in More opens it any time.
   var SLIM = QA.isOn("slim") && QA.slim ? QA.slim : null, slimAt = 0;
   function slimOpen() {
     if (RR) rrStop();
@@ -1163,13 +1164,16 @@
   function slimCheck() {
     if (!SLIM || !root || root.snapOf || RR || Date.now() - slimAt < 15000 || document.querySelector("dialog[open]")) return;
     slimAt = Date.now();
-    var n = SLIM.bytes(root), max = SLIM.limit(), was = "", key = "qa-slim-told:" + root.id;
-    if (n < max * SLIM.NEAR) return;
-    try { was = sessionStorage.getItem(key) || ""; } catch (e) {}
-    var now = n > max ? "over" : "near";
-    if (was === now || was === "over") return;
-    try { sessionStorage.setItem(key, now); } catch (e) {}
-    slimOpen();
+    var key = "qa-slim-told:" + root.id, id = root.id;
+    if (SLIM.bytes(root) < SLIM.limit() * SLIM.NEAR) return;
+    SLIM.measure(root).then(function (m) {
+      if (!root || root.id !== id || !(m.over || m.near) || RR || document.querySelector("dialog[open]")) return;
+      var was = "", now = m.over ? "over" : "near";
+      try { was = sessionStorage.getItem(key) || ""; } catch (e) {}
+      if (was === now || was === "over") return;
+      try { sessionStorage.setItem(key, now); } catch (e) {}
+      slimOpen();
+    });
   }
   if (SLIM) $("slimBtn").addEventListener("click", function () {
     $("moreMenu").hidden = true;

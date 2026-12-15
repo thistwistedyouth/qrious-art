@@ -100,10 +100,14 @@ if [ -f public/api/aj.php ]; then
   # The sketchbook login (8 Dec 2026) has a second cookie. Both are set in the one place, so both keep those rules.
   [ "$(grep -c 'setcookie(' public/api/aj.php)" = "1" ] && ok "Every cookie is set in the one place that keeps those rules." || say "public/api/aj.php must set cookies in one place only (the function sendCookie)."
 fi
-# The sketchbook login is by invite only and is not offered to visitors: no page but AJ's sign-in page links to it.
-# Offering it to everyone is Clive's decision, not a session's.
-found="$(grep -lE "[\"'=]locker\.html" public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/signin\.html$' -e '^public/locker\.html$' | tr '\n' ' ')"
-[ -z "$found" ] && ok "The sketchbook login is not offered to visitors." || say "A link to locker.html is in: $found That needs Clive's yes first."
+# The sketchbook login is by invite only. Until 15 Dec 2026 no page but AJ's sign-in page linked to it. Then Clive
+# asked "Can we have a login button" for her friends: one button, made in public/js/aj.js (mountLockerButton,
+# behind the switch `friends`), links to it from every page. No other page or script may. Signing up still needs
+# an invite word that AJ gives.
+found="$(grep -lE "[\"'=]locker\.html" public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/signin\.html$' -e '^public/locker\.html$' -e '^public/js/aj\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && [ "$(grep -cE "[\"'=]locker\.html" public/js/aj.js)" = "1" ] && grep -A4 '^  function mountLockerButton' public/js/aj.js | grep -q 'QA.isOn("friends")' \
+  && ok "The sketchbook login is linked only from AJ's sign-in page and the one Sign in button (switch friends)." \
+  || say "A link to locker.html is in: $found (or public/js/aj.js links to it more than once, or not behind the switch friends). That needs Clive's yes first."
 found="$(scan -il 'api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis|api\.mistral\.ai|openrouter\.ai|api\.replicate\.com|api-inference\.huggingface' public tools .github 2>/dev/null | grep -v '^tools/check.sh$' | tr '\n' ' ')"
 [ -z "$found" ] && ok "No AI is called." || say "An AI service is called in: $found"
 found="$(scan -il 'checkout|stripe|paypal|pay now|add to (cart|basket)|card number' public 2>/dev/null | tr '\n' ' ')"
@@ -142,8 +146,11 @@ if [ -f public/api/aj.php ]; then
   # (8 Dec 2026, the run aj-public, written in docs/ideas/aj-public.md first: the count of places that read a file
   # went from 4 to 5. The fifth is postRead, which reads the shelf's own public files and is held to the shelf's
   # folder here. It cannot reach a locker.)
+  # (15 Dec 2026, her friends, Clive: "aj would be the one that decides": the count went from 5 to 6, and lockerBook()
+  # from 5 to 8. The sixth reader is friendRaw, held to friend-wait/ below, and only AJ's sign-in reaches it. The
+  # three new lockerBook() are friend-list, friend-ask and friend-take, each for the signed-in sketchbook's own.)
   [ "$(grep -c "^    case 'locker-get':" public/api/aj.php)" = "1" ] && ! grep -qE "locker-(read|fetch|down)" public/api/aj.php public/js/*.js \
-    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "5" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "5" ] \
+    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "6" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "8" ] \
     && grep -A4 '^function postRead' public/api/aj.php | grep -q "postDir() . '/' . \$name" && ! grep -qE 'postRead\([^)]*(privateDir|locker)' public/api/aj.php \
     && ok "One question hands a locker drawing back, and only to the sketchbook signed in on that device." \
     || say "The way a drawing is read back out of a locker has changed (public/api/aj.php). It is one question, locker-get, for the signed-in sketchbook's own folder: ask Clive first."
@@ -179,15 +186,35 @@ fi
 # unpacked a little at a time and stopped at the same limit as an unpacked one, and a public picture is a real
 # JPEG of a set size (512 KB and 128 KB at most).
 if [ -f public/api/aj.php ]; then
-  grep -A20 '^function sentDrawing' public/api/aj.php | grep -q "if (strlen(\$raw) > \$max) out(413" && grep -A20 '^function sentDrawing' public/api/aj.php | grep -q 'lockerDrawing\|inflate_add' \
+  grep -A20 '^function sentDrawing' public/api/aj.php | grep -q "if (strlen(\$raw) > \$top) out(413" && grep -A20 '^function sentDrawing' public/api/aj.php | grep -q '\$packed = sentBody(\$max)' \
+    && grep -q '^const UNPACKED_MAX = 41943040;' public/api/aj.php && grep -A9 '^function unpackMax' public/api/aj.php | grep -q 'return \$n >= 536870912 ? UNPACKED_MAX : LOCKER_ONE;' && grep -A20 '^function sentDrawing' public/api/aj.php | grep -q 'lockerDrawing\|inflate_add' \
     && grep -q '^const POST_PIC = 524288;' public/api/aj.php && grep -q '^const POST_SMALL = 131072;' public/api/aj.php \
     && grep -A12 "^    case 'post-pic':" public/api/aj.php | grep -q 'postJpeg(\$raw' \
     && ok "A packed drawing stops at the agreed limit when unpacked, and a public picture must be a real JPEG within its limits." \
     || say "The unpacking of a drawing or the check of a public picture changed (public/api/aj.php): ask Clive first."
 fi
 
+# Her friends (15 Dec 2026, Clive: "aj would be the one that decides if an image they make can be shown on the main
+# gallery"). Only AJ's sign-in looks at, shows or turns down what a friend asked; a friend asks and takes back only
+# their own, found from their sign-in; a waiting drawing is read from friend-wait/ only; a friend's drawing goes on
+# the main gallery only, never AJ's own timeline; and only the tap on My timeline sends one.
+if [ -f public/api/aj.php ]; then
+  [ "$(grep -A1 -E "^    case 'friend-(get|yes|no)':" public/api/aj.php | grep -c "if (!signedIn()) out(401")" = "3" ] \
+    && [ "$(grep -A2 -E "^    case 'friend-(ask|take)':" public/api/aj.php | grep -c "if (\$book === '') out(401")" = "2" ] \
+    && grep -A6 "^    case 'friend-ask':" public/api/aj.php | grep -q 'lockerDrawing(\$raw)' \
+    && grep -A3 '^function friendRaw' public/api/aj.php | grep -q "privateDir() . '/friend-wait/' . \$key . '.php'" \
+    && grep -A30 "^    case 'friend-yes':" public/api/aj.php | grep -q "'on' => \['timeline' => false, 'feed' => true\]" \
+    && grep -q "^const FRIEND_WAIT = 20;" public/api/aj.php && grep -q "^const FRIEND_ALL = 200;" public/api/aj.php \
+    && ok "Only AJ decides what a friend's drawing does; a friend reaches only their own; shown on the main gallery only." \
+    || say "A friend question in public/api/aj.php changed who may ask it, where it reads, or where a drawing shows: ask Clive first."
+fi
+found="$(grep -lE 'friend-ask|friend\.ask|FR\.ask|post\.pics|PO\.pics' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && [ "$(grep -c 'FR\.ask(' public/js/timeline.js)" = "1" ] && [ "$(grep -c 'PO\.pics(' public/js/timeline.js)" = "1" ] \
+  && ok "A friend's drawing is sent to AJ from one tap only, and gets its pictures from AJ's yes only." \
+  || say "A friend's drawing is sent, or given pictures, from: $found Only the taps on My timeline may (FR.ask and PO.pics once each)."
+
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
-found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'locker-book*' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
+found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'locker-book*' -o -path 'public/api/friend-*' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "The server's own sign-in files are not in the project." || say "These belong to the server only and must not be in the project: $found"
 if [ -f public/api/aj.php ]; then
   if command -v php >/dev/null 2>&1; then

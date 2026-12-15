@@ -60,7 +60,10 @@
     bin: true,      // Delete on My timeline moves a piece to a recycle bin on this device, to restore or empty (15 Dec 2026)
     saveas: true,   // the studio's More: "Save and close" and "Save as a copy" (15 Dec 2026)
     // 15 Dec 2026, Clive: "Yes, go live with side/slim-drawings":
-    slim: true      // near the 10 MB limit: a pop-up with a slider that makes a smaller copy (js/slim.js)
+    slim: true,     // near the 10 MB limit: a pop-up with a slider that makes a smaller copy (js/slim.js)
+    // 15 Dec 2026, Clive: "just build live is fine":
+    packlimit: true, // the 10 MB limit counts a drawing packed, as it is sent; it may unpack to 40 MB (js/aj.js)
+    friends: true   // a Sign in button on every page; friends ask AJ to show a drawing, and AJ decides (js/aj.js, js/timeline.js)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 

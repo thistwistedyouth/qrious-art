@@ -110,6 +110,32 @@
  * NOTHING POSTED CAN EVER RUN: every file name is made here from the drawing's id (letters, numbers, dash,
  * underscore), and the shelf's own rule (shelf/.htaccess) hands out lists, pieces and small pictures only.
  * No new cookie, and nothing about any visitor.
+ *
+ *
+ * ADDED 15 Dec 2026 (Clive: 20i set PHP's memory to 1024 MB, "just build live is fine"):
+ * THE LIMIT COUNTS WHAT IS SENT. A packed drawing may be 10 MB packed (POST_ONE, LOCKER_ONE), and it may unpack to
+ * 40 MB at most (UNPACKED_MAX), stopped as it unpacks. Checking a drawing takes about 7 to 8 times its size in
+ * memory, so on a server with under 512 MB the unpacked stop stays at 10 MB (unpackMax). An unpacked drawing is
+ * still 10 MB at most. The answers name both (max.one and max.unpacked), so the page measures the same way.
+ *
+ * HER FRIENDS (15 Dec 2026, Clive: "aj would be the one that decides if an image they make can be shown on the
+ * main gallery otherwise they are just saving it for themselves to see"). A friend has a sketchbook login, made
+ * with an invite word AJ gives them (above). What they draw is theirs: on their device and in their own locker.
+ * They can ask AJ to show one drawing on the main gallery; nothing of theirs is shown until AJ says yes.
+ * Every name here starts with friend.
+ *   GET  ?a=friend-list   AJ's sign-in: the drawings waiting (cards only). A sketchbook: which of its own are
+ *                         waiting, on show, or were not chosen.
+ *   POST ?a=friend-ask    a sketchbook asks AJ to show one studio drawing: the body is the drawing (as locker-put)
+ *   POST ?a=friend-get    AJ's sign-in only: one waiting drawing, to look at it: {key}
+ *   POST ?a=friend-yes    AJ's sign-in only: show it on the main gallery (the front page only, never AJ's own
+ *                         timeline), with the friend's sketchbook name as "by": {key}. Its pictures follow by
+ *                         post-pic, sent from AJ's page as for her own.
+ *   POST ?a=friend-no     AJ's sign-in only: not this one: {key}. The drawing is moved to friend-retired/.
+ *   POST ?a=friend-take   a sketchbook: stop asking about one of its own, or take its own down from the gallery: {id}
+ * A friend can only ever touch their own: the folder comes from their sign-in, never from the question. AJ can
+ * take any drawing down with post-take, as before. 20 drawings waiting per friend, 200 from all friends.
+ * Waiting drawings are kept in the private folder, friend-wait/, each in KEY.php with the first line that shows
+ * nothing; the key is made here from the sketchbook and the drawing's id.
  */
 declare(strict_types=1);
 
@@ -126,6 +152,9 @@ const LOCKER_TOTAL = 10737418240; // one locker in all: 10 GB
 const LOCKER_TEXT = 2000;      // the longest piece of text inside a drawing (a title or a caption is far shorter)
 const POST_ONE = 10485760;     // the biggest drawing AJ can put on show: 10 MB
 const POST_COUNT = 200;        // public drawings on the shelf at most
+const UNPACKED_MAX = 41943040; // a packed drawing unpacks to 40 MB at most (15 Dec 2026, 20i's memory raised to 1024 MB)
+const FRIEND_WAIT = 20;        // drawings one friend may have waiting for AJ
+const FRIEND_ALL = 200;        // waiting from all friends together
 const POST_PLACES = ['timeline', 'feed'];   // where a public drawing can show: AJ's timeline, the front page
 const POST_PIC = 524288;       // a public drawing's finished picture (a JPEG about 800 across): 512 KB at most
 const POST_SMALL = 131072;     // and its small picture (360 across): 128 KB at most
@@ -478,7 +507,7 @@ function lockerBox(string $book): array
     }
     usort($items, function ($a, $b) { return $b['sent'] <=> $a['sent']; });
     return ['name' => lockerOwner(), 'items' => $items, 'bytes' => lockerBytes($index),
-        'max' => ['one' => LOCKER_ONE, 'count' => LOCKER_COUNT, 'total' => LOCKER_TOTAL]];
+        'max' => ['one' => LOCKER_ONE, 'count' => LOCKER_COUNT, 'total' => LOCKER_TOTAL, 'unpacked' => unpackMax()]];
 }
 
 // Is this a studio drawing, and nothing else? Its card if so, null if not.
@@ -534,6 +563,17 @@ function sentBody(int $max): string
     return $raw;
 }
 
+// How big a packed drawing may unpack: 40 MB where the server has 512 MB of memory or more, otherwise 10 MB.
+function unpackMax(): int
+{
+    $m = trim((string) ini_get('memory_limit'));
+    if ($m === '-1') return UNPACKED_MAX;
+    $n = (int) $m;
+    $u = strtolower(substr($m, -1));
+    if ($u === 'g') $n *= 1073741824; elseif ($u === 'm') $n *= 1048576; elseif ($u === 'k') $n *= 1024;
+    return $n >= 536870912 ? UNPACKED_MAX : LOCKER_ONE;
+}
+
 // A drawing (locker-put, post-put). Since 15 Dec 2026 (Clive chose "Both") the page may send it packed small
 // with gzip, marked X-QA-Pack: gzip. It is unpacked here with a hard stop at $max, so a small packed file can
 // never unpack into something huge, then looked over exactly as an unpacked one is. It is kept unpacked.
@@ -541,7 +581,8 @@ function sentDrawing(int $max): string
 {
     if (($_SERVER['HTTP_X_QA_PACK'] ?? '') !== 'gzip') return sentBody($max);
     if (!function_exists('inflate_init')) out(415, ['error' => 'pack']);
-    $packed = sentBody($max);
+    $packed = sentBody($max);   // what is sent counts: 10 MB packed
+    $top = unpackMax();         // and what it unpacks to has its own hard stop
     $z = @inflate_init(ZLIB_ENCODING_GZIP);
     $raw = '';
     // A little at a time (4 KB in can come out as 4 MB at most), so the stop comes before the memory runs out.
@@ -549,7 +590,7 @@ function sentDrawing(int $max): string
         $part = @inflate_add($z, substr($packed, $at, 4096), $at + 4096 >= $n ? ZLIB_FINISH : ZLIB_SYNC_FLUSH);
         if (!is_string($part)) out(400, ['error' => 'pack']);
         $raw .= $part;
-        if (strlen($raw) > $max) out(413, ['error' => 'big', 'max' => $max]);
+        if (strlen($raw) > $top) out(413, ['error' => 'big', 'max' => $max, 'unpacked' => $top]);
     }
     if (!$z || $raw === '' || inflate_get_status($z) !== ZLIB_STREAM_END) out(400, ['error' => 'pack']);
     return $raw;
@@ -608,6 +649,8 @@ function postIndex(): array
             if (isset($p[$k]) && is_string($p[$k]) && preg_match('/^shelf_' . preg_quote($m[1], '/') . '_[a-z0-9]{1,20}' . $end . '\.jpg$/', $p[$k])) $line[$k] = $p[$k];
         }
         $line += postFacts($p);
+        // A friend's drawing that AJ chose to show carries its sketchbook name (15 Dec 2026).
+        if (isset($p['by']) && is_string($p['by']) && lockerName($p['by']) === $p['by']) $line['by'] = $p['by'];
         $out[$m[1]] = $line;
     }
     return $out;
@@ -668,9 +711,9 @@ function postBox(array $index): array
         $file = postDir() . '/art/' . $p['file'];
         $items[] = ['id' => (string) $id, 'file' => $p['file'], 'title' => $p['title'], 'day' => $p['day'], 'on' => $p['on'],
             'updated' => (is_int($u) || is_float($u)) && $u > 0 && $u < 9e15 ? (int) $u : 0,
-            'up' => is_file($file) ? (int) @filemtime($file) : 0];
+            'up' => is_file($file) ? (int) @filemtime($file) : 0] + (isset($p['by']) ? ['by' => $p['by']] : []);
     }
-    return ['items' => $items, 'max' => ['one' => POST_ONE, 'count' => POST_COUNT]];
+    return ['items' => $items, 'max' => ['one' => POST_ONE, 'count' => POST_COUNT, 'unpacked' => unpackMax()]];
 }
 
 // Takes one drawing down: a copy goes to shelf/retired/ first (retire, do not delete), then it leaves the
@@ -699,6 +742,82 @@ function postTake(array &$index, string $id): void
     }
 }
 
+// ---------------------------------------------------------------- her friends ask AJ (15 Dec 2026)
+// Every name here starts with friend. A friend's own folder and key always come from their sign-in (lockerBook),
+// never from the question.
+function friendKey(string $book, string $id): string
+{
+    return 'w' . substr(hash('sha256', $book . '/' . $id), 0, 20);
+}
+
+function friendKeyFrom($k): string
+{
+    return is_string($k) && preg_match('/^w[a-f0-9]{20}$/', $k) ? $k : '';
+}
+
+function friendIndex(): array
+{
+    $all = readData('friend-wait/index', []);
+    $out = [];
+    foreach (is_array($all) ? $all : [] as $key => $c) {
+        if (friendKeyFrom((string) $key) !== '' && is_array($c) && isset($c['book'], $c['id'], $c['name']) && is_string($c['book'])
+            && is_string($c['id']) && lockerId($c['id']) !== '' && is_string($c['name'])) $out[(string) $key] = $c;
+    }
+    return $out;
+}
+
+function friendSave(array $index): void
+{
+    $dir = privateDir() . '/friend-wait';
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true)) out(500, ['error' => 'store']);
+    writeData('friend-wait/index', $index);
+}
+
+// A waiting drawing, as it was sent, or '' if it is not there.
+function friendRaw(string $key): string
+{
+    $file = privateDir() . '/friend-wait/' . $key . '.php';
+    if (!is_file($file)) return '';
+    $raw = (string) @file_get_contents($file);
+    $at = strpos($raw, "\n");
+    return $at === false ? '' : substr($raw, $at + 1);
+}
+
+// Retire, do not delete: a drawing AJ said no to, or one its friend stopped asking about, is moved aside.
+function friendRetire(string $key): void
+{
+    $dir = privateDir() . '/friend-retired';
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true)) out(500, ['error' => 'store']);
+    $file = privateDir() . '/friend-wait/' . $key . '.php';
+    if (is_file($file) && !@rename($file, $dir . '/' . $key . '_' . time() . '.php')) out(500, ['error' => 'store']);
+}
+
+// What AJ sees waiting: the cards only, newest first. Never which folder a drawing came from.
+function friendWaitCards(array $index): array
+{
+    $out = [];
+    foreach ($index as $key => $c) {
+        $out[] = ['key' => (string) $key, 'name' => $c['name'], 'title' => (string) ($c['title'] ?? ''), 'strokes' => (int) ($c['strokes'] ?? 0),
+            'bytes' => (int) ($c['bytes'] ?? 0), 'sent' => (int) ($c['sent'] ?? 0)];
+    }
+    usort($out, function ($a, $b) { return $b['sent'] <=> $a['sent']; });
+    return $out;
+}
+
+// What a friend is told about their own drawings: which are waiting, on the gallery, or were not chosen.
+function friendMine(string $book): array
+{
+    $wait = [];
+    foreach (friendIndex() as $c) if ($c['book'] === $book) $wait[] = $c['id'];
+    $shown = [];
+    $pidx = postIndex();
+    foreach (readData('friend-shown', []) as $id => $b) if ($b === $book && isset($pidx[(string) $id])) $shown[] = (string) $id;
+    $said = readData('friend-said', []);
+    $no = is_array($said) && isset($said[$book]) && is_array($said[$book]) ? array_map('strval', array_keys($said[$book])) : [];
+    return ['wait' => $wait, 'shown' => $shown, 'no' => array_values(array_diff($no, $wait, $shown)),
+        'max' => ['one' => POST_ONE, 'unpacked' => unpackMax(), 'wait' => FRIEND_WAIT]];
+}
+
 // ---------------------------------------------------------------- the questions
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
@@ -719,6 +838,14 @@ if ($method === 'GET' || $method === 'HEAD') {
         if (!signedIn()) out(401, ['error' => 'signed-out']);
         out(200, ['ok' => true, 'post' => postBox(postIndex())]);
     }
+    if ($a === 'friend-list') {
+        $r = ['ok' => true];
+        if (signedIn()) $r['wait'] = friendWaitCards(friendIndex());
+        $book = lockerBook();
+        if ($book !== '') $r['mine'] = friendMine($book);
+        if (count($r) === 1) out(401, ['error' => 'signed-out']);
+        out(200, $r);
+    }
     if ($a === 'state') out(200, ['ok' => true, 'ready' => hasPassword(), 'signedIn' => signedIn(), 'hidden' => hiddenList()]);
     out(404, ['error' => 'unknown']);
 }
@@ -734,7 +861,7 @@ if ($origin !== '') {
 }
 
 // Every question but two is a few words. The two that carry a drawing (locker-put, post-put) read it themselves, further down.
-$in = in_array($a, ['locker-put', 'post-put', 'post-pic'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
+$in = in_array($a, ['locker-put', 'post-put', 'post-pic', 'friend-ask'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
 if (!is_array($in)) $in = [];
 
 // One change at a time.
@@ -1015,5 +1142,118 @@ switch ($a) {
         $index = postIndex();
         postTake($index, $id);
         out(200, ['ok' => true, 'post' => postBox($index)]);
+
+    // ------------------------------------------------------------ her friends ask AJ (15 Dec 2026)
+    case 'friend-ask':
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        $raw = sentDrawing(POST_ONE);
+        $card = lockerDrawing($raw);
+        if ($card === null) out(400, ['error' => 'drawing']);
+        $id = $card['id'];
+        $index = friendIndex();
+        $key = friendKey($book, $id);
+        if (!isset($index[$key])) {
+            $mine = 0;
+            foreach ($index as $c) if ($c['book'] === $book) $mine++;
+            if ($mine >= FRIEND_WAIT) out(409, ['error' => 'full', 'max' => FRIEND_WAIT]);
+            if (count($index) >= FRIEND_ALL) out(409, ['error' => 'busy']);
+        }
+        // A drawing already on the gallery that is not this friend's own cannot be asked over.
+        $shown = readData('friend-shown', []);
+        if (isset(postIndex()[$id]) && ($shown[$id] ?? '') !== $book) out(409, ['error' => 'taken']);
+        friendSave($index);
+        $file = privateDir() . '/friend-wait/' . $key . '.php';
+        if (!putFile($file, "<?php http_response_code(404); exit; __halt_compiler(); ?>\n" . $raw)) out(500, ['error' => 'store']);
+        @chmod($file, 0600);
+        $index[$key] = ['book' => $book, 'id' => $id, 'name' => lockerOwner(), 'title' => $card['title'], 'strokes' => $card['strokes'],
+            'w' => $card['w'], 'h' => $card['h'], 'bytes' => strlen($raw), 'sent' => time()]
+            + postFacts(array_intersect_key($_GET, ['took' => 1, 'levels' => 1, 'steps' => 1, 'created' => 1]));
+        friendSave($index);
+        $said = readData('friend-said', []);
+        if (is_array($said) && isset($said[$book][$id])) { unset($said[$book][$id]); writeData('friend-said', $said); }
+        out(200, ['ok' => true, 'mine' => friendMine($book)]);
+
+    case 'friend-get':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $key = friendKeyFrom($in['key'] ?? null);
+        $index = friendIndex();
+        if ($key === '' || !isset($index[$key])) out(404, ['error' => 'gone']);
+        $doc = friendRaw($key);
+        $card = $doc === '' ? null : lockerDrawing($doc);
+        if ($card === null || $card['id'] !== $index[$key]['id']) out(500, ['error' => 'store']);
+        http_response_code(200);
+        echo '{"ok":true,"doc":' . $doc . '}';
+        exit;
+
+    case 'friend-yes':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $key = friendKeyFrom($in['key'] ?? null);
+        $index = friendIndex();
+        if ($key === '' || !isset($index[$key])) out(404, ['error' => 'gone']);
+        $c = $index[$key];
+        $raw = friendRaw($key);
+        $card = $raw === '' ? null : lockerDrawing($raw);
+        if ($card === null || $card['id'] !== $c['id']) out(500, ['error' => 'store']);
+        $id = $card['id'];
+        $pidx = postIndex();
+        $shown = readData('friend-shown', []);
+        if (!is_array($shown)) $shown = [];
+        if (isset($pidx[$id]) && ($shown[$id] ?? '') !== $c['book']) out(409, ['error' => 'taken']);
+        if (!isset($pidx[$id]) && count($pidx) >= POST_COUNT) out(409, ['error' => 'full', 'max' => POST_COUNT]);
+        $dir = postDir() . '/art';
+        if (!is_dir($dir) && !@mkdir($dir, 0755, true)) out(500, ['error' => 'store']);
+        $name = 'shelf_' . $id . '.json';
+        if (!putFile($dir . '/' . $name, $raw, '.tmp')) out(500, ['error' => 'store']);
+        // On the main gallery only, never on AJ's own timeline, with the friend's sketchbook name.
+        $line = ['file' => $name, 'title' => $card['title'], 'day' => gmdate('Y-m-d', (int) $c['sent'] ?: time()),
+            'on' => ['timeline' => false, 'feed' => true], 'by' => $c['name']]
+            + postFacts(['strokes' => $card['strokes'], 'w' => $card['w'], 'h' => $card['h']] + $c);
+        if (isset($pidx[$id])) { postPicsGone($pidx[$id]); $pidx[$id] = $line; }
+        else $pidx = [$id => $line] + $pidx;
+        postSave($pidx);
+        $shown[$id] = $c['book'];
+        writeData('friend-shown', $shown);
+        @unlink(privateDir() . '/friend-wait/' . $key . '.php');   // its copy is on the gallery now
+        unset($index[$key]);
+        friendSave($index);
+        out(200, ['ok' => true, 'id' => $id, 'post' => postBox($pidx), 'wait' => friendWaitCards($index)]);
+
+    case 'friend-no':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $key = friendKeyFrom($in['key'] ?? null);
+        $index = friendIndex();
+        if ($key === '' || !isset($index[$key])) out(404, ['error' => 'gone']);
+        $c = $index[$key];
+        friendRetire($key);
+        unset($index[$key]);
+        friendSave($index);
+        $said = readData('friend-said', []);
+        if (!is_array($said)) $said = [];
+        $said[$c['book']][$c['id']] = time();
+        $said[$c['book']] = array_slice($said[$c['book']], -200, null, true);
+        writeData('friend-said', $said);
+        out(200, ['ok' => true, 'wait' => friendWaitCards($index)]);
+
+    case 'friend-take':
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        $id = lockerId($in['id'] ?? null);
+        if ($id === '') out(400, ['error' => 'drawing']);
+        $index = friendIndex();
+        $key = friendKey($book, $id);
+        if (isset($index[$key])) {
+            friendRetire($key);
+            unset($index[$key]);
+            friendSave($index);
+        }
+        $shown = readData('friend-shown', []);
+        if (is_array($shown) && ($shown[$id] ?? '') === $book) {
+            $pidx = postIndex();
+            postTake($pidx, $id);
+            unset($shown[$id]);
+            writeData('friend-shown', $shown);
+        }
+        out(200, ['ok' => true, 'mine' => friendMine($book)]);
 }
 out(404, ['error' => 'unknown']);

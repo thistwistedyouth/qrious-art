@@ -494,3 +494,14 @@ dialog.slim { max-width: 540px; width: calc(100vw - 32px); }
 dialog.slim input[type="range"] { width: 100%; }
 .slim-size { font-weight: 700; margin: 6px 0 10px; }
 .slim-size.over { color: #e0566a; }
+
+/* Her friends (15 Dec 2026, the switch `friends`): the sketchbook Sign in button, and AJ's box of what friends asked */
+.lk-btn { margin-right: 6px; }
+.tl-ask { flex-wrap: wrap; }
+.tl-friends { border: 2px solid var(--accent); border-radius: 14px; padding: 14px; margin: 0 0 22px; background: var(--panel); }
+.tl-friends h2 { font-size: 20px; font-weight: 800; margin: 4px 0 6px; }
+.tl-fr { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }
+.tl-frpic { width: 160px; min-height: 60px; display: flex; align-items: center; justify-content: center; background: var(--bg2); border-radius: 8px; }
+.tl-frpic canvas { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+.tl-frbody { flex: 1 1 200px; }
+.tl-frbody p { margin: 4px 0; }

@@ -2,8 +2,9 @@
  * Clive asked: when a drawing is near the 10 MB limit, a pop-up with a slider; moving it to the left keeps less
  * detail for the replay, and shows the size before she chooses to save.
  *
- * The size shown is the size that counts: the drawing written out as text, exactly as js/aj.js measures it before
- * sending, and as the server measures it after unpacking. It is worked out, not guessed.
+ * The size shown is the size that counts, worked out, not guessed, by js/aj.js (QA.aj.sizeOf) exactly as it
+ * measures before sending: since 15 Dec 2026 (the switch `packlimit`) that is the drawing packed, as it is sent,
+ * 10 MB at most, and it may unpack to 40 MB at most. With that switch off, the unpacked size, 10 MB at most.
  *
  * Saving makes a NEW drawing, "Name (smaller)". The first one is never changed. The copy is an ordinary drawing in
  * the same format as every other (engine.js), so it replays anywhere, today and later.
@@ -163,18 +164,32 @@
     "As it is now."
   ];
 
+  // A drawing measured as js/aj.js measures it before sending, or by its unpacked size where that is not loaded.
+  function measure(doc) {
+    if (QA.aj && QA.aj.sizeOf) return QA.aj.sizeOf(doc).then(function (m) { return m || plain(doc); }, function () { return plain(doc); });
+    return Promise.resolve(plain(doc));
+  }
+  function plain(doc) {
+    var u = bytes(doc), max = limit();
+    return { sent: u, unpacked: u, max: max, top: max, over: u > max, near: u <= max && u >= max * NEAR };
+  }
+
   // The pop-up. doc: the drawing. opts.why: "near", "over" or "ask" (opened from a menu). opts.saved(copy) is
   // called once the copy is saved on this device. Answers nothing; everything happens in the pop-up.
   function open(doc, opts) {
+    return measure(doc).then(function (m0) { build(doc, opts, m0); });
+  }
+  function build(doc, opts, m0) {
     opts = opts || {};
-    var was = bytes(doc), max = limit(), v = LEVELS, want = 0, orig = null, cur = null, copy = doc, size = was;
+    var was = m0.sent, max = m0.max, v = LEVELS, want = 0, orig = null, cur = null, copy = doc, m = m0, sizeAsk = 0;
     var W = Math.min(480, Math.max(240, window.innerWidth - 80));
     var dlg = QA.el("dialog", { class: "slim", "aria-labelledby": "slimH" });
-    var head = was > max ? "This drawing is over the " + mb(max) + " limit"
-      : was >= max * NEAR ? "This drawing is near the " + mb(max) + " limit" : "Make a smaller copy";
-    var why = was > max ? "It can't go to your locker or on show until it is smaller."
-      : was >= max * NEAR ? "Soon it won't fit in your locker or on show."
+    var head = m0.over ? "This drawing is over the " + mb(max) + " limit"
+      : m0.near ? "This drawing is near the " + mb(max) + " limit" : "Make a smaller copy";
+    var why = m0.over ? "It can't go to your locker or on show until it is smaller."
+      : m0.near ? "Soon it won't fit in your locker or on show."
       : "A smaller copy is quicker to send and to replay.";
+    var now = " It is " + mb(was) + " to send now" + (m0.unpacked > m0.top ? " (" + mb(m0.unpacked) + " unpacked, and the most is " + mb(m0.top) + ")" : "") + ".";
     var pic = QA.el("div", { class: "slim-pic" }), note = QA.el("p", { class: "slim-note", role: "status" });
     var hold = QA.el("button", { class: "btn small", type: "button", text: "Hold to see the original" });
     var slider = QA.el("input", { type: "range", min: "0", max: String(LEVELS), step: "1", value: String(LEVELS), id: "slimR",
@@ -184,7 +199,7 @@
     var saveB = QA.el("button", { class: "btn primary", type: "button", text: "Save a smaller copy", disabled: "disabled" });
     var notB = QA.el("button", { class: "btn", type: "button", text: "Not now" });
     [QA.el("h2", { id: "slimH", text: head }),
-      QA.el("p", { class: "soft", text: why + " It is " + mb(was) + " now. Move the slider to the left to keep less detail for the replay. The drawing you have stays exactly as it is: saving makes a new copy." }),
+      QA.el("p", { class: "soft", text: why + now + " Move the slider to the left to keep less detail for the replay. The drawing you have stays exactly as it is: saving makes a new copy." }),
       pic, QA.el("div", { class: "slim-row" }, [note, hold]),
       QA.el("label", { for: "slimR", class: "slim-lab", text: "Detail kept for the replay" }),
       QA.el("div", { class: "slim-ends soft" }, [QA.el("span", { text: "Smaller" }), QA.el("span", { text: "As it is" })]),
@@ -199,8 +214,9 @@
 
     function show(c) { pic.textContent = ""; if (c) pic.appendChild(c); }
     function sayed() {
-      var over = size > max;
-      sizeP.textContent = "Size: " + mb(size) + " of " + mb(max) + (v < LEVELS ? " (" + Math.round(100 - size / was * 100) + "% smaller)" : "") +
+      if (!m) { sizeP.textContent = "Working out the size"; sizeP.classList.remove("over"); return; }
+      var over = m.over;
+      sizeP.textContent = "Size to send: " + mb(m.sent) + " of " + mb(max) + (v < LEVELS ? " (" + Math.max(0, Math.round(100 - m.sent / was * 100)) + "% smaller)" : "") +
         (over ? ". Still too big to send." : ".");
       sizeP.classList.toggle("over", over);
       saveB.disabled = v >= LEVELS;
@@ -217,8 +233,10 @@
       v = Number(slider.value);
       what.textContent = WORDS[v];
       copy = v >= LEVELS ? doc : make(doc, v);
-      size = v >= LEVELS ? was : bytes(copy);
+      var ask = ++sizeAsk;
+      m = v >= LEVELS ? m0 : null;
       sayed();
+      if (v < LEVELS) measure(copy).then(function (r) { if (ask === sizeAsk) { m = r; sayed(); } });
       clearTimeout(timer);
       var mine = ++want;
       note.textContent = "Drawing the picture";
@@ -269,5 +287,5 @@
     });
   }
 
-  QA.slim = { bytes: bytes, make: make, open: open, limit: limit, NEAR: NEAR, LEVELS: LEVELS, _thin: thin, _dropUndone: dropUndone };
+  QA.slim = { bytes: bytes, measure: measure, picture: picture, make: make, open: open, limit: limit, NEAR: NEAR, LEVELS: LEVELS, _thin: thin, _dropUndone: dropUndone };
 })();
