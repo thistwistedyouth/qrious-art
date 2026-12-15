@@ -480,3 +480,17 @@ body.rerunning #guides, body.rerunning #cursor { display: none; }
 .tl-tick { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }
 .tl-tick input { width: 24px; height: 24px; accent-color: var(--accent); }
 .tl-item.is-ticked { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+
+/* Near the 10 MB limit: the smaller-copy pop-up (15 Dec 2026, the switch `slim`, js/slim.js) */
+dialog.slim { max-width: 540px; width: calc(100vw - 32px); }
+.slim-pic { margin: 12px 0 6px; min-height: 120px; background: var(--bg2); border-radius: 10px; display: flex; justify-content: center; }
+.slim-pic canvas { display: block; max-width: 100%; max-height: 30vh; width: auto; height: auto; border-radius: 6px; }
+.slim-row { display: flex; gap: 10px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 6px 0; }
+.slim-note { margin: 0; font-weight: 600; }
+.slim-note.some { color: #e0a23a; }
+.slim-note.lots { color: #e0566a; }
+.slim-lab { display: block; font-weight: 700; margin-top: 12px; }
+.slim-ends { display: flex; justify-content: space-between; font-size: 14px; }
+dialog.slim input[type="range"] { width: 100%; }
+.slim-size { font-weight: 700; margin: 6px 0 10px; }
+.slim-size.over { color: #e0566a; }

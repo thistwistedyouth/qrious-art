@@ -171,7 +171,7 @@
     if (root.snapOf) meta.snapOf = root.snapOf;   // an older version stays marked as one
     var saved = QA.store.save(root, meta);
     saved.then(function () {
-      keepSoon();
+      keepSoon(); slimCheck();
       // The locker kept up to date by itself (js/aj.js): a copy follows a little later, in the background.
       if (QA.aj && !root.snapOf) QA.aj.autoKeep(root.id);
     }, function () {});
@@ -1145,6 +1145,43 @@
     }).catch(function () { QA.toast("The copy couldn't be saved on this device. Try again."); });
   });
   if (!QA.isOn("saveas")) { $("saveCloseBtn").hidden = true; $("saveCopyBtn").hidden = true; }
+
+  // ---------- near the 10 MB limit (15 Dec 2026, the switch `slim`, js/slim.js) ----------
+  // After a save, at most every 15 seconds, the drawing is measured the way the locker measures it. At 80% of the
+  // limit the pop-up comes once, and once more if it goes over. "Make a smaller copy" in More opens it any time.
+  var SLIM = QA.isOn("slim") && QA.slim ? QA.slim : null, slimAt = 0;
+  function slimOpen() {
+    if (RR) rrStop();
+    slimAt = Date.now();
+    save().then(function () {
+      SLIM.open(root, { saved: function (c) {
+        try { sessionStorage.setItem("qa-slimmed", c.title); } catch (e) {}
+        location.replace("studio.html?id=" + encodeURIComponent(c.id));
+      } });
+    });
+  }
+  function slimCheck() {
+    if (!SLIM || !root || root.snapOf || RR || Date.now() - slimAt < 15000 || document.querySelector("dialog[open]")) return;
+    slimAt = Date.now();
+    var n = SLIM.bytes(root), max = SLIM.limit(), was = "", key = "qa-slim-told:" + root.id;
+    if (n < max * SLIM.NEAR) return;
+    try { was = sessionStorage.getItem(key) || ""; } catch (e) {}
+    var now = n > max ? "over" : "near";
+    if (was === now || was === "over") return;
+    try { sessionStorage.setItem(key, now); } catch (e) {}
+    slimOpen();
+  }
+  if (SLIM) $("slimBtn").addEventListener("click", function () {
+    $("moreMenu").hidden = true;
+    if (!root || !root.log.length) { QA.toast("Draw something first."); return; }
+    slimOpen();
+  });
+  else $("slimBtn").hidden = true;
+  (function () {   // the word on the smaller copy's own page
+    var t = null;
+    try { t = sessionStorage.getItem("qa-slimmed"); sessionStorage.removeItem("qa-slimmed"); } catch (e) {}
+    if (t) setTimeout(function () { QA.toast("Saved a smaller copy. You're drawing on \u201c" + t + "\u201d now; the first one is as it was."); }, 600);
+  })();
   (function () {   // the word after Save as a copy, on the copy's own page
     var t = null;
     try { t = sessionStorage.getItem("qa-copied"); sessionStorage.removeItem("qa-copied"); } catch (e) {}

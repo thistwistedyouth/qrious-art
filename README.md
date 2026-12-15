@@ -22,6 +22,7 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `public/paper.html` + `js/paper-desk.js` | The paper desk: a video or photos of a paper drawing become a timelapse with notes and a voice note |
 | `public/paper-replay.html` + `js/paper-replay.js` | Watching a paper piece |
 | `public/timeline.html` + `js/timeline.js` | The timeline: every piece in date order, studio and paper together |
+| `js/slim.js` | Near the 10 MB limit: the pop-up with a slider that makes a smaller copy of a drawing (switch `slim`) |
 | `public/js/paper.js` | What a paper piece is, its player, and saving paper pieces on the device |
 | `public/paper/` | AJ's published paper pieces |
 | `public/doodles.html` + `js/doodle-desk.js` | The doodle desk: draw tiny doodles and keep them on the device |

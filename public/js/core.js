@@ -58,7 +58,9 @@
     rerun: true,    // Replay in the studio, with "Back to drawing"; and Edit always in view on a replay of a drawing on this device
     quickopen: true, // the studio keeps a picture of each layer, so opening a drawing does not redraw every stroke
     bin: true,      // Delete on My timeline moves a piece to a recycle bin on this device, to restore or empty (15 Dec 2026)
-    saveas: true    // the studio's More: "Save and close" and "Save as a copy" (15 Dec 2026)
+    saveas: true,   // the studio's More: "Save and close" and "Save as a copy" (15 Dec 2026)
+    // 15 Dec 2026, on the side line slim-drawings, not live until Clive says "Yes, go live":
+    slim: true      // near the 10 MB limit: a pop-up with a slider that makes a smaller copy (js/slim.js)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 

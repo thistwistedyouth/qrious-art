@@ -296,6 +296,7 @@
       // The locker kept up to date by itself (15 Dec 2026): if a copy did not get there, say why, in words.
       var ak = LK && LK.autoOn() && who === "mine" && e.local && !e.snap && e.kind === "studio" ? LK.autoState(e.local) : null;
       if (ak && !ak.ok && !(kept && kept.updated >= e.updated)) body.appendChild(QA.el("p", { class: "soft facts", role: "status", text: AUTO_WHY[ak.err] || AUTO_WHY[""] }));
+      if (ak && !ak.ok && ak.err === "big" && SLIM) body.appendChild(slimBtn(e));
       var art = QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") + (onPic(e) ? " has-tools" : "") },
         [choose ? tickPic(e) : onPic(e) ? picFor(e) : thumbFor(e), body]);
       if (choose) {
@@ -627,7 +628,7 @@
   function sendPublic(e, on, good, undo) {
     QA.store.get(e.local).then(function (doc) {
       return QA.isDoc(doc) ? PO.publish(doc, on, e.day) : { status: 400, error: "drawing" };
-    }, function () { return { status: 400, error: "drawing" }; }).then(function (r) { postDone(r, good, undo); });
+    }, function () { return { status: 400, error: "drawing" }; }).then(function (r) { postDone(r, good, undo); if (tooBig(r)) slimOpen(e); });
   }
   function postRow(e, up, stale) {
     var row = QA.el("div", { class: "tl-pub" }), now = { timeline: !!(up && up.on.timeline), feed: !!(up && up.on.feed) };
@@ -673,6 +674,25 @@
     offline: "Not copied to your locker yet: the site couldn't be reached. It will try again by itself.",
     other: "Not copied to your locker yet: the site said no. It will try again by itself."
   };
+  // ---------- too big: a smaller copy (15 Dec 2026, the switch `slim`, js/slim.js) ----------
+  var SLIM = QA.isOn("slim") && QA.slim ? QA.slim : null;
+  function slimOpen(e) {
+    if (!SLIM) return;
+    QA.store.get(e.local).then(function (doc) {
+      if (!QA.isDoc(doc)) return;
+      SLIM.open(doc, { saved: function (c) {
+        QA.toast("Saved a smaller copy, \u201c" + c.title + "\u201d. It is at the top of your timeline; the first one is as it was.");
+        refresh();
+      } });
+    }, function () {});
+  }
+  function slimBtn(e) {
+    var b = QA.el("button", { class: "btn small", type: "button", text: "Make a smaller copy" });
+    b.addEventListener("click", function () { slimOpen(e); });
+    return b;
+  }
+  function tooBig(r) { return r && (r.status === 413 || r.error === "big"); }
+
   // ---------- the locker: a copy of a drawing goes to the server by one of these taps, or by itself from the studio ----------
   function lockerTrouble(r) {
     if (r.status === 401) { setBox(null); refresh(); return "Your sketchbook is signed out on this device. Sign in again on the sketchbook login page."; }
@@ -697,6 +717,7 @@
           if (r.ok) { setBox(r.box); QA.toast("A copy is in your locker."); refresh(); return; }
           send.disabled = false; send.textContent = word;
           QA.toast(lockerTrouble(r));
+          if (tooBig(r)) slimOpen(e);
         });
       });
       row.appendChild(send);
