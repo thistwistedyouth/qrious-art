@@ -59,7 +59,7 @@
     quickopen: true, // the studio keeps a picture of each layer, so opening a drawing does not redraw every stroke
     bin: true,      // Delete on My timeline moves a piece to a recycle bin on this device, to restore or empty (15 Dec 2026)
     saveas: true,   // the studio's More: "Save and close" and "Save as a copy" (15 Dec 2026)
-    // 15 Dec 2026, on the side line slim-drawings, not live until Clive says "Yes, go live":
+    // 15 Dec 2026, Clive: "Yes, go live with side/slim-drawings":
     slim: true      // near the 10 MB limit: a pop-up with a slider that makes a smaller copy (js/slim.js)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
