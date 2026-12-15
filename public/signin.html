@@ -90,13 +90,31 @@
           <label class="aj-field" for="inviteWord">A new invite word
             <span class="aj-pw"><input id="inviteWord" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="60"></span>
           </label>
-          <p class="soft aj-hint">At least 6 letters or numbers. Capitals don't matter. One word makes one sketchbook login, then it is used up. Tell it to your friend yourself, and never write it in a chat or a file. They make their login with the Sign in button at the top of any page. Friends need to be 13 or over. What they draw is theirs to keep; they can ask you to show one on the main gallery, and you decide on My timeline.</p>
+          <p class="soft aj-hint">At least 6 letters or numbers. Capitals don't matter.</p>
           <p class="aj-acts lk-left">
             <button class="btn primary small" type="submit">Save the invite word</button>
             <button class="btn small" id="inviteShut" type="button">Shut sign-up</button>
           </p>
           <p class="aj-msg" id="inviteMsg" role="alert"></p>
         </form>
+        <div id="wordsBox" hidden>
+          <form id="wordForm" novalidate>
+            <label class="aj-field" for="wordNote">Who is it for?
+              <span class="aj-pw"><input id="wordNote" type="text" autocomplete="off" maxlength="40" placeholder="for Sam"></span>
+            </label>
+            <p class="aj-acts lk-left"><button class="btn primary small" type="submit">Make an invite word</button></p>
+            <p class="aj-msg" id="wordMsg" role="alert"></p>
+          </form>
+          <div class="aj-newword" id="wordNew" hidden>
+            <p class="soft" id="wordFor"></p>
+            <p class="aj-bigword" id="wordShow"></p>
+            <p class="aj-acts lk-left"><button class="btn primary small" id="wordCopy" type="button">Copy</button> <button class="btn small" id="wordDone" type="button">Done, hide it</button></p>
+            <p class="soft aj-hint">This is the only time this word is shown. Copy it or write it down now. If it gets lost, cancel it and make a new one.</p>
+          </div>
+          <h3>Your invite words</h3>
+          <div id="wordList"><p class="soft">Looking.</p></div>
+        </div>
+        <p class="soft aj-hint">One word makes one sketchbook login, then it is used up. Give it to your friend yourself, only to them, and never post it where others can see it. They make their login with the Sign in button at the top of any page. Friends need to be 13 or over. What they draw is theirs to keep; they can ask you to show one on the main gallery, and you decide on My timeline.</p>
         <p class="soft aj-hint">The login page is <a href="locker.html">qriousart.com/locker.html</a>.</p>
       </div>
     </div>

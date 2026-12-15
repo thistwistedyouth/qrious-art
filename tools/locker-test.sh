@@ -52,7 +52,7 @@ ask setup "{\"password\":\"$AJPW\"}" "$JA";            want "AJ's password is ch
 ask invite "{\"word\":\"abc\"}" "$JA";                 want "An invite word that is too short is refused" 400 '"error":"length"'
 ask invite "{\"word\":\"$INV1\"}" "$JA";               want "Signed in as AJ, the invite word is set" 200 '"open":true,"count":0'
 get locker "$JV";                                       want "A visitor now sees sign-up is open" 200 '"open":true'
-check "The invite word is kept scrambled, not as typed" '! grep -rqiF -- "$INV1" "$PRIV" && grep -q "\"hash\":\"\\$" "$PRIV/invite.php"'
+check "The invite word is kept scrambled, not as typed" '! grep -rqiF -- "$INV1" "$PRIV" && grep -q "\"hash\":\"\\$" "$PRIV/invites.php"'
 
 echo "== signing up"
 ask locker-join "{\"invite\":\"$BAD\",\"name\":\"Robin\",\"password\":\"$PW\"}" "$JL";    want "A wrong invite word is refused" 401 '"error":"invite","left":4'
@@ -434,6 +434,63 @@ pk friend-ask "$HERE/m.gz" "$JW";                       want "but not 21" 409 '"
 for i in $(seq 1 20); do ask friend-take "{\"id\":\"dmany$i\"}" "$JW"; done
 want "and can stop asking about them all" 200 '"wait":[]'
 web index.json;                                         want "The public list is empty again after the friends' tests" 200 '"art": []'
+
+echo "== AJ's invite words: several open at once, each with a note (made-up notes and names)"
+JS="$HERE/jar-sam.txt"; INV4="word $(openssl rand -hex 5)"; INV5="word $(openssl rand -hex 5)"
+WRD() { echo "$RES" | sed -nE 's/.*"word":"([^"]*)".*/\1/p'; }
+WID() { echo "$RES" | sed -nE 's/.*"word":"[^"]*","id":"(w[a-f0-9]{12})".*/\1/p'; }
+quiet() { # as want, but never prints the answer, because it holds a made-up invite word
+  if [ "$CODE" = "$2" ] && echo "$RES" | grep -qF -- "$3"; then echo "PASS  $1  ($CODE)"; pass=$((pass+1));
+  else echo "FAIL  $1  wanted $2 with $3, got $CODE"; fail=$((fail+1)); fi
+}
+get invite-list "$JN";                                  want "A visitor cannot see AJ's invite words" 401 '"error":"signed-out"'
+ask invite-make '{"note":"for Sam"}' "$JN";             want "A visitor cannot make one" 401 '"error":"signed-out"'
+get invite-list "$JW";                                  want "A friend (a sketchbook login) cannot see them" 401 '"error":"signed-out"'
+ask invite-make '{"note":"for Sam"}' "$JW";             want "A friend cannot make one" 401 '"error":"signed-out"'
+ask invite-make '{"note":"  "}' "$JA";                  want "A word with no note is refused" 400 '"error":"note"'
+ask invite-make "{\"note\":\"$(head -c 41 /dev/zero | tr '\0' 'a')\"}" "$JA"; want "A note over 40 letters is refused" 400 '"error":"note","max":40'
+ask invite-make '{"note":"  for   Sam "}' "$JA";        quiet "AJ makes an invite word for Sam, and is told the word this once" 200 '"word":"'
+WSAM="$(WRD)"; ISAM="$(WID)"
+check "The word is three easy words and a number" 'echo "$WSAM" | grep -qE "^[a-z]+ [a-z]+ [a-z]+ [0-9]{2}$"'
+check "The note is tidied" 'echo "$RES" | grep -qF "\"note\":\"for Sam\""'
+ask invite-make '{"note":"for Kit"}' "$JA";             quiet "A second word, for Kit, while Sam's is still open" 200 '"open":2'
+WKIT="$(WRD)"; IKIT="$(WID)"
+check "The two words and their ids are different" '[ -n "$WSAM" ] && [ "$WSAM" != "$WKIT" ] && [ -n "$ISAM" ] && [ "$ISAM" != "$IKIT" ]'
+check "Neither word is kept as it is, only scrambled" '! grep -rqiF -- "$WSAM" "$PRIV" && ! grep -rqiF -- "$WKIT" "$PRIV" && [ "$(grep -o "\"hash\":\"\\$" "$PRIV/invites.php" | grep -c .)" = "2" ]'
+get invite-list "$JA";                                  want "AJ's list shows each note and the day it was made" 200 "\"id\":\"$ISAM\",\"note\":\"for Sam\",\"made\":"
+check "Both are open, and not claimed" 'echo "$RES" | grep -qE "\"note\":\"for Kit\",\"made\":[0-9]+,\"state\":\"open\"}" && echo "$RES" | grep -qE "\"note\":\"for Sam\",\"made\":[0-9]+,\"state\":\"open\"}"'
+check "The list never shows a word or its scrambled copy" '! echo "$RES" | grep -qiF -- "$WSAM" && ! echo "$RES" | grep -qiF -- "$WKIT" && ! echo "$RES" | grep -q hash'
+get locker "$JN";                                       want "A visitor is told only that sign-up is open" 200 '"signedIn":false,"name":null,"open":true}'
+ask invite-cancel "{\"id\":\"$IKIT\"}" "$JN";           want "A visitor cannot cancel a word" 401 '"error":"signed-out"'
+ask invite-cancel "{\"id\":\"$IKIT\"}" "$JW";           want "A friend cannot cancel a word, even knowing its id" 401 '"error":"signed-out"'
+ask invite-cancel '{"id":"w000000000000"}' "$JA";       want "A word that does not exist cannot be cancelled" 404 '"error":"unknown"'
+ask invite-cancel "{\"id\":\"$IKIT\"}" "$JA";           want "AJ cancels Kit's word" 200 '"open":1'
+check "It stays in the list, marked cancelled, with the day" 'echo "$RES" | grep -qE "\"id\":\"$IKIT\",\"note\":\"for Kit\",\"made\":[0-9]+,\"state\":\"cancelled\",\"at\":[0-9]+"'
+ask locker-join "{\"invite\":\"$WKIT\",\"name\":\"Kit\",\"password\":\"$PW\"}" "$JS"; want "A cancelled word cannot sign up" 401 '"error":"invite"'
+check "and no login was made with it" '! grep -qi "\"kit\"" "$PRIV/lockers.php"'
+UPS="$(echo "$WSAM" | tr 'a-z' 'A-Z')"
+ask locker-join "{\"invite\":\" $UPS \",\"name\":\"Sam Sketch\",\"password\":\"$PW\"}" "$JS"; want "Sam's word makes Sam's login (capitals forgiven)" 200 '"signedIn":true,"name":"Sam Sketch"'
+get invite-list "$JA"
+check "A claimed word shows the sketchbook name that claimed it, and when" 'echo "$RES" | grep -qE "\"id\":\"$ISAM\",\"note\":\"for Sam\",\"made\":[0-9]+,\"state\":\"used\",\"by\":\"Sam Sketch\",\"at\":[0-9]+"'
+ask invite-cancel "{\"id\":\"$ISAM\"}" "$JA";           want "A claimed word cannot be cancelled" 409 '"error":"used"'
+ask locker-join "{\"invite\":\"$WSAM\",\"name\":\"Sam Two\",\"password\":\"$PW\"}" "$JN"; want "A claimed word cannot sign up again" 403 '"error":"shut"'
+check "No scrambled copy is left of a used or a cancelled word" '! grep -q "\"hash\"" "$PRIV/invites.php"'
+for i in $(seq 1 10); do ask invite-make "{\"note\":\"for test $i\"}" "$JA"; done
+quiet "Ten words can be open at once" 200 '"open":10'
+ask invite-make '{"note":"for test 11"}' "$JA";         want "but not eleven" 409 '"error":"open-full","max":10'
+ask locker-join "{\"invite\":\"$BAD\",\"name\":\"Lee\",\"password\":\"$PW\"}" "$JN"; want "The wrong-word limit is as it was: 4 tries left after one" 401 '"error":"invite","left":4'
+echo "-- the old one-word question, for the page with the switch invites off"
+ask invite "{\"word\":\"$INV4\"}" "$JA";               want "Typing one word still works, and opens sign-up" 200 '"open":true'
+get invite-list "$JA"
+check "It cancelled the ten open words and kept them, and its own word is the one open" 'echo "$RES" | grep -qF "\"open\":1," && [ "$(echo "$RES" | grep -oE "\"note\":\"for test [0-9]+\",\"made\":[0-9]+,\"state\":\"cancelled\"" | grep -c .)" = "10" ] && echo "$RES" | grep -qE "\"note\":\"\",\"made\":[0-9]+,\"state\":\"open\"}"'
+ask invite '{"word":""}' "$JA";                         want "Shut sign-up still works" 200 '"open":false'
+echo "-- a word set before the list (invite.php on the live server) still works and moves into the list"
+php -r 'file_put_contents($argv[1], "<?php http_response_code(404); exit; ?>\n" . json_encode(["hash" => password_hash($argv[2], PASSWORD_DEFAULT), "set" => time() - 86400]));' "$PRIV/invite.php" "$INV5"
+get invite-list "$JA";                                  want "It is listed as an open word" 200 '"note":"Made before this list"'
+ask locker-join "{\"invite\":\"$INV5\",\"name\":\"Old Word\",\"password\":\"$PW\"}" "$JN"; want "and it signs up" 200 '"name":"Old Word"'
+get invite-list "$JA"
+check "and it is in the list as used, and the old file is gone" 'echo "$RES" | grep -qE "\"note\":\"Made before this list\",\"made\":[0-9]+,\"state\":\"used\",\"by\":\"Old Word\"" && [ ! -e "$PRIV/invite.php" ]'
+ask locker-out '{}' "$JN"; ask locker-out '{}' "$JS"
 
 echo "== AJ's own sign-in still works as before"
 get state "$JA";                                        want "AJ's sign-in is still signed in" 200 '"ready":true,"signedIn":true'

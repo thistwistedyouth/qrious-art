@@ -46,7 +46,8 @@
  * Its cookie (qa_locker) is a second one, with the same rules as the first, and only signing in sets it.
  * Nothing about a login is ever shown to another visitor. In this leg nothing a person draws is sent or kept.
  * What it keeps, in the same private folder:
- *   invite.php          the invite word, scrambled one way
+ *   invites.php         AJ's invite words (since 15 Dec 2026): each one's note and state, an open one scrambled one way
+ *                       (invite.php held the one word before that, and is moved in by the next change)
  *   invite-tries.php    the times of recent wrong invite words
  *   lockers.php         each sketchbook login: its name, its password scrambled one way, the day it was made
  *   locker-signins.php  the sketchbook sign-ins in use, scrambled, each with the day it runs out (30 days)
@@ -136,6 +137,23 @@
  * take any drawing down with post-take, as before. 20 drawings waiting per friend, 200 from all friends.
  * Waiting drawings are kept in the private folder, friend-wait/, each in KEY.php with the first line that shows
  * nothing; the key is made here from the sketchbook and the drawing's id.
+ *
+ *
+ * AJ'S INVITE WORDS (15 Dec 2026, Clive: "Can aj have a screen so she can see which words have been given with a
+ * note and if they have been claimed and have it so she can cancel them if logged in"). Every name here starts
+ * with invite. AJ's sign-in only, every one of them.
+ *   GET  ?a=invite-list    every invite word AJ has made: its note, the day it was made, and whether it is open,
+ *                          used (by which sketchbook name, and when) or cancelled (and when). Never the word.
+ *   POST ?a=invite-make    make a new invite word: {note}. The server makes the word, and this answer is the only
+ *                          time it is ever told: after this it is kept scrambled one way, like a password.
+ *   POST ?a=invite-cancel  cancel one open word: {id}. It can no longer be used, and stays in the list as cancelled.
+ * Up to 10 words open at once (INVITE_OPEN), 200 in the list (INVITE_LIST). A used or cancelled word loses its
+ * scrambled copy, so it can never match again; its line stays. The wrong-word limit is as it was: five wrong
+ * invite words rest sign-up for 15 minutes, whichever word was meant.
+ * Kept in invites.php in the private folder. The one word made before the list (invite.php) is read as an open word
+ * with the note "Made before this list", and moves into invites.php at the next change.
+ * The old question, invite (one word typed by AJ, replacing any other), still works for the page with the switch
+ * `invites` off: it cancels every open word and makes the one typed; an empty one cancels them all.
  */
 declare(strict_types=1);
 
@@ -144,6 +162,9 @@ const LOCKER_COOKIE = 'qa_locker';
 const NAME_MAX = 24;         // the longest sketchbook name (the shortest is 2)
 const INVITE_MIN = 6;        // the shortest invite word
 const INVITE_MAX = 60;
+const INVITE_OPEN = 10;      // invite words open at once
+const INVITE_LIST = 200;     // invite words kept in AJ's list, open, used and cancelled together
+const NOTE_MAX = 40;         // the longest note on an invite word ("for Sam")
 const MAX_LOCKERS = 50;      // sketchbook logins at most
 const ALL_TRIES = 40;        // wrong passwords across all sketchbook names before every sketchbook sign-in rests
 const LOCKER_ONE = 10485760;    // the biggest drawing a locker takes: 10 MB
@@ -368,10 +389,75 @@ function lockers(): array
     return $out;
 }
 
+// AJ's invite words (15 Dec 2026): each {id, note, made, state, hash while open; by and at once used; at once cancelled}.
+function inviteList(): array
+{
+    $all = readData('invites', []);
+    $out = [];
+    foreach (is_array($all) ? $all : [] as $e) {
+        if (!is_array($e) || !is_string($e['id'] ?? null) || !preg_match('/^w[a-f0-9]{12}$/', $e['id'])) continue;
+        if (!in_array($e['state'] ?? '', ['open', 'used', 'cancelled'], true) || !is_string($e['note'] ?? null)) continue;
+        if ($e['state'] === 'open' && (!is_string($e['hash'] ?? null) || $e['hash'] === '')) continue;
+        $out[] = $e;
+    }
+    // The one word set before the list (invite.php) is an open word too, until the next change moves it in.
+    $old = readData('invite', null);
+    if (is_array($old) && is_string($old['hash'] ?? null) && $old['hash'] !== '') {
+        $id = 'w' . substr(hash('sha256', $old['hash']), 0, 12);
+        if (!in_array($id, array_column($out, 'id'), true)) {
+            $out[] = ['id' => $id, 'note' => 'Made before this list', 'made' => (int) ($old['set'] ?? 0), 'state' => 'open', 'hash' => $old['hash']];
+        }
+    }
+    return $out;
+}
+
+function inviteSave(array $list): void
+{
+    writeData('invites', array_values($list));
+    @unlink(privateDir() . '/invite.php');   // the old single word, if there was one, is in the list now
+}
+
 function inviteOpen(): bool
 {
-    $w = readData('invite', null);
-    return is_array($w) && isset($w['hash']) && is_string($w['hash']) && $w['hash'] !== '';
+    foreach (inviteList() as $e) if ($e['state'] === 'open') return true;
+    return false;
+}
+
+// A note on an invite word: one line, 1 to 40 letters. '' if it will not do.
+function inviteNote($n): string
+{
+    if (!is_string($n)) return '';
+    $n = trim((string) preg_replace('/[\p{C}\s]+/u', ' ', $n));
+    return length($n) > NOTE_MAX ? '' : $n;
+}
+
+// A word made by the server: three easy words and a number, such as "maple otter brush 47".
+function inviteNewWord(): string
+{
+    $w = ['amber', 'apple', 'acorn', 'berry', 'bloom', 'breeze', 'brush', 'canvas', 'cedar', 'cloud', 'clover', 'comet',
+        'coral', 'crayon', 'daisy', 'dawn', 'ember', 'fern', 'finch', 'forest', 'garnet', 'glow', 'hazel', 'heron',
+        'honey', 'ivory', 'jade', 'kite', 'lantern', 'lemon', 'lilac', 'lotus', 'maple', 'meadow', 'mint', 'moon',
+        'moss', 'ochre', 'olive', 'orchid', 'otter', 'paint', 'pebble', 'pencil', 'pine', 'plum', 'poppy', 'quill',
+        'rain', 'river', 'sketch', 'sky', 'snow', 'spark', 'sparrow', 'star', 'stone', 'thistle', 'tulip', 'velvet',
+        'willow', 'wren', 'zephyr', 'violet'];
+    $pick = function () use ($w) { return $w[random_int(0, count($w) - 1)]; };
+    return $pick() . ' ' . $pick() . ' ' . $pick() . ' ' . random_int(10, 99);
+}
+
+// What AJ's list shows: never the word, never its scrambled copy. Newest first.
+function inviteBox(): array
+{
+    $items = [];
+    $open = 0;
+    foreach (inviteList() as $e) {
+        $c = ['id' => $e['id'], 'note' => $e['note'], 'made' => (int) ($e['made'] ?? 0), 'state' => $e['state']];
+        if ($e['state'] === 'used') $c += ['by' => (string) ($e['by'] ?? ''), 'at' => (int) ($e['at'] ?? 0)];
+        if ($e['state'] === 'cancelled') $c['at'] = (int) ($e['at'] ?? 0);
+        if ($e['state'] === 'open') $open++;
+        $items[] = $c;
+    }
+    usort($items, function ($a, $b) { return $b['made'] <=> $a['made']; });
+    return ['items' => $items, 'open' => $open, 'count' => count(lockers()), 'max' => ['open' => INVITE_OPEN, 'list' => INVITE_LIST, 'note' => NOTE_MAX]];
 }
 
 function inviteTries(): array
@@ -846,7 +932,11 @@ if ($method === 'GET' || $method === 'HEAD') {
         if (count($r) === 1) out(401, ['error' => 'signed-out']);
         out(200, $r);
     }
-    if ($a === 'state') out(200, ['ok' => true, 'ready' => hasPassword(), 'signedIn' => signedIn(), 'hidden' => hiddenList()]);
+    if ($a === 'invite-list') {
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        out(200, ['ok' => true, 'invites' => inviteBox()]);
+    }
+    if ($a === 'state') out(200,['ok' => true, 'ready' => hasPassword(), 'signedIn' => signedIn(), 'hidden' => hiddenList()]);
     out(404, ['error' => 'unknown']);
 }
 if ($method !== 'POST') out(405, ['error' => 'method']);
@@ -929,17 +1019,55 @@ switch ($a) {
         out(200, ['ok' => true, 'hidden' => $h]);
 
     // ------------------------------------------------------------ the sketchbook login (the locker)
+    // The old question, for the page with the switch `invites` off: one word typed by AJ, in place of every open one.
     case 'invite':
         if (!signedIn()) out(401, ['error' => 'signed-out']);
         $w = lockerWord($in['word'] ?? '');
-        if ($w === '') {
-            @unlink(privateDir() . '/invite.php');
-            out(200, ['ok' => true, 'locker' => lockerState() + ['count' => count(lockers())]]);
+        if ($w !== '' && (length($w) < INVITE_MIN || length($w) > INVITE_MAX)) out(400, ['error' => 'length', 'min' => INVITE_MIN]);
+        $list = inviteList();
+        foreach ($list as $i => $e) {
+            if ($e['state'] === 'open') { $list[$i]['state'] = 'cancelled'; $list[$i]['at'] = time(); unset($list[$i]['hash']); }
         }
-        if (length($w) < INVITE_MIN || length($w) > INVITE_MAX) out(400, ['error' => 'length', 'min' => INVITE_MIN]);
-        writeData('invite', ['hash' => password_hash($w, PASSWORD_DEFAULT), 'set' => time()]);
-        writeData('invite-tries', []);
+        if ($w !== '') {
+            if (count($list) >= INVITE_LIST) out(409, ['error' => 'list-full', 'max' => INVITE_LIST]);
+            $list[] = ['id' => 'w' . bin2hex(random_bytes(6)), 'note' => '', 'made' => time(), 'state' => 'open', 'hash' => password_hash($w, PASSWORD_DEFAULT)];
+            writeData('invite-tries', []);
+        }
+        inviteSave($list);
         out(200, ['ok' => true, 'locker' => lockerState() + ['count' => count(lockers())]]);
+
+    // ------------------------------------------------------------ AJ's invite words (15 Dec 2026)
+    case 'invite-make':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $note = inviteNote($in['note'] ?? null);
+        if ($note === '') out(400, ['error' => 'note', 'max' => NOTE_MAX]);
+        $list = inviteList();
+        if (count(array_filter($list, function ($e) { return $e['state'] === 'open'; })) >= INVITE_OPEN) out(409, ['error' => 'open-full', 'max' => INVITE_OPEN]);
+        if (count($list) >= INVITE_LIST) out(409, ['error' => 'list-full', 'max' => INVITE_LIST]);
+        $word = inviteNewWord();
+        $id = 'w' . bin2hex(random_bytes(6));
+        // Only the scrambled copy is kept. The word itself is told once, in this answer, and never again.
+        $list[] = ['id' => $id, 'note' => $note, 'made' => time(), 'state' => 'open', 'hash' => password_hash($word, PASSWORD_DEFAULT)];
+        inviteSave($list);
+        writeData('invite-tries', []);
+        out(200, ['ok' => true, 'word' => $word, 'id' => $id, 'invites' => inviteBox()]);
+
+    case 'invite-cancel':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $id = $in['id'] ?? null;
+        $list = inviteList();
+        $at = null;
+        foreach ($list as $i => $e) if (is_string($id) && $e['id'] === $id) $at = $i;
+        if ($at === null) out(404, ['error' => 'unknown']);
+        if ($list[$at]['state'] === 'used') out(409, ['error' => 'used']);
+        if ($list[$at]['state'] === 'open') {
+            // Kept in the list as cancelled, never taken out of it. Its scrambled copy goes, so it can never match again.
+            $list[$at]['state'] = 'cancelled';
+            $list[$at]['at'] = time();
+            unset($list[$at]['hash']);
+            inviteSave($list);
+        }
+        out(200, ['ok' => true, 'invites' => inviteBox()]);
 
     case 'locker-join':
         if (!inviteOpen()) out(403, ['error' => 'shut']);
@@ -948,8 +1076,15 @@ switch ($a) {
         if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
         // The invite word first. Until it is right, nothing is said about names: taken, free or badly shaped.
         $word = lockerWord($in['invite'] ?? '');
-        $saved = readData('invite', []);
-        if ($word === '' || length($word) > INVITE_MAX || !password_verify($word, (string) $saved['hash'])) {
+        // Only an OPEN word can match: a used or cancelled one has no scrambled copy left to match.
+        $list = inviteList();
+        $match = null;
+        if ($word !== '' && length($word) <= INVITE_MAX) {
+            foreach ($list as $i => $e) {
+                if ($e['state'] === 'open' && password_verify($word, (string) $e['hash'])) { $match = $i; break; }
+            }
+        }
+        if ($match === null) {
             $tries[] = time();
             writeData('invite-tries', $tries);
             sleep(1);
@@ -968,7 +1103,12 @@ switch ($a) {
         if (count($all) >= MAX_LOCKERS) out(409, ['error' => 'full']);
         $all[$k] = ['name' => $name, 'hash' => password_hash($pw, PASSWORD_DEFAULT), 'made' => time()];
         writeData('lockers', $all);
-        @unlink(privateDir() . '/invite.php');   // one word, one sketchbook: the word is used up
+        // One word, one sketchbook: the word is used up, and AJ's list says by whom and when.
+        $list[$match]['state'] = 'used';
+        $list[$match]['by'] = $name;
+        $list[$match]['at'] = time();
+        unset($list[$match]['hash']);
+        inviteSave($list);
         writeData('invite-tries', []);
         lockerStart($k);
         out(200, ['ok' => true, 'locker' => ['signedIn' => true, 'name' => $name, 'open' => false]]);

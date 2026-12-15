@@ -6,39 +6,7 @@
  * For AJ: the sign-in button in the header, and the questions to the server (api/aj.php) that sign her in
  * and out and hide or show a piece. This is the only script on the site that sends anything to the server.
  *
- * For a sketchbook login (the locker, further down): signing up with the invite word, signing in and out.
- * Leg 2 (8 Dec 2026, behind the switch `lockerkeep`): a signed-in sketchbook can put a copy of a studio drawing
- * in its locker, see what is there and take one out. A drawing is sent only by QA.aj.locker.put, and only
- * the button on "My timeline" calls it (tools/check.sh fails on any other). Nothing is ever sent by itself.
- * Leg 3 (8 Dec 2026, behind the switch `lockerback`): a signed-in sketchbook can bring a drawing back down from
- * its own locker. A drawing is fetched only by QA.aj.locker.get, and only the button "Bring to this device" on
- * the login page calls it (tools/check.sh fails on any other). Nothing is ever fetched by itself.
- *
- * AJ chooses what is public (8 Dec 2026, behind the switch `post`; docs/ideas/aj-public.md): signed in as AJ,
- * QA.aj.post puts one of her studio drawings on show, changes where it shows, takes it down and lists what is
- * public. A drawing is put on show only by QA.aj.post.put, and only the switches on "My timeline" call it
- * (tools/check.sh fails on any other). Nothing is ever put on show by itself.
- *
- * Added 15 Dec 2026 (Clive: "Studio drawings", "Both", and quick pictures; built on a side line):
- * - THE LOCKER KEPT UP TO DATE BY ITSELF (switch `lockerauto`): on a device signed in to a sketchbook, each time
- *   the studio saves, a copy follows to the locker in the background (autoKeep, called by js/studio.js only).
- *   Studio drawings only, first sketchbook only, never an older version. It replaces "only by a tap" for this one
- *   case, which Clive chose. Failures are tried again quietly and told in words on "My timeline".
- * - PACKED SMALL (switch `pack`): a drawing goes as a gzip file, 4 to 5 times smaller; unpacked on the server.
- * - QUICK PICTURES (switch `pics`): putting a drawing on show also sends its finished picture and a small one,
- *   so pages show those and read the strokes only for a replay. QA.aj.post.publish does both, and only the
- *   two taps "Put on my timeline" (js/timeline.js, js/studio.js) call it (tools/check.sh holds that).
- *
- * Added 15 Dec 2026 (Clive: 20i's memory raised, "just build live is fine"):
- * - THE LIMIT COUNTS WHAT IS SENT (switch `packlimit`): a packed drawing may be 10 MB packed and unpack to 40 MB
- *   (the server says which in max.unpacked). sizeOf measures a drawing exactly that way, for the pop-up.
- * - HER FRIENDS (switch `friends`): a "Sign in" button on every page, to the sketchbook login; and QA.aj.friend,
- *   with which a friend asks AJ to show a drawing on the main gallery and AJ says yes or no. A friend's drawing is
- *   sent only by QA.aj.friend.ask, and only the tap "Ask AJ to show this" on "My timeline" calls it.
- *
- * The button only shows on a device that has opened the sign-in page (signin.html) once. That is not the lock,
- * only tidiness, so visitors are not offered a sign-in that is not for them. The lock is her password,
- * checked on the server.
+ * What each part does, when it was added and what the quick round holds it to: docs/SCRIPT-NOTES.md (js/aj.js).
  */
 (function () {
   "use strict";
@@ -474,7 +442,16 @@
       // Leg 3: one drawing back from this sketchbook's own locker. The answer carries it as `doc`.
       get: function (id) { return ask("locker-get", { id: id }); },
       take: function (id) { return ask("locker-take", { id: id }).then(boxNorm); },
-      setInvite: function (word) { return ask("invite", { word: word }); }   // AJ's sign-in only
+      setInvite: function (word) { return ask("invite", { word: word }); },  // AJ's sign-in only (the switch `invites` off)
+      // AJ's invite words (switch `invites`), her sign-in only: the list (never a word), make one (its word is in
+      // this one answer only), cancel one.
+      invites: function () {
+        return fetch(API + "?a=invite-list", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; });
+        }, function () { return { status: 0 }; });
+      },
+      makeInvite: function (note) { return ask("invite-make", { note: note }); },
+      cancelInvite: function (id) { return ask("invite-cancel", { id: id }); }
     },
     // AJ chooses what is public (AJ's sign-in only). Each answers with the list as `post`.
     post: {

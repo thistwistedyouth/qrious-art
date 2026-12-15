@@ -2,23 +2,8 @@
  * Clive asked: when a drawing is near the 10 MB limit, a pop-up with a slider; moving it to the left keeps less
  * detail for the replay, and shows the size before she chooses to save.
  *
- * The size shown is the size that counts, worked out, not guessed, by js/aj.js (QA.aj.sizeOf) exactly as it
- * measures before sending: since 15 Dec 2026 (the switch `packlimit`) that is the drawing packed, as it is sent,
- * 10 MB at most, and it may unpack to 40 MB at most. With that switch off, the unpacked size, 10 MB at most.
- *
- * Saving makes a NEW drawing, "Name (smaller)". The first one is never changed. The copy is an ordinary drawing in
- * the same format as every other (engine.js), so it replays anywhere, today and later.
- *
- * The slider, from the right (as it is) to the left:
- *   10      as it is.
- *   9       leaves out the strokes that were undone and never brought back. The picture is exactly the same;
- *           the replay no longer shows those strokes being drawn and undone.
- *   8 to 0  also leaves out pen points that lie on the line between their neighbours, a little more at each
- *           step to the left: under a quarter of a pixel off the line at 8, up to 6 pixels at 0. Further left the
- *           curves get straighter. The time a left-out point took goes to the next point, so the replay keeps its
- *           pace. The first and last point of every stroke always stay.
- * The preview is the copy itself, drawn by the same code that replays it, and is compared with the original
- * pixel by pixel, so "Looks the same" is measured, not promised.
+ * How the size is measured, what each step of the slider leaves out, and how the preview is checked:
+ * docs/SCRIPT-NOTES.md (js/slim.js).
  */
 (function () {
   "use strict";

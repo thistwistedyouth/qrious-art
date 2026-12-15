@@ -1,0 +1,88 @@
+# Notes moved out of the scripts
+
+Moved here on 15 Dec 2026, word for word, from the top of three scripts, so that the site's own files stay under the
+500 KB weight the quick round holds them to (`tools/check.sh`, section 4). A visitor's browser downloads every
+script, but never this file. Each script's top comment points here. Nothing was changed but where it lives.
+
+## js/aj.js
+
+For a sketchbook login (the locker, further down): signing up with the invite word, signing in and out.
+Leg 2 (8 Dec 2026, behind the switch `lockerkeep`): a signed-in sketchbook can put a copy of a studio drawing
+in its locker, see what is there and take one out. A drawing is sent only by QA.aj.locker.put, and only
+the button on "My timeline" calls it (tools/check.sh fails on any other). Nothing is ever sent by itself.
+Leg 3 (8 Dec 2026, behind the switch `lockerback`): a signed-in sketchbook can bring a drawing back down from
+its own locker. A drawing is fetched only by QA.aj.locker.get, and only the button "Bring to this device" on
+the login page calls it (tools/check.sh fails on any other). Nothing is ever fetched by itself.
+
+AJ chooses what is public (8 Dec 2026, behind the switch `post`; docs/ideas/aj-public.md): signed in as AJ,
+QA.aj.post puts one of her studio drawings on show, changes where it shows, takes it down and lists what is
+public. A drawing is put on show only by QA.aj.post.put, and only the switches on "My timeline" call it
+(tools/check.sh fails on any other). Nothing is ever put on show by itself.
+
+Added 15 Dec 2026 (Clive: "Studio drawings", "Both", and quick pictures; built on a side line):
+- THE LOCKER KEPT UP TO DATE BY ITSELF (switch `lockerauto`): on a device signed in to a sketchbook, each time
+  the studio saves, a copy follows to the locker in the background (autoKeep, called by js/studio.js only).
+  Studio drawings only, first sketchbook only, never an older version. It replaces "only by a tap" for this one
+  case, which Clive chose. Failures are tried again quietly and told in words on "My timeline".
+- PACKED SMALL (switch `pack`): a drawing goes as a gzip file, 4 to 5 times smaller; unpacked on the server.
+- QUICK PICTURES (switch `pics`): putting a drawing on show also sends its finished picture and a small one,
+  so pages show those and read the strokes only for a replay. QA.aj.post.publish does both, and only the
+  two taps "Put on my timeline" (js/timeline.js, js/studio.js) call it (tools/check.sh holds that).
+
+Added 15 Dec 2026 (Clive: 20i's memory raised, "just build live is fine"):
+- THE LIMIT COUNTS WHAT IS SENT (switch `packlimit`): a packed drawing may be 10 MB packed and unpack to 40 MB
+  (the server says which in max.unpacked). sizeOf measures a drawing exactly that way, for the pop-up.
+- HER FRIENDS (switch `friends`): a "Sign in" button on every page, to the sketchbook login; and QA.aj.friend,
+  with which a friend asks AJ to show a drawing on the main gallery and AJ says yes or no. A friend's drawing is
+  sent only by QA.aj.friend.ask, and only the tap "Ask AJ to show this" on "My timeline" calls it.
+
+The button only shows on a device that has opened the sign-in page (signin.html) once. That is not the lock,
+only tidiness, so visitors are not offered a sign-in that is not for them. The lock is her password,
+checked on the server.
+
+## js/timeline.js
+
+Added 8 Dec 2026, Edit (the switch `edit`): on "My timeline" each piece has Edit, which first keeps a copy
+of the piece as it is (an "older version", shown under it) and then opens it in the studio or the paper desk.
+Added 8 Dec 2026, the locker, leg 2 (the switch `lockerkeep`): on a device signed in to a sketchbook login,
+each studio drawing on "My timeline" has "Keep a copy in my locker". A drawing is only ever sent by that tap.
+A device that has never signed in to a sketchbook asks the server nothing and sees none of it.
+Added 8 Dec 2026, the tools on the picture (the switch `tools`): on "My timeline" each picture carries Edit,
+Replay, Save picture, Save file and Delete, and a tap on the picture itself opens it to carry on drawing
+(the old one is kept first, as Edit does). Saving is a download to the device: nothing is sent anywhere.
+Added 8 Dec 2026, AJ chooses what is public (the switch `post`; docs/ideas/aj-public.md): on a device signed in
+as AJ, each studio drawing on "My timeline" has two switches, ON AJ'S TIMELINE and ON THE MAIN FEED. Switching
+one on sends a copy to the server, where everyone can see it; both off takes the copy down. A drawing is only
+ever put on show by one of those taps. A device not signed in as AJ sees none of it and asks nothing more.
+Added 8 Dec 2026, tidying (the switch `tidy`): on "My timeline", Choose puts a tick box on every piece, with
+"Tick all older versions", and Delete ticked removes the ticked ones from this device. Duplicate makes a
+second copy of a piece on this device, to try something on without touching the first.
+Added 8 Dec 2026, Save to camera roll (the switch `roll`): hands the picture to the device's own share sheet,
+where "Save Image" puts it with the photos. The site sends it nowhere itself. Only shown where a device has one.
+Added 8 Dec 2026: on "AJ's timeline" a drawing that is also on this device has Edit, as on "My timeline".
+Added 8 Dec 2026, speed (the switch `quick`): a published drawing's small picture is kept on the device once
+drawn (QA.piece in js/core.js), so AJ's timeline does not open and redraw every drawing on every visit.
+Added 15 Dec 2026, the recycle bin (the switch `bin`; Clive: "can delete go to a recycle bin?"): Delete, and
+Delete ticked, move pieces to a bin on this device in one tap (QA.bin in js/core.js). "Recycle bin" shows what
+is in it, with Restore, and "Delete for good" or "Empty the bin", each asked twice. This also mended Delete,
+whose "Really delete?" was lost when the list was drawn again while it waited for the second tap.
+
+## js/slim.js
+
+The size shown is the size that counts, worked out, not guessed, by js/aj.js (QA.aj.sizeOf) exactly as it
+measures before sending: since 15 Dec 2026 (the switch `packlimit`) that is the drawing packed, as it is sent,
+10 MB at most, and it may unpack to 40 MB at most. With that switch off, the unpacked size, 10 MB at most.
+
+Saving makes a NEW drawing, "Name (smaller)". The first one is never changed. The copy is an ordinary drawing in
+the same format as every other (engine.js), so it replays anywhere, today and later.
+
+The slider, from the right (as it is) to the left:
+  10      as it is.
+  9       leaves out the strokes that were undone and never brought back. The picture is exactly the same;
+          the replay no longer shows those strokes being drawn and undone.
+  8 to 0  also leaves out pen points that lie on the line between their neighbours, a little more at each
+          step to the left: under a quarter of a pixel off the line at 8, up to 6 pixels at 0. Further left the
+          curves get straighter. The time a left-out point took goes to the next point, so the replay keeps its
+          pace. The first and last point of every stroke always stay.
+The preview is the copy itself, drawn by the same code that replays it, and is compared with the original
+pixel by pixel, so "Looks the same" is measured, not promised.

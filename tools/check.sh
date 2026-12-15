@@ -213,6 +213,30 @@ found="$(grep -lE 'friend-ask|friend\.ask|FR\.ask|post\.pics|PO\.pics' public/*.
   && ok "A friend's drawing is sent to AJ from one tap only, and gets its pictures from AJ's yes only." \
   || say "A friend's drawing is sent, or given pictures, from: $found Only the taps on My timeline may (FR.ask and PO.pics once each)."
 
+# AJ's invite words (15 Dec 2026, Clive: "Can aj have a screen so she can see which words have been given with a note
+# and if they have been claimed and have it so she can cancel them if logged in"). Only AJ's sign-in lists, makes or
+# cancels one. The server makes the word and tells it once, in the answer that makes it; it is kept only scrambled,
+# and never on the device. Only an OPEN word signs up. A used or cancelled word loses its scrambled copy but keeps its
+# line: nothing in the list is ever removed. The limits on wrong invite words are as they were (5, then 15 minutes).
+if [ -f public/api/aj.php ]; then
+  [ "$(grep -A1 -E "^    case 'invite(-make|-cancel)?':" public/api/aj.php | grep -c "if (!signedIn()) out(401")" = "3" ] \
+    && grep -A2 "if (\$a === 'invite-list')" public/api/aj.php | grep -q "if (!signedIn()) out(401" \
+    && [ "$(grep -c "'word' => " public/api/aj.php)" = "1" ] && grep -q "out(200, \['ok' => true, 'word' => \$word, " public/api/aj.php \
+    && grep -A14 "^    case 'invite-make':" public/api/aj.php | grep -q "'hash' => password_hash(\$word, PASSWORD_DEFAULT)" \
+    && ! grep -A14 '^function inviteBox' public/api/aj.php | grep -q "'hash'" \
+    && [ "$(grep -c 'unset($list\[' public/api/aj.php)" = "3" ] && [ "$(grep -c "unset(\$list\[\$[a-z]*\]\['hash'\]);" public/api/aj.php)" = "3" ] && ! grep -q 'array_splice($list' public/api/aj.php \
+    && grep -q "if (\$e\['state'\] === 'open' && password_verify(\$word, " public/api/aj.php \
+    && grep -A3 "^    case 'locker-join':" public/api/aj.php | grep -q '\$tries = inviteTries();' && grep -A3 "^    case 'locker-join':" public/api/aj.php | grep -q '\$wait = pausedFor(\$tries);' \
+    && grep -q '^const MAX_TRIES = 5; ' public/api/aj.php && grep -q '^const PAUSE = 900; ' public/api/aj.php \
+    && grep -q '^const INVITE_OPEN = 10; ' public/api/aj.php && grep -q '^const INVITE_LIST = 200; ' public/api/aj.php && grep -q '^const NOTE_MAX = 40; ' public/api/aj.php \
+    && ok "Only AJ's sign-in sees, makes or cancels invite words; a word is told once and kept scrambled; only an open one signs up; nothing is removed from the list." \
+    || say "AJ's invite words changed (public/api/aj.php): who may ask, how a word is kept, which words can sign up, the list's limits or the wrong-word limits. Ask Clive first."
+fi
+found="$(grep -lE 'invite-(list|make|cancel)|makeInvite|cancelInvite|locker\.invites|LK\.invites' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/signin\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && ! grep -qE 'localStorage|sessionStorage|indexedDB' public/js/signin.js && grep -q '^    invites: true' public/js/core.js \
+  && ok "Only AJ's sign-in page asks about invite words, keeps no word on the device, and sits behind the switch invites." \
+  || say "Invite words are asked about from: $found (or js/signin.js keeps something on the device, or the switch invites is missing). Only AJ's sign-in page may."
+
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
 found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'locker-book*' -o -path 'public/api/friend-*' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "The server's own sign-in files are not in the project." || say "These belong to the server only and must not be in the project: $found"

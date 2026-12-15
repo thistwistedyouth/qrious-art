@@ -84,6 +84,17 @@
     listPublic();
   }
 
+  // A button that asks "Really?" first, and does the thing on the second tap within 4 seconds.
+  function twice(word, really, go) {
+    var b = QA.el("button", { class: "btn small", type: "button", text: word }), armed = false;
+    b.addEventListener("click", function () {
+      if (armed) { b.disabled = true; go(); return; }
+      armed = true; b.textContent = really; b.classList.add("danger");
+      setTimeout(function () { armed = false; b.textContent = word; b.classList.remove("danger"); }, 4000);
+    });
+    return b;
+  }
+
   // ---------- what is public (the switch `post`) ----------
   var PO = QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;
   function whereWords(on) { return on.timeline && on.feed ? "On your timeline and the main feed" : on.timeline ? "On your timeline" : on.feed ? "On the main feed" : "Nowhere"; }
@@ -93,14 +104,7 @@
     if (!post.items.length) { box.appendChild(QA.el("p", { class: "soft", text: "Nothing is public yet. Switch a drawing on from My timeline and it will be listed here." })); return; }
     var ul = QA.el("ul", { class: "aj-list" });
     post.items.forEach(function (it) {
-      var take = QA.el("button", { class: "btn small", type: "button", text: "Take down" }), armed = false;
-      take.addEventListener("click", function () {
-        if (!armed) {
-          armed = true; take.textContent = "Really take it down?"; take.classList.add("danger");
-          setTimeout(function () { armed = false; take.textContent = "Take down"; take.classList.remove("danger"); }, 4000);
-          return;
-        }
-        take.disabled = true;
+      var take = twice("Take down", "Really take it down?", function () {
         PO.take(it.id).then(function (r) {
           if (r.ok) { QA.shelfAgain(); QA.toast("“" + it.title + "” is taken down. Nobody else can see it now."); paintPublic(r.post); listHidden(); return; }
           take.disabled = false;
@@ -133,6 +137,7 @@
   // Signed in as AJ, this is where the invite word is set. Without one, nobody can make a sketchbook login.
   function paintInvite() {
     if (!QA.isOn("locker")) return;
+    if (WORDS) { listWords(); return; }
     QA.aj.locker.state(true).then(function (s) {
       if (!s.ok) { say("inviteState", "The sketchbook login isn't answering just now."); return; }
       var n = s.count === null ? "" : (s.count === 0 ? " Nobody has a sketchbook login yet." : s.count === 1 ? " One sketchbook login exists." : " " + s.count + " sketchbook logins exist.");
@@ -160,6 +165,77 @@
     say("inviteMsg", "Shutting."); busy($("inviteForm"), true);
     QA.aj.locker.setInvite("").then(function (r) { inviteAnswer(r, "Sign-up is shut."); });
   });
+
+  // ---------- AJ's invite words (15 Dec 2026, the switch `invites`) ----------
+  // Several open at once, each with a note. The server makes each word and tells it once, in the answer to
+  // "Make an invite word"; it is shown here until "Done" and kept nowhere on the device. The list shows notes only.
+  var WORDS = QA.isOn("invites"), LK = QA.aj.locker;
+  $("inviteForm").hidden = WORDS; $("wordsBox").hidden = !WORDS;
+  function off(r) {
+    if (r.status === 401) { QA.toast("You've been signed out. Sign in again."); hideWord(); show("paneIn"); return; }
+    QA.toast(r.status === 0 ? "The site can't be reached. Check the internet and try again." : "That didn't work. Try again in a moment.");
+  }
+  function day(s) { return QA.fmtDate(s * 1000); }
+  function paintWords(b) {
+    var n = b.count === 1 ? " One sketchbook login exists." : " " + (b.count || "No") + " sketchbook logins exist.";
+    say("inviteState", (b.open ? (b.open === 1 ? "ONE INVITE WORD IS OPEN" : b.open + " INVITE WORDS ARE OPEN") + ". One word makes one sketchbook login."
+      : "No invite word is open, so nobody can make a sketchbook login.") + n);
+    var box = $("wordList"); box.textContent = "";
+    if (!b.items.length) { box.appendChild(QA.el("p", { class: "soft", text: "None yet. Make one above." })); return; }
+    var ul = QA.el("ul", { class: "aj-list" });
+    b.items.forEach(function (w) {
+      var sub = "Made " + day(w.made) + ". " + (w.state === "used" ? "Claimed by " + w.by + " on " + day(w.at) + "."
+        : w.state === "cancelled" ? "Cancelled on " + day(w.at) + "." : "Not claimed yet."), kids = [
+        QA.el("span", { class: "aj-name" }, [QA.el("span", { text: w.note || "No note" }), QA.el("span", { class: "soft aj-sub", text: sub })])];
+      if (w.state === "open") {
+        var c = twice("Cancel", "Really cancel it?", function () {
+          LK.cancelInvite(w.id).then(function (r) {
+            if (r.ok) { QA.toast("Cancelled. Nobody can use that word now."); paintWords(r.invites); return; }
+            c.disabled = false;
+            if (r.error === "used") { QA.toast("Too late: that word has just been claimed."); listWords(); return; }
+            off(r);
+          });
+        });
+        kids.push(c);
+      }
+      ul.appendChild(QA.el("li", { class: "aj-" + w.state }, kids));
+    });
+    box.appendChild(ul);
+  }
+  function listWords() {
+    LK.invites().then(function (r) {
+      if (r.ok) { paintWords(r.invites); return; }
+      say("inviteState", r.status === 401 ? "Sign in again to see your invite words." : "The invite words aren't answering just now.");
+    });
+  }
+  function hideWord() { $("wordShow").textContent = $("wordFor").textContent = ""; $("wordNew").hidden = true; }
+  $("wordForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var note = $("wordNote").value.replace(/\s+/g, " ").trim(), form = this;
+    if (!note) { say("wordMsg", "Write who it is for first, such as \"for Sam\"."); $("wordNote").focus(); return; }
+    say("wordMsg", "Making."); busy(form, true);
+    LK.makeInvite(note).then(function (r) {
+      busy(form, false);
+      if (!r.ok) {
+        var m = r.error === "open-full" ? "You have " + r.max + " words open, the most at once. Cancel one you no longer need first."
+          : r.error === "list-full" ? "The list is full. Ask Clive to make room." : r.error === "note" ? "Keep the note to " + r.max + " letters or fewer." : "";
+        say("wordMsg", m);
+        if (!m) off(r);
+        return;
+      }
+      say("wordMsg", ""); $("wordNote").value = "";
+      $("wordFor").textContent = "Your new invite word (" + note + "):";
+      $("wordShow").textContent = r.word; $("wordNew").hidden = false;
+      paintWords(r.invites); cheer();
+    });
+  });
+  $("wordCopy").addEventListener("click", function () {
+    var w = $("wordShow").textContent;
+    function pick() { var g = document.createRange(); g.selectNodeContents($("wordShow")); getSelection().removeAllRanges(); getSelection().addRange(g); QA.toast("It's selected. Copy it from your device's menu."); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(w).then(function () { QA.toast("Copied."); }, pick);
+    else pick();
+  });
+  $("wordDone").addEventListener("click", hideWord);
 
   function listHidden() {
     var box = $("hiddenList");
@@ -193,6 +269,7 @@
 
   $("outBtn").addEventListener("click", function () {
     var b = this; b.disabled = true;
+    hideWord();
     QA.aj.signOut().then(function () {
       b.disabled = false;
       QA.toast("Signed out. See you soon, AJ.");

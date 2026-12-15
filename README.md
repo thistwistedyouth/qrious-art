@@ -32,7 +32,7 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `public/steps.html` + `js/steps-desk.js` | The step card maker: move the cuts in a drawing and add words to each step |
 | `public/js/steps.js` | What step cards are, the site's own cuts, the pictures on the cards and the ghost lines |
 | `public/pads.html` + `js/pads.js` | The pad stage: four pads that each play a drawing, a paper piece, words, a beat or the live camera, mixed on one stage, with a mirror, a kaleidoscope and Shatter |
-| `public/signin.html` + `js/signin.js` | AJ's sign-in page: choosing her password the first time, signing in and out, her hidden pieces |
+| `public/signin.html` + `js/signin.js` | AJ's sign-in page: choosing her password the first time, signing in and out, her hidden pieces, what is public, and her invite words |
 | `public/js/aj.js` | AJ's sign-in button in the header, the list of hidden pieces every page reads, and the only script that talks to the server |
 | `public/api/aj.php` | The only code that runs on the server: AJ's password, her sign-in and her hidden pieces, and the sketchbook login. It says at the top what it keeps and how to reset a forgotten password |
 | `public/locker.html` + `js/locker.js` | The sketchbook login page: making a login with an invite word, signing in and out. Not linked from any page a visitor sees |
@@ -40,6 +40,7 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
 | `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
+| `docs/SCRIPT-NOTES.md` | Long notes moved out of the tops of `js/aj.js`, `js/timeline.js` and `js/slim.js`, word for word, to keep the site under its 500 KB weight |
 
 ## The artist's door (planned)
 
@@ -118,16 +119,17 @@ A login is a sketchbook name and a password. It is there so that, later, a sketc
 
 AJ's friends (since 15 Dec 2026, the switch `friends`): every page has a **Sign in** button. A friend signs up there with an invite word AJ made for them (they need to be 13 or over), and their drawings are theirs: on their device and in their own locker. Under a studio drawing on **My timeline** they can press **Ask AJ to show this**. AJ, signed in, sees **Your friends asked you** at the top of **My timeline**: **Look at it**, then **Show it on the main gallery** or **No thanks**. A shown drawing goes on the front page only, "by" the friend's sketchbook name, and either of them can take it down. To turn it off, set `friends` to `false` in `public/js/core.js` (the button and the asking go; what is already shown stays until taken down).
 
-To give somebody a login (AJ, or one of her friends):
+To give somebody a login (AJ, or one of her friends), since 15 Dec 2026 (the switch `invites`):
 
 1. Open https://qriousart.com/signin.html and sign in as AJ.
-2. Under **The sketchbook login**, type an invite word (at least 6 letters or numbers) and press **Save the invite word**. Choose it yourself. Never write it in a chat or a file.
-3. On the device that is to have the login, open https://qriousart.com/locker.html, press **Make a new login**, and type the invite word, a made-up sketchbook name and a password.
-4. The word is now used up, and sign-up is shut again. The sign-in page says how many logins exist.
+2. Under **Invite a friend**, write who it is for in **Who is it for?** (for example "for Sam"; a first name or a nickname is plenty) and press **Make an invite word**.
+3. The site makes the word (three easy words and a number) and shows it ONCE, with a **Copy** button. Copy it or write it down, give it to the friend yourself, then press **Done, hide it**. After that only the note is shown: the server keeps the word scrambled, like a password. A lost word: cancel it and make a new one.
+4. On the friend's device, open https://qriousart.com/locker.html (or the **Sign in** button on any page), press **Make a new login**, and type the invite word, a made-up sketchbook name and a password.
+5. **Your invite words** on the sign-in page lists every word: its note, the day it was made, and "Not claimed yet", "Claimed by NAME on DATE" or "Cancelled on DATE".
 
-**Shut sign-up** on the sign-in page takes an unused word away. Five wrong invite words rest sign-up for 15 minutes; five wrong passwords rest that sketchbook name for 15 minutes.
+Up to 10 words can be open at once. **Cancel** (press it twice) stops an unclaimed word from ever being used; it stays in the list as cancelled. A claimed word cannot be cancelled. Five wrong invite words rest sign-up for 15 minutes, whichever word was meant; five wrong passwords rest that sketchbook name for 15 minutes. With `invites` set to `false` in `public/js/core.js` the page goes back to the old way: one word you type yourself, and **Shut sign-up**.
 
-A forgotten sketchbook password: there is no email, so there is no reset link. NOW THAT FRIENDS HAVE LOGINS, DO NOT DELETE `lockers.php`: that removes every login. A friend who forgets makes a new login with a new invite word. Before friends had logins, open the folder `qriousart-private` in 20i's File Manager (or `api/private`), delete `lockers.php` and `locker-signins.php`, then set a new invite word and make the login again. The new login starts with an empty locker: the old one's copies stay in a folder whose name starts `locker-book-`, which can be deleted there too. The drawings on the device are not affected.
+A forgotten sketchbook password: there is no email, so there is no reset link. NOW THAT FRIENDS HAVE LOGINS, DO NOT DELETE `lockers.php`: that removes every login. A friend who forgets makes a new login with a new invite word. Before friends had logins, open the folder `qriousart-private` in 20i's File Manager (or `api/private`), delete `lockers.php` and `locker-signins.php`, then make a new invite word and make the login again. The new login starts with an empty locker: the old one's copies stay in a folder whose name starts `locker-book-`, which can be deleted there too. The drawings on the device are not affected.
 
 Where the copies are: in the same private folder, one folder for each login (`locker-book-` then the sketchbook name), one file for each drawing. No browser can open them. Whoever holds the 20i account can.
 

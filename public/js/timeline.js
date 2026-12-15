@@ -2,30 +2,7 @@
  * "AJ's timeline" is what has been published (the art and paper folders). "My timeline" is this device.
  * Pieces AJ has hidden are left out (js/aj.js). When AJ is signed in, she sees them faded, and every piece
  * of hers has Hide or Show again. On "My timeline" anyone can delete what is on their own device.
- * Added 8 Dec 2026, Edit (the switch `edit`): on "My timeline" each piece has Edit, which first keeps a copy
- * of the piece as it is (an "older version", shown under it) and then opens it in the studio or the paper desk.
- * Added 8 Dec 2026, the locker, leg 2 (the switch `lockerkeep`): on a device signed in to a sketchbook login,
- * each studio drawing on "My timeline" has "Keep a copy in my locker". A drawing is only ever sent by that tap.
- * A device that has never signed in to a sketchbook asks the server nothing and sees none of it.
- * Added 8 Dec 2026, the tools on the picture (the switch `tools`): on "My timeline" each picture carries Edit,
- * Replay, Save picture, Save file and Delete, and a tap on the picture itself opens it to carry on drawing
- * (the old one is kept first, as Edit does). Saving is a download to the device: nothing is sent anywhere.
- * Added 8 Dec 2026, AJ chooses what is public (the switch `post`; docs/ideas/aj-public.md): on a device signed in
- * as AJ, each studio drawing on "My timeline" has two switches, ON AJ'S TIMELINE and ON THE MAIN FEED. Switching
- * one on sends a copy to the server, where everyone can see it; both off takes the copy down. A drawing is only
- * ever put on show by one of those taps. A device not signed in as AJ sees none of it and asks nothing more.
- * Added 8 Dec 2026, tidying (the switch `tidy`): on "My timeline", Choose puts a tick box on every piece, with
- * "Tick all older versions", and Delete ticked removes the ticked ones from this device. Duplicate makes a
- * second copy of a piece on this device, to try something on without touching the first.
- * Added 8 Dec 2026, Save to camera roll (the switch `roll`): hands the picture to the device's own share sheet,
- * where "Save Image" puts it with the photos. The site sends it nowhere itself. Only shown where a device has one.
- * Added 8 Dec 2026: on "AJ's timeline" a drawing that is also on this device has Edit, as on "My timeline".
- * Added 8 Dec 2026, speed (the switch `quick`): a published drawing's small picture is kept on the device once
- * drawn (QA.piece in js/core.js), so AJ's timeline does not open and redraw every drawing on every visit.
- * Added 15 Dec 2026, the recycle bin (the switch `bin`; Clive: "can delete go to a recycle bin?"): Delete, and
- * Delete ticked, move pieces to a bin on this device in one tap (QA.bin in js/core.js). "Recycle bin" shows what
- * is in it, with Restore, and "Delete for good" or "Empty the bin", each asked twice. This also mended Delete,
- * whose "Really delete?" was lost when the list was drawn again while it waited for the second tap. */
+ * Each part added since, with its switch: docs/SCRIPT-NOTES.md (js/timeline.js). */
 (function () {
   "use strict";
   var QA = window.QA, PP = QA.paper;
