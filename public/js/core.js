@@ -50,13 +50,15 @@
     books: true,    // a second sketchbook on this device, kept apart from the first, with its switch in Settings (8 Dec 2026)
     quick: true,    // speed: a replay keeps places to jump back to, and a published drawing's small picture is kept on the device (8 Dec 2026)
     post: true,     // AJ chooses what is public: the two switches on My timeline and the list on her sign-in page, for AJ signed in (8 Dec 2026, docs/ideas/aj-public.md)
-    // 15 Dec 2026, on the side line studio-locker-speed, not live until Clive says "Yes, go live":
+    // 15 Dec 2026, Clive: "Go live":
     lockerauto: true, // the studio keeps a signed-in sketchbook's locker up to date by itself, studio drawings only (js/aj.js)
     pack: true,     // a drawing is sent to the server packed small with gzip, and unpacked there
     pics: true,     // a public drawing carries its finished picture and a small one, so lists show those instead of drawing strokes
     puton: true,    // "Put on my timeline": one tap on My timeline and in the studio, for AJ signed in
     rerun: true,    // Replay in the studio, with "Back to drawing"; and Edit always in view on a replay of a drawing on this device
-    quickopen: true // the studio keeps a picture of each layer, so opening a drawing does not redraw every stroke
+    quickopen: true, // the studio keeps a picture of each layer, so opening a drawing does not redraw every stroke
+    bin: true,      // Delete on My timeline moves a piece to a recycle bin on this device, to restore or empty (15 Dec 2026)
+    saveas: true    // the studio's More: "Save and close" and "Save as a copy" (15 Dec 2026)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 
@@ -348,6 +350,79 @@
         t.objectStore("docs").delete(id);
         t.objectStore("meta").delete(id);
       });
+    }
+  };
+
+  // ---------- the recycle bin (the switch `bin`, 15 Dec 2026, Clive: "can delete go to a recycle bin?") ----------
+  // Delete on "My timeline" moves a piece here, whole: the drawing or paper piece and its card, as they were.
+  // Restore puts it back exactly. Only "Empty" (one piece or all, each asked twice) takes it away for good.
+  // A store of its own on this device (`qriousart-bin`, `-dad` for the second sketchbook). Nothing is sent anywhere.
+  var binDb = null;
+  function binOpen() {
+    if (binDb) return binDb;
+    binDb = new Promise(function (res, rej) {
+      var rq;
+      try { rq = indexedDB.open(QA.bookKey("qriousart-bin"), 1); } catch (e) { rej(e); return; }
+      rq.onupgradeneeded = function () { if (!rq.result.objectStoreNames.contains("items")) rq.result.createObjectStore("items", { keyPath: "key" }); };
+      rq.onsuccess = function () { res(rq.result); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+    return binDb;
+  }
+  function binTx(mode, fn) {
+    return binOpen().then(function (db) {
+      return new Promise(function (res, rej) {
+        var t = db.transaction("items", mode), out;
+        t.oncomplete = function () { res(out); };
+        t.onerror = t.onabort = function () { rej(t.error); };
+        out = fn(t.objectStore("items"));
+      });
+    });
+  }
+  function binStore(kind) { return kind === "paper" ? QA.paper.store : QA.store; }
+  QA.bin = {
+    // Moves one piece into the bin. It leaves its store only once the bin holds it safely.
+    put: function (kind, id) {
+      var S = binStore(kind);
+      return Promise.all([S.get(id), S.list(true)]).then(function (r) {
+        var doc = r[0], meta = null;
+        if (!doc) throw new Error("gone");
+        r[1].forEach(function (m) { if (m.id === id) meta = m; });
+        var item = { key: kind + ":" + id, kind: kind, id: id, at: Date.now(), doc: doc, meta: meta || { id: id, title: doc.title } };
+        return binTx("readwrite", function (s) { s.put(item); }).then(function () { return S.remove(id); });
+      });
+    },
+    // What is in the bin, newest first: the cards only, never the pieces themselves.
+    list: function () {
+      var r;
+      return binTx("readonly", function (s) { r = s.getAll(); }).then(function () {
+        return (r.result || []).map(function (it) {
+          return { key: it.key, kind: it.kind, id: it.id, at: it.at, title: (it.meta && it.meta.title) || it.doc.title || "Untitled", thumb: it.meta && it.meta.thumb, snap: !!(it.doc && it.doc.snapOf) };
+        }).sort(function (a, b) { return b.at - a.at; });
+      }, function () { return []; });
+    },
+    // Puts a piece back as it was. If the device has a piece with the same id again, it comes back as a copy.
+    restore: function (key) {
+      var r;
+      return binTx("readonly", function (s) { r = s.get(key); }).then(function () {
+        var it = r.result;
+        if (!it) throw new Error("gone");
+        var S = binStore(it.kind);
+        return S.get(it.id).then(function (there) {
+          var doc = it.doc, meta = it.meta;
+          if (there) {
+            doc = JSON.parse(JSON.stringify(doc)); meta = JSON.parse(JSON.stringify(meta));
+            doc.id = meta.id = it.kind === "paper" ? QA.paper.newId() : QA.newDoc().id;
+          }
+          return (it.kind === "paper" ? S.save(doc) : S.save(doc, meta)).then(function () {
+            return binTx("readwrite", function (s) { s["delete"](key); });
+          });
+        });
+      });
+    },
+    // Takes pieces away for good: one (key), or every one in the bin (no key).
+    empty: function (key) {
+      return binTx("readwrite", function (s) { if (key) s["delete"](key); else s.clear(); });
     }
   };
 

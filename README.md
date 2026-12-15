@@ -69,7 +69,7 @@ This is the quick way, with no GitHub. It is for studio drawings only.
 4. To take it down, switch both off, or press **Take down** in the list **What is public** on the sign-in page. The drawing on the tablet is not touched.
 5. If she changes the drawing afterwards, the site still shows the copy that went up. The tag says **Public: an older copy**, and **Show the newer one** puts the new one up.
 
-The most is 200 public drawings, each 3 MB at most. A drawing taken down is kept on the server in a folder nobody can open from a browser (`shelf/retired`); Clive can delete it for good in 20i's File Manager. To turn the whole thing off, set `post` to `false` in `public/js/core.js`: the switches and the list go, and what is already public stays on show until it is taken down (set `shelf` to `false` as well to stop showing it).
+The most is 200 public drawings, each 10 MB at most (sent packed small, so 20i's guard lets them through). A drawing taken down is kept on the server in a folder nobody can open from a browser (`shelf/retired`); Clive can delete it for good in 20i's File Manager. To turn the whole thing off, set `post` to `false` in `public/js/core.js`: the switches and the list go, and what is already public stays on show until it is taken down (set `shelf` to `false` as well to stop showing it).
 
 ## How AJ makes a lesson
 
@@ -113,7 +113,7 @@ A forgotten password: in 20i's File Manager, open the folder `qriousart-private`
 
 ## The sketchbook login (by invite only)
 
-A login is a sketchbook name and a password. It is there so that, later, a sketchbook can follow its owner from one device to another. Leg 1 (live) signs up, in and out. Leg 2 (live since 8 Dec 2026) lets a signed-in sketchbook keep a copy of a studio drawing on the server: on **My timeline**, press **Keep a copy in my locker**. Nothing goes unless that button is pressed. One drawing can be 3 MB, a locker 40 drawings and 40 MB. **Take out of my locker** deletes the server's copy for good; the drawing on the device is not touched. Getting a copy back on another device is leg 3 (live since 8 Dec 2026: on the login page, signed in, press **Bring to this device** beside a drawing; the copy stays in the locker, and a drawing already on the device is never silently replaced). Nobody can make a login without an invite word, and visitors are not offered it.
+A login is a sketchbook name and a password. It is there so that, later, a sketchbook can follow its owner from one device to another. Leg 1 (live) signs up, in and out. Leg 2 (live since 8 Dec 2026) lets a signed-in sketchbook keep a copy of a studio drawing on the server: on **My timeline**, press **Keep a copy in my locker**. Since 15 Dec 2026 a copy also goes by itself a little after each studio save, on a device signed in to a sketchbook (the switch `lockerauto`). One drawing can be 10 MB, a locker 5,000 drawings and 10 GB. **Take out of my locker** deletes the server's copy for good; the drawing on the device is not touched. Getting a copy back on another device is leg 3 (live since 8 Dec 2026: on the login page, signed in, press **Bring to this device** beside a drawing; the copy stays in the locker, and a drawing already on the device is never silently replaced). Nobody can make a login without an invite word, and visitors are not offered it.
 
 To give somebody a login (at first, only AJ):
 

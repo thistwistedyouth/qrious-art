@@ -131,7 +131,7 @@
   // ---------- the sketchbook login, "the locker" (8 Dec 2026, behind the switch `locker`) ----------
   // A second, separate sign-in: a sketchbook name and a password, by invite word only. This leg signs up,
   // in and out and nothing more: no drawing is sent. Only locker.html and AJ's sign-in page ask these.
-  var lockerP = null, LKEY = "qa-locker-key", LOCKER_ONE = 3145728;   // one drawing: 3 MB at most
+  var lockerP = null, LKEY = "qa-locker-key", LOCKER_ONE = 10485760;   // one drawing: 10 MB at most
   function lockerRemembered() { try { return localStorage.getItem(LKEY) === "1"; } catch (e) { return false; } }
   function lockerNorm(l) {
     l = l || {};
@@ -257,7 +257,7 @@
 
   // ---------- AJ chooses what is public (8 Dec 2026, behind the switch `post`) ----------
   // The server answers each of these with AJ's list of what is public: the cards only, never a drawing.
-  var POST_ONE = 3145728;   // one drawing: 3 MB at most
+  var POST_ONE = 10485760;   // one drawing: 10 MB at most
   function postNorm(j) {
     var b = j && j.post;
     if (!j || j.ok !== true || !b || !Array.isArray(b.items)) { j = j || {}; j.ok = false; return j; }

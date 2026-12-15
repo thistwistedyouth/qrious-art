@@ -63,7 +63,8 @@
  *   POST ?a=locker-take    take one out for good: {id} (signed in only)
  * WHAT GOES: a studio drawing only (the list of strokes: numbers, a title, step captions). Never a paper
  * piece, a photo or sound: anything with kind "paper", or with a very long piece of text in it, is refused.
- * HOW BIG: one drawing 3 MB at most, 40 drawings and 40 MB in one locker.
+ * HOW BIG: one drawing 10 MB at most, 5,000 drawings and 10 GB in one locker (15 Dec 2026, Clive: storage is no worry;
+ *   the counts only stop a runaway device).
  * WHO CAN READ IT: in this leg, nobody through the site. There is no question that hands a drawing back
  * (that is leg 3 and needs Clive's yes). The list is given only to a device signed in to that sketchbook.
  * Another sketchbook, a visitor and AJ's own sign-in get nothing, and cannot put or take.
@@ -91,7 +92,7 @@
  *   POST ?a=post-take    take it down: {id}
  * WHO: AJ's sign-in only (signedIn()). A visitor and a sketchbook login are refused, each one.
  * WHAT GOES: a studio drawing only, looked over by the very check the locker uses (lockerDrawing). Never a
- * paper piece, a photo or sound. HOW BIG: one drawing 3 MB at most, 200 public drawings.
+ * paper piece, a photo or sound. HOW BIG: one drawing 10 MB at most (15 Dec 2026, Clive: "10mb max please"), 200 public drawings.
  * WHERE: the shelf, the folder shelf/ beside api/, written by this code and never in the project:
  *   shelf/art/shelf_ID.json  the public copy, exactly as her device sent it. The server chooses the name.
  *   shelf/index.json         the list every visitor's page reads: for each drawing its file name, title, date
@@ -119,11 +120,11 @@ const INVITE_MIN = 6;        // the shortest invite word
 const INVITE_MAX = 60;
 const MAX_LOCKERS = 50;      // sketchbook logins at most
 const ALL_TRIES = 40;        // wrong passwords across all sketchbook names before every sketchbook sign-in rests
-const LOCKER_ONE = 3145728;     // the biggest drawing a locker takes: 3 MB
-const LOCKER_COUNT = 40;       // drawings in one locker at most
-const LOCKER_TOTAL = 41943040; // one locker in all: 40 MB
+const LOCKER_ONE = 10485760;    // the biggest drawing a locker takes: 10 MB
+const LOCKER_COUNT = 5000;     // drawings in one locker at most
+const LOCKER_TOTAL = 10737418240; // one locker in all: 10 GB
 const LOCKER_TEXT = 2000;      // the longest piece of text inside a drawing (a title or a caption is far shorter)
-const POST_ONE = 3145728;      // the biggest drawing AJ can put on show: 3 MB
+const POST_ONE = 10485760;     // the biggest drawing AJ can put on show: 10 MB
 const POST_COUNT = 200;        // public drawings on the shelf at most
 const POST_PLACES = ['timeline', 'feed'];   // where a public drawing can show: AJ's timeline, the front page
 const POST_PIC = 524288;       // a public drawing's finished picture (a JPEG about 800 across): 512 KB at most
@@ -498,10 +499,9 @@ function lockerDrawing(string $raw): ?array
         if (!is_array($op) || !isset($op['k']) || !is_string($op['k'])) return null;
         if ($op['k'] === 's') $strokes++;
     }
-    // No long text anywhere: a photo or a sound tucked into a drawing would be one.
-    $long = false;
-    array_walk_recursive($d, function ($v) use (&$long) { if (is_string($v) && strlen($v) > LOCKER_TEXT) $long = true; });
-    if ($long) return null;
+    // No long text anywhere: a photo or a sound tucked into a drawing would be one. Read without copying (15 Dec
+    // 2026: array_walk_recursive doubled the memory, too much for a 10 MB drawing), and names are checked too.
+    if (!lockerNoLongText($d)) return null;
     $title = isset($d['title']) && is_string($d['title']) ? $d['title'] : '';
     $updated = $d['updated'] ?? 0;
     $updated = (is_int($updated) || is_float($updated)) && $updated > 0 && $updated < 9e15 ? (int) $updated : 0;
@@ -509,11 +509,27 @@ function lockerDrawing(string $raw): ?array
         'updated' => $updated, 'strokes' => $strokes, 'w' => (int) $d['w'], 'h' => (int) $d['h']];
 }
 
+function lockerNoLongText(array $d): bool
+{
+    $todo = [$d];
+    while ($todo) {
+        foreach (array_pop($todo) as $k => $v) {
+            if (is_string($k) && strlen($k) > LOCKER_TEXT) return false;
+            if (is_array($v)) $todo[] = $v;
+            elseif (is_string($v) && strlen($v) > LOCKER_TEXT) return false;
+        }
+    }
+    return true;
+}
+
 // The body of a question that carries a file (locker-put, post-put, post-pic): read whole, refused if too big.
 function sentBody(int $max): string
 {
-    if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > $max) out(413, ['error' => 'big', 'max' => $max]);
+    $said = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($said > $max) out(413, ['error' => 'big', 'max' => $max]);
     $raw = (string) file_get_contents('php://input', false, null, 0, $max + 1);
+    // Bigger than the server's own limit (post_max_size): PHP drops the body. Say "too big", not "not a drawing".
+    if ($raw === '' && $said > 0) out(413, ['error' => 'big', 'max' => $max]);
     if (strlen($raw) > $max) out(413, ['error' => 'big', 'max' => $max]);
     return $raw;
 }

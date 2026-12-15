@@ -57,7 +57,7 @@
     <button class="btn small" id="rrPlay" type="button">Pause</button>
     <input class="scrub" id="rrScrub" type="range" min="0" max="1000" value="0" aria-label="Where you are in the replay">
     <output id="rrClock" for="rrScrub">0:00 / 0:00</output>
-    <label for="rrSpeed" class="small">Speed <select id="rrSpeed"><option value="1">Real speed</option><option value="4">4 times</option><option value="16">16 times</option><option value="64">64 times</option></select></label>
+    <label for="rrSpeed" class="small">Speed <select id="rrSpeed"><option value="64" selected>Fastest (64 times)</option><option value="16">16 times</option><option value="4">4 times</option><option value="1">Real speed</option></select></label>
     <button class="btn small primary" id="rrBack" type="button">Back to drawing</button>
   </div>
   <div class="along" id="pickBar" hidden>
@@ -122,6 +122,8 @@
   </aside>
 
   <div class="menu pop" id="moreMenu" hidden>
+    <button class="btn" id="saveCloseBtn" type="button" data-switch="saveas">Save and close</button>
+    <button class="btn" id="saveCopyBtn" type="button" data-switch="saveas">Save as a copy</button>
     <button class="btn" id="newBtn" type="button">New drawing</button>
     <button class="btn" id="pngBtn" type="button">Download picture</button>
     <button class="btn" id="fileBtn" type="button">Download drawing file</button>

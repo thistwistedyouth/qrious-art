@@ -131,7 +131,7 @@ put "$(doc dtest1 'Test egg' 5)" "$JN";                 want "A visitor cannot p
 put "$(doc dtest1 'Test egg' 5)" "$JA";                 want "AJ's own sign-in is not a locker: it cannot put one either" 401 '"error":"signed-out"'
 put "$(doc dtest1 'Test egg' 5)" "$JL" "X-Nothing: 1";  want "A drawing sent without the site's own header is refused" 403 'forbidden'
 check "Nothing was kept by any of those" '[ -z "$(BOOK)" ]'
-get locker-list "$JL";                                  want "A signed-in sketchbook starts with an empty locker and is told the limits" 200 '"items":[],"bytes":0,"max":{"one":3145728,"count":40,"total":41943040}'
+get locker-list "$JL";                                  want "A signed-in sketchbook starts with an empty locker and is told the limits" 200 '"items":[],"bytes":0,"max":{"one":10485760,"count":5000,"total":10737418240}'
 put "$(doc dtest1 'Test egg' 5)" "$JL";                 want "A signed-in sketchbook keeps a studio drawing" 200 '"id":"dtest1","title":"Test egg","updated":5,"strokes":1'
 check "The answer is the card only, never the drawing" '! echo "$RES" | grep -q "\"log\""'
 check "It is kept in the private folder, exactly as sent" 'tail -n +2 "$(BOOK)/dtest1.php" | cmp -s - "$HERE/put.json"'
@@ -143,9 +143,9 @@ put 'not a drawing at all' "$JL";                       want "Something that is 
 put '{"app":"qriousart","id":"dtest2","w":1600,"h":1200,"log":[]}' "$JL"; want "An empty drawing is refused" 400 '"error":"drawing"'
 put "$(doc '../../x' 'Bad id' 5)" "$JL";                want "A drawing whose id is shaped like a path is refused" 400 '"error":"drawing"'
 put "$(doc dtest3 "$(head -c 3000 /dev/zero | tr '\0' 'A')" 5)" "$JL"; want "A drawing with a very long piece of text in it is refused (a photo would be one)" 400 '"error":"drawing"'
-php -r '$n=str_repeat("10,10,128,0,0,", 230000); echo "{\"app\":\"qriousart\",\"id\":\"dbig\",\"w\":1600,\"h\":1200,\"log\":[{\"k\":\"s\",\"p\":[".$n."1]}]}";' > "$HERE/big.json"
+php -r '$n=str_repeat("10,10,128,0,0,", 760000); echo "{\"app\":\"qriousart\",\"id\":\"dbig\",\"w\":1600,\"h\":1200,\"log\":[{\"k\":\"s\",\"p\":[".$n."1]}]}";' > "$HERE/big.json"
 out="$(curl -sS -X POST "$B?a=locker-put" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -b "$JL" --data-binary "@$HERE/big.json" -w '\n%{http_code}')"
-CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A drawing over 3 MB is refused" 413 '"error":"big"'
+CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A drawing over 10 MB is refused" 413 '"error":"big"'
 check "None of the refused ones was kept" '[ "$(ls "$(BOOK)" | grep -c .)" = "2" ]'
 put "$(doc dtest1 'Test egg' 9)" "$JL";                 want "Sending a newer one replaces the copy" 200 '"updated":9'
 check "There is still one drawing in the locker" '[ "$(echo "$RES" | grep -o "\"id\"" | grep -c .)" = "1" ]'
@@ -189,13 +189,15 @@ ask locker-take '{"id":"dodd"}' "$JL";                  want "The planted file i
 check "A visitor still has no cookie" '! grep -q qa_ "$JN" 2>/dev/null'
 
 echo "== the locker's limits"
-php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); $v["dtest1"]["bytes"]=41943000; file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$(BOOK)/index.php"
-put "$(doc dtest4 'One too many' 5)" "$JL";             want "With 40 MB used (the test fakes it), another drawing is refused" 409 '"error":"space"'
+php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); $v["dtest1"]["bytes"]=10737418200; file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$(BOOK)/index.php"
+put "$(doc dtest4 'One too many' 5)" "$JL";             want "With 10 GB used (the test fakes it), another drawing is refused" 409 '"error":"space"'
 put "$(doc dtest1 'Test egg' 10)" "$JL";                want "A newer copy of one already there still fits" 200 '"updated":10'
-for i in $(seq 1 39); do put "$(doc "dfill$i" "Fill $i" 5)" "$JL"; done
-want "The fortieth drawing is kept" 200 '"id":"dfill39"'
-put "$(doc dtest4 'One too many' 5)" "$JL";             want "The forty-first is refused" 409 '"error":"full"'
+# 5,000 real drawings would take too long: the test plants placeholder lines in the locker's list, and takes them out after.
+php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); $v["dtest1"]["bytes"]=900; for($i=count($v); $i<4999; $i++) $v["dfake".$i]=["title"=>"x","updated"=>1,"strokes"=>1,"bytes"=>1,"sent"=>1]; file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$(BOOK)/index.php"
+put "$(doc dfill7 'Fill 7' 5)" "$JL";                   want "The five-thousandth drawing is kept" 200 '"id":"dfill7"'
+put "$(doc dtest4 'One too many' 5)" "$JL";             want "The five-thousand-and-first is refused" 409 '"error":"full"'
 put "$(doc dfill7 'Fill 7 again' 6)" "$JL";             want "A full locker still takes a newer copy of one it has" 200 '"title":"Fill 7 again"'
+php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); foreach(array_keys($v) as $k) if(strpos($k,"dfake")===0) unset($v[$k]); file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$(BOOK)/index.php"
 
 echo "== taking a drawing out"
 ask locker-take '{"id":"../x"}' "$JL";                  want "A badly shaped id is refused" 400 '"error":"drawing"'
@@ -235,7 +237,7 @@ post '{"app":"qriousart","id":"dpub2","w":1600,"h":1200,"log":[]}' "timeline" "$
 post "$(doc '../../x' 'Bad id' 5)" "timeline" "$JA";    want "A drawing whose id is shaped like a path is refused" 400 '"error":"drawing"'
 post "$(doc dpub3 "$(head -c 3000 /dev/zero | tr '\0' 'A')" 5)" "timeline" "$JA"; want "A drawing with a very long piece of text in it is refused (a photo would be one)" 400 '"error":"drawing"'
 out="$(curl -sS -X POST "$B?a=post-put&on=timeline" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -b "$JA" --data-binary "@$HERE/big.json" -w '\n%{http_code}')"
-CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A drawing over 3 MB is refused" 413 '"error":"big"'
+CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A drawing over 10 MB is refused" 413 '"error":"big"'
 post "$(doc dpub1 'Test egg' 5)" "everywhere" "$JA";    want "A place that is not the timeline or the feed is refused" 400 '"error":"on"'
 post "$(doc dpub1 'Test egg' 5)" "timeline,wall" "$JA"; want "A real place and a made-up one together are refused" 400 '"error":"on"'
 post "$(doc dpub1 'Test egg' 5)" "" "$JA";              want "No place at all is refused" 400 '"error":"on"'
@@ -245,7 +247,7 @@ echo "== AJ chooses what is public: a drawing goes up"
 post "$(doc dpub1 'Test egg' 5)" "timeline&day=2026-12-01" "$JA"; want "AJ, signed in, puts a studio drawing on her timeline" 200 '"id":"dpub1","file":"shelf_dpub1.json","title":"Test egg","day":"2026-12-01","on":{"timeline":true,"feed":false}'
 cp "$HERE/post.json" "$HERE/pub1.json"
 check "The answer is the card only, never the drawing" '! echo "$RES" | grep -q "\"log\""'
-check "The answer names the limits: 3 MB a drawing, 200 drawings" 'echo "$RES" | grep -qF "\"max\":{\"one\":3145728,\"count\":200}"'
+check "The answer names the limits: 10 MB a drawing, 200 drawings" 'echo "$RES" | grep -qF "\"max\":{\"one\":10485760,\"count\":200}"'
 check "No cookie came with it" '! grep -qi "^set-cookie:" "$HERE/post-hdr.txt"'
 check "The public copy is exactly as it was sent, under a name the server chose" 'cmp -s "$SHELF/art/shelf_dpub1.json" "$HERE/pub1.json"'
 check "The shelf holds the list, that one drawing and nothing else" '[ "$(find "$SHELF" -type f ! -name .htaccess | wc -l | tr -d " ")" = "2" ]'
@@ -291,9 +293,15 @@ pk "post-put&on=timeline&day=2026-12-03&took=61000&levels=1&steps=0&created=1" "
 check "It is kept unpacked, exactly as it was before packing" 'cmp -s "$SHELF/art/shelf_dzip1.json" "$HERE/z1.json"'
 check "The list carries the facts the page sent, as whole numbers" 'grep -q "\"took\": 61000" "$SHELF/index.json" && grep -q "\"levels\": 1" "$SHELF/index.json"'
 gzip -9 -n -c "$HERE/big.json" > "$HERE/big.gz"
-pk "post-put&on=timeline" "$HERE/big.gz" "$JA";         want "A packed drawing that unpacks to over 3 MB is refused" 413 '"error":"big"'
+pk "post-put&on=timeline" "$HERE/big.gz" "$JA";         want "A packed drawing that unpacks to over 10 MB is refused" 413 '"error":"big"'
+php -r 'mt_srand(7); $s=[]; for($i=0;$i<7400;$i++){$p=[]; for($j=0;$j<60;$j++){array_push($p,round(400+mt_rand(0,8000)/10,1),round(300+mt_rand(0,6000)/10,1),0.53,$j*16);} $s[]=["k"=>"s","t"=>"pencil","c"=>"#2b2b33","s"=>4,"p"=>$p];} echo json_encode(["app"=>"qriousart","v"=>1,"id"=>"dnear","title"=>"Nearly ten","w"=>1600,"h"=>1200,"created"=>1,"updated"=>1,"log"=>$s]);' > "$HERE/near.json"
+gzip -c "$HERE/near.json" > "$HERE/near.gz"
+check "(The nearly-10 MB test drawing is between 9 and 10 MB)" '[ "$(wc -c < "$HERE/near.json")" -gt 9437184 ] && [ "$(wc -c < "$HERE/near.json")" -lt 10485760 ]'
+pk locker-put "$HERE/near.gz" "$JL";                  want "A drawing of nearly 10 MB, packed, goes into the locker" 200 '"id":"dnear"'
+check "and is kept exactly as it was" 'tail -n +2 "$(BOOK)/dnear.php" | cmp -s - "$HERE/near.json"'
+ask locker-take '{"id":"dnear"}' "$JL";                 want "And is taken out again" 200 '"ok":true'
 head -c 300000000 /dev/zero | gzip -9 -n -c > "$HERE/bomb.gz"
-pk "post-put&on=timeline" "$HERE/bomb.gz" "$JA";        want "A tiny packed file that would unpack to 300 MB is stopped at 3 MB" 413 '"error":"big"'
+pk "post-put&on=timeline" "$HERE/bomb.gz" "$JA";        want "A tiny packed file that would unpack to 300 MB is stopped at 10 MB" 413 '"error":"big"'
 printf 'this is not gzip' > "$HERE/junk.gz"
 pk "post-put&on=timeline" "$HERE/junk.gz" "$JA";        want "A file that is not really packed is refused" 400 '"error":"pack"'
 head -c 2000 "$HERE/z1.gz" | head -c 40 > "$HERE/cut.gz"

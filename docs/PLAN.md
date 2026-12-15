@@ -68,7 +68,7 @@ A drawing is saved as its strokes, not as a picture: every stroke keeps its tool
 
 ## Built: the sketchbook login, leg 2 of 3 (live since 8 Dec 2026, behind the switch `lockerkeep`)
 - WHAT GOES: a copy of a studio drawing (its strokes, title and step captions), and only when its owner presses "Keep a copy in my locker" on "My timeline". Never a paper piece, a photo or sound, and never by itself.
-- HOW BIG: 3 MB a drawing, 40 drawings and 40 MB a locker.
+- HOW BIG: 3 MB a drawing, 40 drawings and 40 MB a locker (raised on 15 Dec 2026 to 10 MB, 5,000 drawings and 10 GB).
 - WHO CAN READ IT: nobody through the site yet. Only that sketchbook's login is told what is in its locker, and can take a drawing out for good. Clive, who keeps the server, can open the files.
 - LEG 3 (a drawing comes down on another device) needs Clive's yes.
 
@@ -85,7 +85,7 @@ The plan in plain words, as Clive asked for it.
 
 ## Built: AJ chooses what is public (live since 8 Dec 2026, the relay `aj-public`, switches `shelf` and `post`)
 - Signed in as AJ, each studio drawing on "My timeline" has two switches: On AJ's timeline, and On the main feed (the front page's gallery and the sketchbook that draws itself). A switch on puts a copy on the server for everyone to see; both off takes it down. A PUBLIC tag, "Show the newer one" after an edit, and a list "What is public" with Take down on her sign-in page.
-- Studio drawings only, 3 MB each, 200 at most, AJ's password sign-in only. The copies live on the server in `shelf/`, never in the project, so an upload cannot touch them.
+- Studio drawings only, 3 MB each (10 MB since 15 Dec 2026), 200 at most, AJ's password sign-in only. The copies live on the server in `shelf/`, never in the project, so an upload cannot touch them.
 - It is the artist's door's legs 1, 3 and part of 4 (`docs/DOOR.md`), with the password as the lock and no passcode.
 - Built and walked on the side line `aj-public`, then live with Clive's "Yes, go live". The plan, what was found and the checklist are in `docs/ideas/aj-public.md`.
 

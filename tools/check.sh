@@ -133,9 +133,9 @@ found="$(grep -lE 'autoKeep\(' public/*.html public/js/*.js 2>/dev/null | grep -
   && ok "A copy goes to a locker by itself only from the studio's save, studio drawings only, first sketchbook only." \
   || say "The locker kept up to date by itself has changed: only js/studio.js may call autoKeep, once, and js/aj.js must keep its checks (switch lockerauto, first sketchbook, no older versions). $found"
 if [ -f public/api/aj.php ]; then
-  grep -q '^const LOCKER_ONE = 3145728;' public/api/aj.php && grep -q '^const LOCKER_COUNT = 40;' public/api/aj.php && grep -q '^const LOCKER_TOTAL = 41943040;' public/api/aj.php \
-    && ok "The locker's limits are as Clive agreed: 3 MB a drawing, 40 drawings, 40 MB." \
-    || say "The locker's limits were changed (public/api/aj.php). They are 3 MB a drawing, 40 drawings and 40 MB: ask Clive first."
+  grep -q '^const LOCKER_ONE = 10485760;' public/api/aj.php && grep -q '^const LOCKER_COUNT = 5000;' public/api/aj.php && grep -q '^const LOCKER_TOTAL = 10737418240;' public/api/aj.php \
+    && ok "The locker's limits are as Clive agreed (15 Dec 2026): 10 MB a drawing, 5,000 drawings, 10 GB." \
+    || say "The locker's limits were changed (public/api/aj.php). They are 10 MB a drawing, 5,000 drawings and 10 GB: ask Clive first."
   # Leg 3 (8 Dec 2026, Clive: "if possible start next leg", after the plan): a drawing comes back down, from a
   # sketchbook's own locker, by a tap on "Bring to this device" on the login page. One question on the server
   # hands a drawing back, it finds the folder from the sign-in and never from the question, and nothing else reads one.
@@ -161,9 +161,9 @@ found="$(grep -lE 'post\.put|postPut|post-put|PO\.put|post\.publish|postPublish|
 [ -z "$found" ] && ! grep -qE 'PO\.put\(' public/js/timeline.js public/js/studio.js && ok "A drawing is put on show from two places only, AJ's taps on My timeline and in the studio." || say "A drawing is put on show from: $found Only AJ's taps on My timeline and in the studio may do that."
 [ "$(grep -c 'PO\.publish(' public/js/timeline.js)" = "1" ] && [ "$(grep -c 'PO\.publish(' public/js/studio.js)" = "1" ] && ok "My timeline and the studio each put a drawing on show in one place only, inside a tap." || say "public/js/timeline.js (sendPublic) and public/js/studio.js (Put on my timeline) must each call PO.publish in exactly one place."
 if [ -f public/api/aj.php ]; then
-  grep -q '^const POST_ONE = 3145728;' public/api/aj.php && grep -q '^const POST_COUNT = 200;' public/api/aj.php \
-    && ok "The limits on what AJ puts on show are as Clive agreed: 3 MB a drawing, 200 public drawings." \
-    || say "The limits on what AJ puts on show were changed (public/api/aj.php). They are 3 MB a drawing and 200 public drawings: ask Clive first."
+  grep -q '^const POST_ONE = 10485760;' public/api/aj.php && grep -q '^const POST_COUNT = 200;' public/api/aj.php \
+    && ok "The limits on what AJ puts on show are as Clive agreed (15 Dec 2026): 10 MB a drawing, 200 public drawings." \
+    || say "The limits on what AJ puts on show were changed (public/api/aj.php). They are 10 MB a drawing and 200 public drawings: ask Clive first."
   # Every question that changes what is public asks for AJ's sign-in first, and looks a drawing over with the locker's own check.
   [ "$(grep -A1 -E "^    case 'post-(put|mark|take|pic)':" public/api/aj.php | grep -c "if (!signedIn()) out(401")" = "4" ] \
     && grep -A2 "if (\$a === 'post-list')" public/api/aj.php | grep -q "if (!signedIn()) out(401" \
@@ -213,9 +213,13 @@ found="$(find public/art public/paper -type f -iname 'shelf_*' 2>/dev/null | tr 
 [ -z "$found" ] && ok "No piece in the project has a name kept for the shelf." || say "A name that starts shelf_ is kept for the shelf on the server: $found"
 
 # ---------------------------------------------------------------- 4. the weight
-bytes="$(find public -type f ! -path 'public/art/*' ! -path 'public/paper/*' ! -path 'public/doodles/*' -exec cat {} + | wc -c | tr -d ' ')"
+# What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
+# efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the
+# server wrote on this computer during a test (public/shelf/art/). Windows line ends are not counted either, so
+# this computer and GitHub get the same number.
+bytes="$(find public -type f ! -path 'public/art/*' ! -path 'public/paper/*' ! -path 'public/doodles/*' ! -path 'public/api/*' ! -path 'public/shelf/art/*' ! -path 'public/shelf/retired/*' ! -name index.json -exec cat {} + | tr -d '\r' | wc -c | tr -d ' ')"
 kb=$(( (bytes + 1023) / 1024 ))
-[ "$bytes" -le 512000 ] && ok "The site's own files are ${kb} KB (the limit is 500, not counting public/art/ and public/paper/)." || say "The site's own files are ${kb} KB. The limit is 500 KB, not counting public/art/ and public/paper/."
+[ "$bytes" -le 512000 ] && ok "The site's own files are ${kb} KB (the limit is 500, not counting public/art/, public/paper/ and the server's program in public/api/)." || say "The site's own files are ${kb} KB. The limit is 500 KB, not counting public/art/, public/paper/ and public/api/."
 big="$(find public/art public/paper -type f -size +12M 2>/dev/null | tr '\n' ' ')"
 [ -z "$big" ] && ok "No published piece is over 12 MB." || say "Over 12 MB: $big"
 

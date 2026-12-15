@@ -929,7 +929,7 @@
     endPick();
     save();
     RR = QA.replayer(root, rerun, {
-      speed: Number($("rrSpeed").value) || 1, skip: false, sound: true, back: true, keys: true, onframe: rrPaint,
+      speed: Number($("rrSpeed").value) || 64, skip: false, sound: true, back: true, keys: true, onframe: rrPaint,
       onend: function () { $("rrPlay").textContent = "Play"; }
     });
     rerun.hidden = false; $("rerunBar").hidden = false; document.body.classList.add("rerunning"); $("undoBtn").disabled = $("redoBtn").disabled = true;
@@ -1117,6 +1117,39 @@
     $("moreMenu").hidden = true;
     save().then(showNew);
   });
+
+  // ---------- Save and close, Save as a copy (15 Dec 2026, Clive; the switch `saveas`) ----------
+  // The studio saves by itself as she draws. Save and close saves now and goes to "My timeline". Save as a copy
+  // saves this drawing as it is, then makes a second drawing from it, "Name (copy)", and carries on in the copy.
+  $("saveCloseBtn").addEventListener("click", function () {
+    $("moreMenu").hidden = true;
+    if (RR) rrStop();
+    save().then(function () { keepLayers(); location.href = "timeline.html?who=mine"; });
+  });
+  $("saveCopyBtn").addEventListener("click", function () {
+    $("moreMenu").hidden = true;
+    if (RR) rrStop();
+    if (!root || !root.log.length) { QA.toast("Draw something first, then it can be copied."); return; }
+    save().then(function () {
+      var copy = JSON.parse(JSON.stringify(root)), now = Date.now();
+      copy.id = QA.newDoc().id; delete copy.snapOf;
+      copy.title = String(root.title || "Untitled").slice(0, 100) + " (copy)"; copy.updated = now;
+      var meta = { id: copy.id, title: copy.title, created: copy.created, updated: now, w: copy.w, h: copy.h,
+        strokes: strokeCount(), thumb: rootThumb || thumb(), finished: false };
+      var deep = QA.levels(copy).length;
+      if (deep > 1) meta.levels = deep;
+      return QA.store.save(copy, meta).then(function () {
+        try { sessionStorage.setItem("qa-copied", copy.title); } catch (e) {}
+        location.replace("studio.html?id=" + encodeURIComponent(copy.id));
+      });
+    }).catch(function () { QA.toast("The copy couldn't be saved on this device. Try again."); });
+  });
+  if (!QA.isOn("saveas")) { $("saveCloseBtn").hidden = true; $("saveCopyBtn").hidden = true; }
+  (function () {   // the word after Save as a copy, on the copy's own page
+    var t = null;
+    try { t = sessionStorage.getItem("qa-copied"); sessionStorage.removeItem("qa-copied"); } catch (e) {}
+    if (t) setTimeout(function () { QA.toast("Saved as a copy. You're drawing on \u201c" + t + "\u201d now; the first one is as you left it."); }, 600);
+  })();
 
   // ---------- start ----------
   QA.mountSettings($("settingsBox"));

@@ -21,7 +21,11 @@
  * where "Save Image" puts it with the photos. The site sends it nowhere itself. Only shown where a device has one.
  * Added 8 Dec 2026: on "AJ's timeline" a drawing that is also on this device has Edit, as on "My timeline".
  * Added 8 Dec 2026, speed (the switch `quick`): a published drawing's small picture is kept on the device once
- * drawn (QA.piece in js/core.js), so AJ's timeline does not open and redraw every drawing on every visit. */
+ * drawn (QA.piece in js/core.js), so AJ's timeline does not open and redraw every drawing on every visit.
+ * Added 15 Dec 2026, the recycle bin (the switch `bin`; Clive: "can delete go to a recycle bin?"): Delete, and
+ * Delete ticked, move pieces to a bin on this device in one tap (QA.bin in js/core.js). "Recycle bin" shows what
+ * is in it, with Restore, and "Delete for good" or "Empty the bin", each asked twice. This also mended Delete,
+ * whose "Really delete?" was lost when the list was drawn again while it waited for the second tap. */
 (function () {
   "use strict";
   var QA = window.QA, PP = QA.paper;
@@ -310,7 +314,7 @@
   function tickCount() {
     var n = Object.keys(ticked).length, del = $("pickDel");
     $("pickCount").textContent = n ? plural(n, "piece") + " ticked" : "Tick the pieces to delete. A tap on a picture ticks it too.";
-    del.disabled = !n; del.textContent = "Delete ticked"; del.classList.remove("danger"); pickArmed = false;
+    del.disabled = !n; del.textContent = BIN ? "Move ticked to the bin" : "Delete ticked"; del.classList.remove("danger"); pickArmed = false;
   }
   function setTick(e, on) {
     var k = keyOf(e), t = tickEls[k];
@@ -334,6 +338,19 @@
   $("pickDel").addEventListener("click", function () {
     var del = $("pickDel"), list = Object.keys(ticked).map(function (k) { return ticked[k]; });
     if (!list.length) return;
+    if (BIN) {   // into the recycle bin, one tap, nothing lost
+      del.disabled = true; del.textContent = "Moving to the bin";
+      var moved = 0, missed = 0, line = Promise.resolve();
+      list.forEach(function (e) {
+        line = line.then(function () { return QA.bin.put(e.kind, e.local).then(function () { moved++; }, function () { missed++; }); });
+      });
+      line.then(function () {
+        picking = false; ticked = {};
+        QA.toast(plural(moved, "piece") + " moved to the recycle bin." + (missed ? " " + missed + " could not be moved." : ""));
+        refresh();
+      });
+      return;
+    }
     if (!pickArmed) {
       pickArmed = true; del.textContent = "Really delete " + plural(list.length, "piece") + "?"; del.classList.add("danger");
       clearTimeout(pickTimer);
@@ -420,6 +437,14 @@
     if (who === "mine" && e.local) {
       var del = QA.el("button", { class: "btn small", type: "button", text: "Delete" }), armed = false;
       del.addEventListener("click", function () {
+        if (BIN) {   // one tap: into the recycle bin, from where Restore brings it back
+          del.disabled = true;
+          QA.bin.put(e.kind, e.local).then(function () {
+            QA.toast("Moved to the recycle bin. Restore it from Recycle bin at the top.");
+            refresh();
+          }, function () { del.disabled = false; QA.toast("That didn't work. Try again."); });
+          return;
+        }
         if (!armed) {
           armed = true; del.textContent = "Really delete?"; del.classList.add("danger");
           setTimeout(function () { armed = false; del.textContent = "Delete"; del.classList.remove("danger"); }, 4000);
@@ -642,7 +667,7 @@
   var AUTO_WHY = {
     "": "A copy goes to your locker by itself in a moment.",
     out: "Not copied to your locker: this device is signed out of your sketchbook. Sign in again on the sketchbook login page.",
-    big: "Not copied to your locker: it is too big. The most is " + mb(3145728) + " for one drawing.",
+    big: "Not copied to your locker: it is too big. The most is " + mb(LK ? LK.ONE : 10485760) + " for one drawing.",
     full: "Not copied to your locker: it is full. Take a drawing out first.",
     guard: "Not copied to your locker yet: the hosting company's guard turned it away. It will try again by itself. Tell Clive: it is a setting at the host.",
     offline: "Not copied to your locker yet: the site couldn't be reached. It will try again by itself.",
@@ -695,7 +720,72 @@
     }
   }
 
+  // ---------- the recycle bin (switch `bin`, 15 Dec 2026) ----------
+  var BIN = QA.isOn("bin") && QA.bin ? QA.bin : null, inBin = false, binN = 0;
+  function dayOf(t) { try { return new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return ""; } }
+  // A button that asks twice, for the steps that cannot be undone.
+  function twice(word, really, job) {
+    var b = QA.el("button", { class: "btn small", type: "button", text: word }), armed = false, timer = 0;
+    b.addEventListener("click", function () {
+      if (!armed) {
+        armed = true; b.textContent = really; b.classList.add("danger");
+        timer = setTimeout(function () { armed = false; b.textContent = word; b.classList.remove("danger"); }, 8000);
+        return;
+      }
+      clearTimeout(timer); b.disabled = true; job(b);
+    });
+    return b;
+  }
+  function paintBin() {
+    var bb = $("binBtn");
+    bb.hidden = !BIN || who !== "mine" || (!binN && !inBin);
+    bb.textContent = inBin ? "Back to my timeline" : "Recycle bin (" + binN + ")";
+    bb.classList.toggle("primary", inBin);
+  }
+  function renderBin(items) {
+    var list = $("timeline");
+    list.textContent = "";
+    ["pickBtn", "pickBar", "orderBtn", "lockerNote", "postNote", "ajNote"].forEach(function (id) { $(id).hidden = true; });
+    $("tlCount").textContent = items.length ? plural(items.length, "piece") + " in the recycle bin" : "The recycle bin is empty";
+    list.appendChild(QA.el("p", { class: "soft aj-note", text: "Deleted pieces wait here, on this device only. Restore puts one back on your timeline as it was. Nothing here is gone until you delete it for good or empty the bin." }));
+    if (!items.length) return;
+    list.appendChild(QA.el("p", { class: "tl-start" }, [twice("Empty the bin", "Really empty it? " + plural(items.length, "piece") + " will be gone for good", function () {
+      BIN.empty().then(function () { QA.toast("The recycle bin is empty."); refresh(); }, function () { QA.toast("That didn't work. Try again."); refresh(); });
+    })]));
+    items.forEach(function (it) {
+      var pic = QA.el("div", { class: "tl-binpic" });
+      if (typeof it.thumb === "string" && /^data:image\/(png|jpeg|webp);/.test(it.thumb)) pic.appendChild(QA.el("img", { src: it.thumb, alt: "" }));
+      var back = QA.el("button", { class: "btn small primary", type: "button", text: "Restore" });
+      back.addEventListener("click", function () {
+        back.disabled = true;
+        BIN.restore(it.key).then(function () { QA.toast("\u201c" + it.title + "\u201d is back on your timeline."); refresh(); },
+          function () { back.disabled = false; QA.toast("That didn't work. Try again."); });
+      });
+      list.appendChild(QA.el("article", { class: "tl-bin" }, [pic, QA.el("div", { class: "tl-binbody" }, [
+        QA.el("h3", { text: it.title }),
+        QA.el("p", { class: "soft", text: (it.kind === "paper" ? "Paper piece" : "Studio drawing") + (it.snap ? ", older version" : "") + ". Deleted " + dayOf(it.at) + "." }),
+        QA.el("div", { class: "tl-acts" }, [back, twice("Delete for good", "Really? It can't be brought back", function () {
+          BIN.empty(it.key).then(function () { QA.toast("Deleted for good."); refresh(); }, function () { QA.toast("That didn't work. Try again."); refresh(); });
+        })])
+      ])]));
+    });
+  }
+  if (BIN) $("binBtn").addEventListener("click", function () { inBin = !inBin; picking = false; refresh(); });
+
   function refresh() {
+    if (BIN && who === "mine") {
+      var askedBin = inBin;
+      BIN.list().then(function (items) {
+        binN = items.length;
+        if (!binN && inBin) { inBin = false; paintBin(); if (askedBin) refresh(); return; }   // nothing left: back to the timeline
+        paintBin();
+        if (inBin && askedBin && who === "mine") renderBin(items);
+      });
+      if (inBin) {
+        $("tabAJ").setAttribute("aria-pressed", "false"); $("tabMine").setAttribute("aria-pressed", "true");
+        return;
+      }
+    } else if (BIN) { inBin = false; paintBin(); }
     $("tabAJ").setAttribute("aria-pressed", who === "aj" ? "true" : "false");
     $("tabMine").setAttribute("aria-pressed", who === "mine" ? "true" : "false");
     $("orderBtn").textContent = newestFirst ? "Oldest first" : "Newest first";
@@ -704,8 +794,8 @@
     Promise.all([load(who), mine]).then(function (r) { if (asked === who) render(r[0].slice()); });
   }
 
-  $("tabAJ").addEventListener("click", function () { who = "aj"; picking = false; refresh(); });
-  $("tabMine").addEventListener("click", function () { who = "mine"; refresh(); });
+  $("tabAJ").addEventListener("click", function () { who = "aj"; picking = false; inBin = false; refresh(); });
+  $("tabMine").addEventListener("click", function () { who = "mine"; inBin = false; refresh(); });
   $("orderBtn").addEventListener("click", function () { newestFirst = !newestFirst; refresh(); });
 
   if (new URLSearchParams(location.search).get("who") === "mine") who = "mine";

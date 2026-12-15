@@ -45,7 +45,7 @@ a { color: var(--accent); }
 .btn:hover { border-color: var(--accent); }
 .btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 .btn.small { padding: 5px 10px; font-size: 15px; }
-.btn.danger { border-color: #d0465a; }
+.btn.danger { border-color: #d0465a; background: #d0465a; color: #fff; }   /* a "Really?" step: plain to see (15 Dec 2026) */
 .btn:disabled { opacity: .45; cursor: default; }
 .btn:focus-visible, select:focus-visible, input:focus-visible, .swatch:focus-visible, a:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 select, input[type="text"] {
@@ -468,6 +468,13 @@ body.rerunning #guides, body.rerunning #cursor { display: none; }
 .rib-item.new .rib-pic { background: var(--glow); color: var(--accent); font-size: 40px; font-weight: 300; }
 
 /* My timeline: Choose, tick and delete together (8 Dec 2026, the switch `tidy`) */
+/* The recycle bin (15 Dec 2026) */
+.tl-bin { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; margin-bottom: 12px; }
+.tl-binpic { background: #fbfbf8; min-height: 90px; }
+.tl-binpic img { width: 100%; display: block; }
+.tl-binbody { padding: 12px 14px 14px 0; min-width: 0; }
+.tl-binbody h3 { margin: 0 0 4px; }
+.tl-binbody p { margin: 0; }
 .tl-pickbar { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 8px 0; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 12px; background: var(--bg); }
 .tl-pickcount { flex: 1 1 200px; min-width: 0; font-size: 15px; }
 .tl-tick { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; cursor: pointer; }

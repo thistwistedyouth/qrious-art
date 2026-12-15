@@ -139,13 +139,19 @@
     if (!QA.isOn("rerun") || !QA.isOn("edit") || !id) return;
     QA.store.get(id).then(function (d) {
       if (!QA.isDoc(d) || d.snapOf) return;
-      var b = $("editBtn");
-      b.hidden = false;
+      // Two ways in (15 Dec 2026, Clive: "Can we have an option to update to new version?"): keep this version
+      // first as an older version, as Edit on My timeline does, or open it to change it as it is.
+      var b = $("editBtn"), now = $("editNowBtn");
+      b.hidden = false; now.hidden = false;
+      now.addEventListener("click", function () {
+        if (player) player.pause();
+        location.href = "studio.html?id=" + encodeURIComponent(id);
+      });
       b.addEventListener("click", function () {
-        b.disabled = true; b.textContent = "Keeping the old one";
+        b.disabled = true; b.textContent = "Keeping this version";
         if (player) player.pause();
         QA.store.snapshot(id).then(function () { location.href = "studio.html?id=" + encodeURIComponent(id); }, function () {
-          b.disabled = false; b.textContent = "Edit";
+          b.disabled = false; b.textContent = "Edit, keeping this version";
           QA.toast("The old one couldn't be kept, so nothing was opened. Make some room on this device and try again.");
         });
       });
