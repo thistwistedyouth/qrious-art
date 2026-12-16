@@ -112,6 +112,35 @@
     P.free(); full.width = 0;
   };
 
+  // The same pictures, drawn a little at a time (the switch `stepquick`, 16 Dec 2026; Clive: "see the steps for
+  // the dog takes 10 seconds to load"). A big drawing has to be drawn again from its first stroke to make them,
+  // and doing that in one go froze the page until the last one was ready. Here each turn draws for about 24 ms,
+  // so each picture shows as soon as it is reached and the page answers meanwhile. `done` is called at the end.
+  ST.picturesSlow = function (doc, steps, width, each, done) {
+    var P = new QA.Painting(doc), full = canvas(doc.w, doc.h), fx = full.getContext("2d");
+    var h = Math.round(width * doc.h / doc.w), k = 0, log = doc.log, i = 0, off = false;
+    function turn() {
+      if (off) return;
+      var t = Date.now();
+      while (i < log.length && Date.now() - t < 24) {
+        P.apply(log[i]);
+        var end = k + 1 < steps.length ? steps[k + 1].at : log.length;
+        if (++i === end) {
+          P.render(fx);
+          var c = canvas(width, h);
+          c.getContext("2d").drawImage(full, 0, 0, width, h);
+          each(k, c);
+          k++;
+        }
+      }
+      if (i < log.length) { setTimeout(turn, 0); return; }
+      P.free(); full.width = 0;
+      if (done) done();
+    }
+    setTimeout(turn, 0);
+    return function () { if (!off) { off = true; P.free(); full.width = 0; } };
+  };
+
   // The ghost for one step, drawn onto a canvas the size of the drawing: the lines of this step show
   // strongly, the lines of the steps before it only faintly. mode "blue" turns them all one blue,
   // like an artist's blue pencil; "true" keeps their own colours.

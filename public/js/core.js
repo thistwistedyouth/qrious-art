@@ -73,6 +73,7 @@
     smooth: true,   // a replay's frame draws for a short while only, so its bar and buttons answer at once; the end card sits over the controls (16 Dec 2026)
     frame: true,    // the front page in one frame that fits the screen: the drawing with the Main timeline's pictures down its side, then the daily challenge and the egg (16 Dec 2026)
     along: true,    // the front page's Draw along is a carousel: the egg, then every drawing on the Main timeline (16 Dec 2026)
+    stepquick: true, // the step cards page draws its pictures a little at a time and keeps them on the device, so the next visit shows them at once (16 Dec 2026)
     menu: true,     // the header's Settings button is a menu: My timeline, My scrapbook, Recycle bin, the settings, Sign out; signed in, the Sign in button is gone (16 Dec 2026)
     invites: true   // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)
   };

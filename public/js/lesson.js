@@ -51,14 +51,42 @@
       ]));
     });
     // The pictures take a moment to draw, so the words go up first.
-    setTimeout(function () {
-      ST.pictures(doc, steps, 480, function (k, pic) {
+    if (!(QA.isOn("stepquick") && ST.picturesSlow)) {
+      setTimeout(function () {
+        ST.pictures(doc, steps, 480, function (k, pic) {
+          var c = thumbs[k];
+          c.width = pic.width; c.height = pic.height;
+          c.getContext("2d").drawImage(pic, 0, 0);
+          pic.width = 0;
+        });
+      }, 60);
+      return;
+    }
+    // The switch `stepquick`: the pictures of one of AJ's public drawings are kept in this browser once drawn
+    // (the same store as the small pictures, js/core.js), under a mark made from the drawing and its cuts. While
+    // the mark is the same, the next visit shows them at once and draws nothing. Otherwise they are drawn a little
+    // at a time, each shown as it is reached.
+    var key = src.kind === "art" && QA.pics ? "steps:" + QA.pieceUrl("art", src.ref) : "";
+    var mark = [doc.id, doc.updated || 0, doc.log.length, doc.w, doc.h, steps.map(function (s) { return s.at; }).join(",")].join("|");
+    function drawThem() {
+      var kept = [];
+      ST.picturesSlow(doc, steps, 480, function (k, pic) {
         var c = thumbs[k];
         c.width = pic.width; c.height = pic.height;
         c.getContext("2d").drawImage(pic, 0, 0);
+        if (key) { try { kept[k] = pic.toDataURL("image/jpeg", 0.8); } catch (e) { key = ""; } }
         pic.width = 0;
+      }, function () {
+        if (key && kept.length === steps.length) QA.pics.put({ url: key, tag: mark, pics: kept, at: Date.now() });
       });
-    }, 60);
+    }
+    if (!key) { drawThem(); return; }
+    QA.pics.get(key).then(function (rec) {
+      if (!rec || rec.tag !== mark || !Array.isArray(rec.pics) || rec.pics.length !== steps.length) { drawThem(); return; }
+      thumbs.forEach(function (c, k) {
+        if (typeof rec.pics[k] === "string" && /^data:image\/jpeg;base64,/.test(rec.pics[k])) c.parentNode.replaceChild(QA.el("img", { src: rec.pics[k], alt: "" }), c);
+      });
+    }, drawThem);
   }
 
   ST.load(src).then(show, function () {

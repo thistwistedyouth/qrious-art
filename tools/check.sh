@@ -365,6 +365,15 @@ grep -q 'function MENU() { return ONE() && QA.isOn("menu"); }' public/js/aj.js \
 grep -q 'if (ONE()) { button.hidden = !on || MENU(); if (lkBtn) lkBtn.hidden = on; }' public/js/aj.js && grep -q 'if (MENU()) b.hidden = true;' public/js/aj.js \
   && ok "Signed in, the Sign in button is not shown (switch menu)." || say "public/js/aj.js: with the switch menu on, the Sign in button must not show for someone who is signed in."
 
+# Step pictures (16 Dec 2026, Clive: "see the steps for the dog takes 10 seconds to load ... can you fix?"; the
+# switch stepquick): drawn a little at a time, and only pictures of a drawing that is already public are kept on
+# the device, under a mark that changes when the drawing or its cuts change.
+grep -q '^    stepquick: true,' public/js/core.js && grep -q 'while (i < log.length && Date.now() - t < 24) {' public/js/steps.js \
+  && grep -q 'var key = src.kind === "art" && QA.pics ? "steps:" + QA.pieceUrl("art", src.ref) : "";' public/js/lesson.js \
+  && grep -q 'if (!rec || rec.tag !== mark || !Array.isArray(rec.pics) || rec.pics.length !== steps.length) { drawThem(); return; }' public/js/lesson.js \
+  && ok "Step pictures are drawn in short turns, and kept on the device only for a public drawing that has not changed (switch stepquick)." \
+  || say "public/js/steps.js and public/js/lesson.js must keep the quick step pictures (switch stepquick): short turns, kept only for a public drawing, drawn afresh when the drawing or its cuts change."
+
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both
 # kinds of replay, a jump along the bar is drawn in short turns, and the end card sits in the controls, not on the picture.
