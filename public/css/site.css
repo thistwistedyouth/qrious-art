@@ -317,7 +317,7 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .along-cap { flex: 1 1 260px; min-width: 0; }
 .along-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .along-acts label { display: inline-flex; align-items: center; gap: 6px; }
-#ghost { pointer-events: none; opacity: .6; }
+#ghost { pointer-events: none; opacity: var(--ghost-o, .6); }
 #ghost.showing { opacity: 1; }
 /* infinite zoom: the levels strip in the studio */
 #ghost.zoomguide { opacity: .42; }

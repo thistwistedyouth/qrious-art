@@ -374,6 +374,15 @@ grep -q '^    stepquick: true,' public/js/core.js && grep -q 'while (i < log.len
   && ok "Step pictures are drawn in short turns, and kept on the device only for a public drawing that has not changed (switch stepquick)." \
   || say "public/js/steps.js and public/js/lesson.js must keep the quick step pictures (switch stepquick): short turns, kept only for a public drawing, drawn afresh when the drawing or its cuts change."
 
+# The ghost's strength and a slower front page (16 Dec 2026, Clive: "can we have a slider to set the opacity of the
+# draw along lines and on the front page reduce the speed of drawing by 40%"; the switches ghostfade and heroslow).
+grep -q '^    ghostfade: true,' public/js/core.js && grep -q '^    heroslow: true,' public/js/core.js \
+  && grep -q 'id="ghostFade" type="range" min="10" max="100"' public/studio.html \
+  && grep -q '#ghost { pointer-events: none; opacity: var(--ghost-o, .6); }' public/css/site.css \
+  && grep -q 'tl.totalSkip / 38000 \* (QA.isOn("heroslow") ? 0.6 : 1)' public/js/home.js \
+  && ok "The ghost's strength has a slider that can never hide it altogether, and the front page draws 40% slower." \
+  || say "The ghost slider (public/studio.html, 10 to 100, switch ghostfade) or the front page's slower drawing (public/js/home.js, switch heroslow) has changed."
+
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both
 # kinds of replay, a jump along the bar is drawn in short turns, and the end card sits in the controls, not on the picture.

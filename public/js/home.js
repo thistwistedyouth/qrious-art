@@ -168,7 +168,8 @@
       $("heroLink").href = piece.demo ? "replay.html" : "replay.html?art=" + encodeURIComponent(piece.file);
       var tl = QA.journeyFacts(d);   // a zoom drawing plays its whole journey here
       hero = QA.replayer(d, $("heroCanvas"), {
-        skip: true, speed: Math.max(1, tl.totalSkip / 38000), sound: false,
+        // 40% slower since 16 Dec 2026 (the switch `heroslow`; Clive: "on the front page reduce the speed of drawing by 40%").
+        skip: true, speed: Math.max(1, tl.totalSkip / 38000 * (QA.isOn("heroslow") ? 0.6 : 1)), sound: false,
         onend: function () { heroTimer = setTimeout(turnPage, 4000); }
       });
       hero.play();

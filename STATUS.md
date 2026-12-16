@@ -8,6 +8,7 @@ Clive: "see the steps for the dog takes 10 seconds to load is that becuase of no
 - WHY: not caching. The dog's file comes down once (1.4 MB packed) and the browser keeps it. The wait was the page drawing the whole dog again from its first stroke, to make the step pictures, in one go with the page frozen.
 - THE FIX (`js/steps.js`, `js/lesson.js`): the pictures are drawn in short turns, each shown as it is reached, and for a public drawing they are then kept in the browser (the store the small pictures already use). The next visit on that device shows them at once. A drawing or its cuts that change are drawn afresh.
 - STACK CACHE: not needed for this, and it should not cover `shelf/index.json` or `api/`, or a newly shown drawing and sign-ins would lag.
+- ALSO ON THIS SIDE LINE (Clive: "can we have a slider to set the opacity of the draw along lines and on the front page reduce the speed of drawing by 40%"): drawing along in the studio has a "Strength" slider beside Ghost (10 to 100, starting at 60 as before, kept on the device; switch `ghostfade`). The front page's drawing draws itself 40% slower, about 63 seconds a drawing in place of 38 (switch `heroslow`). Tried in a test browser: the slider changed the lines and was remembered.
 - TRIED on this computer with a copy of the dog: first picture after 0.15 s, all 12 after 1.3 s, and at once on the second visit. The quick round passed.
 
 ## The front page in one frame, and the menu: LIVE since 16 Dec 2026 (switches `frame`, `along`, `menu`; Clive: "go live", "Go live with side/front-frame")

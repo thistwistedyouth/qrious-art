@@ -1077,6 +1077,19 @@
     try { localStorage.setItem("qa-ghost", e.target.value); } catch (err) {}
     if (A && A.show) stopShow(); else showStep();
   });
+  // How strongly the ghost lines show (the switch `ghostfade`, 16 Dec 2026; Clive: "can we have a slider to set
+  // the opacity of the draw along lines"). Kept on the device. "Show me" still plays at full strength.
+  if (QA.isOn("ghostfade") && $("ghostFade")) (function () {
+    var s = $("ghostFade"), v = 60;
+    try { v = Number(localStorage.getItem("qa-ghost-fade")) || 60; } catch (e) {}
+    v = Math.max(10, Math.min(100, v));
+    function set(n) { ghost.style.setProperty("--ghost-o", String(n / 100)); }
+    s.value = v; set(v);
+    s.addEventListener("input", function () {
+      set(Number(s.value));
+      try { localStorage.setItem("qa-ghost-fade", s.value); } catch (e) {}
+    });
+  })();
   // A new drawing that follows a lesson: the same shape and paper as the lesson, ready at step 1.
   function newAlong(src) {
     return QA.steps.load(src).then(function (L) {

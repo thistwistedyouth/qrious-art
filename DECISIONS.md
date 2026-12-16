@@ -214,3 +214,4 @@ The questions are `docs/artist-questions.html`. What she chose:
   - The check that the backup download runs from one button only now allows one more place, the menu's row, held to exactly that line.
 - "go live", then "Go live with side/front-frame" (Clive, 16 Dec 2026): one login, the front page in one frame and the menu went onto qriousart.com together.
 - 16 Dec 2026 (decided by a session): the step pictures of a public drawing are kept in the browser once drawn (about 1 MB for the dog), in the store the small pictures already use. Only what is already public is kept. 20i stack cache was not switched on: the wait was drawing, not fetching.
+- 16 Dec 2026 (decided by a session): the ghost slider stops at 10, never 0, because "Hidden" in the Ghost list already hides the lines. "Show me" still plays at full strength. "40% slower" on the front page is taken as the speed times 0.6.
