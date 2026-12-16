@@ -49,3 +49,5 @@ and `line` on `post-put` and `friend-yes`.
 ## Not lost
 Every public drawing on the live site on 16 Dec 2026 was copied to Clive's computer before the run began.
 The run changes no stored file's meaning: old lockers, the shelf and AJ's password are read as they are.
+
+BUILT on the side line `side/one-login` on 16 Dec 2026, legs 1 to 7. NOT LIVE: it waits for Clive to read the report and say "go live". What was built, tried and decided is in `STATUS.md` (near the top) and `DECISIONS.md` (the last entry).

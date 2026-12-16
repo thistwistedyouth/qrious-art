@@ -40,7 +40,17 @@ The button only shows on a device that has opened the sign-in page (signin.html)
 only tidiness, so visitors are not offered a sign-in that is not for them. The lock is her password,
 checked on the server.
 
+- ONE LOGIN (switch `onelogin`, 16 Dec 2026): `QA.aj.me()` says who is signed in (AJ's sign-in or a sketchbook). `QA.aj.locker` gains `mark` (a drawing to My timeline, the scrapbook or the bin; the server takes it off every public timeline when it leaves My timeline), `bring` (one drawing down to this device, what was here kept as an older version), `keepMany` (the tap on "Save them now"), `thumbUrl` (the small picture kept beside a drawing), `names` and `reset` (AJ only: the logins by name, a new password for one), `seen`, and `who` / `owner`. `QA.aj.post` gains `line`, `facts`, `lineMake`, `lineName`, `lineDrop`; `publish` takes a timeline's id. `QA.aj.friend.yes(key, line)`.
+- A DEVICE TWO PEOPLE USE: `qa-who` (the sketchbook this device last signed in to, "-" after Sign out) and `qa-owner` (which sketchbook each drawing was saved to or brought from), both in this browser only. `lockerPut` refuses a drawing that belongs to another sketchbook; `QA.store.list` in `js/core.js` leaves those out on every page.
+
 ## js/timeline.js
+
+Added 16 Dec 2026, one login (the switches `onelogin`, `lines`, `backup`): a tab for each public timeline, then
+My timeline and My scrapbook. Signed in, My timeline also lists what is in the sketchbook on the server and not on
+this device (a small picture; the drawing comes down when it is opened: `need`, `getDoc`). `moveTo` moves a piece
+to the scrapbook or the bin, warning first if it is public. `lineRow` is "Who can see it". `publicActs` is what AJ
+has on a public tab: Edit, Change name or day, the timeline it is on, Take it off. `saveBar` is "Save them now".
+`BK` is the backup box for a visitor who is not signed in: download, open, the reminder, the ask to the browser.
 
 Added 8 Dec 2026, Edit (the switch `edit`): on "My timeline" each piece has Edit, which first keeps a copy
 of the piece as it is (an "older version", shown under it) and then opens it in the studio or the paper desk.
