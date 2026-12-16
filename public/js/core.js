@@ -365,11 +365,22 @@
     },
     // The cards of the drawings on this device, newest first. An older version kept before an edit
     // (a card with snapOf) is left out unless withOld is true: only the timeline shows those.
-    list: function (withOld) {
+    // One login (16 Dec 2026), a device two people use: a drawing here that was saved to or brought from a
+    // sketchbook OTHER than the one this device last signed in to is left out, on every page, and after Sign out
+    // every sketchbook's drawings are, until a sign-in. Unless everyone is true (the timeline asks for all of
+    // them so it can say how many it left out). js/aj.js keeps the two notes this reads. Nothing is removed.
+    list: function (withOld, everyone) {
       var r;
       return tx(["meta"], "readonly", function (t) { r = t.objectStore("meta").getAll(); }).then(function () {
-        return (r.result || []).filter(function (m) { return withOld || !m.snapOf; })
-          .sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
+        var who = "", own = {};
+        if (!everyone && QA.isOn("onelogin")) {
+          try { who = localStorage.getItem("qa-who") || ""; own = (who && JSON.parse(localStorage.getItem("qa-owner"))) || {}; } catch (e) { own = {}; }
+        }
+        return (r.result || []).filter(function (m) {
+          if (!withOld && m.snapOf) return false;
+          var o = who ? own[m.snapOf ? m.snapOf.id : m.id] : "";
+          return !o || typeof o !== "string" || o === who;
+        }).sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
       });
     },
     // Keeps a copy of a drawing as it is now, before it is edited. The copy is a drawing of its own with

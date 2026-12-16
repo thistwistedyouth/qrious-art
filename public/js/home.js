@@ -198,7 +198,9 @@
 
   // AJ's published drawings, with any she has hidden left out (js/aj.js). This is the main feed: the project's
   // pieces, and the drawings AJ has switched on for the feed (the shelf), which come first, newest first.
-  (QA.aj ? QA.aj.published("art", false, "feed") : QA.published("art", "feed"))
+  // One login (16 Dec 2026, the switch `lines`): the front page shows the Main timeline, AJ's own chosen work.
+  var FEED = QA.isOn("onelogin") && QA.isOn("lines") ? "line:main" : "feed";
+  (QA.aj ? QA.aj.published("art", false, FEED) : QA.published("art", FEED))
     .then(function (list) {
       pieces = list.filter(function (p) { return p && typeof p.file === "string" && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(p.file); });
       pieces.forEach(function (p) {

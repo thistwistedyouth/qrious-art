@@ -46,6 +46,10 @@
     if (art && QA.onShelf(art) && QA.shelf) QA.shelf().then(function (j) {
       (Array.isArray(j.art) ? j.art : []).forEach(function (p) {
         if (p && p.file === art && typeof p.by === "string" && p.by) $("rBy").textContent = "by " + p.by;
+        // The name AJ gave it on the public timeline (the switch `lines`) is the name everyone sees here too.
+        if (p && p.file === art && QA.isOn("lines") && typeof p.title === "string" && p.title) {
+          $("rTitle").textContent = p.title; document.title = p.title + " \u00b7 QriousArt";
+        }
       });
     });
     document.title = (d.title || "Replay") + " · QriousArt";
@@ -76,6 +80,9 @@
     player.play();
   }
 
+  $("bkBtn").addEventListener("click", function () {
+    if (doc) QA.download(QA.slug(doc.title) + ".qriousart.json", new Blob([JSON.stringify(doc)], { type: "application/json" }));
+  });
   function showEnd() {
     var tl = player.tl;
     $("endHead").textContent = justDone ? "Finished" : "The end";
@@ -85,6 +92,11 @@
       var n = QA.finished.count();
       $("endNote").hidden = false;
       $("endNote").textContent = "You have finished " + n + (n === 1 ? " drawing" : " drawings") + " on this device. Go and look at the egg.";
+      // Not signed in (the switch `backup`, 16 Dec 2026): it lives in this browser only, so a file of it is offered.
+      if (localId && doc && QA.isOn("onelogin") && QA.isOn("backup") && !(QA.aj && QA.aj.locker.remembered())) {
+        $("endNote").textContent += " You're not signed in, so it is saved in this browser only: save a backup file to be safe.";
+        $("bkBtn").hidden = false;
+      }
     }
     if (localId) {
       $("keepBtn").hidden = false; $("keepBtn").href = "studio.html?id=" + encodeURIComponent(localId);

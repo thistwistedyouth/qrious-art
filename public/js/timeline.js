@@ -153,8 +153,8 @@
   // A device two people use: a drawing here that belongs to another sketchbook is not shown to this one (aj.js).
   var others = 0;
   function mineStudio() {
-    return QA.store.list(true).then(function (list) {
-      var here = {}, me = ONE && box && LK && LK.who ? LK.who() : "";
+    return QA.store.list(true, true).then(function (list) {
+      var here = {}, me = ONE && LK && LK.who ? LK.who() : "";
       others = 0;
       if (me) list = list.filter(function (m) {
         var o = LK.owner(m.snapOf ? m.snapOf.id : m.id);
@@ -1333,7 +1333,181 @@
     $("footMine").textContent = "My timeline and My scrapbook are yours alone. Signed in, your studio drawings are saved on the server and open on any device you sign in on. " +
       "Not signed in, they are saved in this browser on this device only, so download a backup now and then. Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost.";
   }
-  var BK = null;   // backups for a visitor who is not signed in (the switch `backup`), set up below
+  // ---------- backups for a visitor who is not signed in (the switch `backup`, 16 Dec 2026) ----------
+  // Clive: "How does this work if they clear browser cache they would lose it all? Is there a warning to download
+  // file if not logged in? Can they reupload a file to edit again? How do we stop people losing work?"
+  // Not signed in, everything lives in this browser. So My timeline says so plainly, offers ONE backup file of
+  // every drawing and paper piece here, opens such a file again, says when the last backup was made, and asks the
+  // browser (on a tap) to keep its saved data. Opening a backup never replaces anything silently: a piece that is
+  // not here is added, a newer one comes in with the one here kept first as an older version, the rest are left.
+  // Nothing is sent anywhere: the file is made in this browser and goes to this device's downloads.
+  var BK = !(ONE && QA.isOn("backup")) ? null : (function () {
+    var AT = QA.bookKey("qa-backup-at"), el = $("backupBox"), built = false, last, hid, dl, op, keepBtn, keepWords, pick, busy = false;
+    function at() { try { return Number(localStorage.getItem(AT)) || 0; } catch (e) { return 0; } }
+    function cardOf(d, finished) {
+      var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h }), strokes = 0;
+      P.render(full.getContext("2d")); P.free();
+      var t = QA.el("canvas", { width: 360, height: Math.round(360 * d.h / d.w) });
+      t.getContext("2d").drawImage(full, 0, 0, t.width, t.height);
+      full.width = 0;
+      d.log.forEach(function (op) { if (op.k === "s") strokes++; });
+      return { id: d.id, title: String(d.title || ""), created: d.created, updated: d.updated, w: d.w, h: d.h,
+        strokes: strokes, thumb: t.toDataURL("image/jpeg", 0.82), finished: !!finished };
+    }
+    function things() {
+      return Promise.all([QA.store.list(), PP.store.list().catch(function () { return []; })]);
+    }
+    function paintLast() {
+      things().then(function (r) {
+        var t = at(), n = r[0].length + r[1].length, changed = 0;
+        r[0].concat(r[1]).forEach(function (m) { if ((m.updated || 0) > t) changed++; });
+        dl.disabled = busy || !n;
+        last.textContent = !n ? "Nothing to back up yet."
+          : !t ? "No backup has been made on this device yet."
+          : "Last backup: " + QA.fmtDate(t) + ". " + (changed ? plural(changed, "piece") + (changed === 1 ? " has" : " have") + " changed since, so make a new one." : "Nothing has changed since.");
+        last.classList.toggle("warn", !!n && (!t || !!changed));
+      });
+    }
+    function paintKeep(on) {
+      keepBtn.hidden = on;
+      keepWords.textContent = on ? "This browser has agreed not to clear your saved drawings by itself." : "";
+    }
+    function download() {
+      if (busy) return;
+      busy = true; dl.disabled = true; dl.textContent = "Making the file";
+      things().then(function (r) {
+        var parts = [], n = 0, m = 0, chain = Promise.resolve();
+        r[0].forEach(function (c) {
+          chain = chain.then(function () { return QA.store.get(c.id); }).then(function (d) {
+            if (d && QA.isDoc(d)) { parts.push(JSON.stringify({ k: "drawing", doc: d })); n++; }
+          });
+        });
+        r[1].forEach(function (c) {
+          chain = chain.then(function () { return PP.store.get(c.id); }).then(function (p) {
+            if (p && PP.isPiece(p)) { parts.push(JSON.stringify({ k: "paper", piece: PP.clean(p) })); m++; }
+          });
+        });
+        return chain.then(function () {
+          if (!parts.length) { QA.toast("There is nothing to back up yet."); return; }
+          var now = Date.now(), d = new Date(now), day = d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2);
+          var head = JSON.stringify({ app: "qriousart", kind: "backup", v: 1, made: now, finished: QA.finished.ids(), scrap: QA.scrap.read() });
+          var out = [head.slice(0, -1) + ',"items":[\n'];
+          parts.forEach(function (s, i) { out.push(s, i < parts.length - 1 ? ",\n" : "\n"); });
+          out.push("]}\n");
+          QA.download("qriousart-backup-" + day + ".json", new Blob(out, { type: "application/json" }));
+          try { localStorage.setItem(AT, String(now)); } catch (e) {}
+          QA.toast("The backup file is in this device's downloads: " + plural(n, "drawing") + (m ? " and " + plural(m, "paper piece") : "") + ". Keep it somewhere safe.");
+        });
+      }).then(null, function () { QA.toast("The backup file couldn't be made. Try again in a moment."); }).then(function () {
+        busy = false; dl.textContent = "Download all my drawings"; paintLast();
+      });
+    }
+    function open(f) {
+      if (busy || !f) return;
+      busy = true; op.disabled = true; op.textContent = "Opening the file";
+      var added = 0, newer = 0, same = 0, bad = 0;
+      f.text().then(function (txt) {
+        var j = JSON.parse(txt), items, fin = {}, scrap = {};
+        if (j && j.app === "qriousart" && j.kind === "backup" && Array.isArray(j.items)) {
+          items = j.items;
+          (Array.isArray(j.finished) ? j.finished : []).forEach(function (id) { fin[id] = true; });
+          scrap = j.scrap && typeof j.scrap === "object" ? j.scrap : {};
+        } else if (QA.isDoc(j)) items = [{ k: "drawing", doc: j }];        // one drawing's own file opens here too
+        else if (PP.isPiece(j)) items = [{ k: "paper", piece: j }];       // and one paper piece's
+        else throw new Error("not a backup");
+        var chain = Promise.resolve();
+        items.forEach(function (it, i) {
+          chain = chain.then(function () {
+            op.textContent = "Opening " + (i + 1) + " of " + items.length;
+            var d = it && it.k === "drawing" ? it.doc : null, p = it && it.k === "paper" ? it.piece : null;
+            if (d && QA.isDoc(d) && typeof d.id === "string" && !d.snapOf) {
+              return QA.store.get(d.id).then(function (have) {
+                if (have && (d.updated || 0) <= (have.updated || 0)) { same++; return; }
+                return (have ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () {
+                  return QA.store.save(d, cardOf(d, fin[d.id] || QA.finished.ids().indexOf(d.id) !== -1));
+                }).then(function () {
+                  if (have) { newer++; return; }
+                  added++;
+                  if (fin[d.id]) QA.finished.add(d.id);
+                  if (scrap["studio:" + d.id] === 1) QA.scrap.set("studio", d.id, true);
+                });
+              });
+            }
+            if (p && PP.isPiece(p) && typeof p.id === "string" && !p.snapOf) {
+              return PP.store.get(p.id).then(function (have) {
+                if (have && (p.updated || 0) <= (have.updated || 0)) { same++; return; }
+                return (have ? PP.store.snapshot(p.id) : Promise.resolve()).then(function () { return PP.store.save(p); }).then(function () {
+                  if (have) { newer++; return; }
+                  added++;
+                  if (scrap["paper:" + p.id] === 1) QA.scrap.set("paper", p.id, true);
+                });
+              });
+            }
+            bad++;
+          }).then(null, function () { bad++; });
+        });
+        return chain;
+      }).then(function () {
+        var w = [];
+        if (added) w.push(added + " added");
+        if (newer) w.push(newer + " newer brought in (what was here is kept as an older version)");
+        if (same) w.push(same + " already here, left as " + (same === 1 ? "it is" : "they are"));
+        if (bad) w.push(bad + " could not be read");
+        QA.toast(w.length ? "Opened the file: " + w.join(", ") + "." : "That file had nothing in it.");
+      }, function () {
+        QA.toast("That file isn't a QriousArt backup or drawing.");
+      }).then(function () {
+        busy = false; op.disabled = false; op.textContent = "Open a backup file"; pick.value = "";
+        refresh();
+      });
+    }
+    function build() {
+      built = true;
+      dl = QA.el("button", { class: "btn small primary", type: "button", text: "Download all my drawings" });
+      op = QA.el("button", { class: "btn small", type: "button", text: "Open a backup file" });
+      keepBtn = QA.el("button", { class: "btn small", type: "button", text: "Ask this browser to keep them safe", hidden: "" });
+      pick = QA.el("input", { type: "file", accept: ".json,application/json", hidden: "", "aria-label": "A backup file" });
+      last = QA.el("p", { class: "tl-backup-last" });
+      hid = QA.el("p", { class: "soft", hidden: "" });
+      keepWords = QA.el("span", { class: "soft" });
+      el.appendChild(QA.el("p", null, [
+        QA.el("strong", { text: "You're not signed in. " }),
+        "Your drawings are saved in this browser, on this device only. If this browser's saved data is cleared, or the device is lost or broken, they are gone. ",
+        QA.el("a", { href: "locker.html", text: "Sign in" }),
+        " if you have a login, and they are saved on the server. If not, keep a backup file: one file with every drawing and paper piece on this device, which opens again here or on another device."
+      ]));
+      el.appendChild(QA.el("p", { class: "tl-backup-acts" }, [dl, op, keepBtn, pick]));
+      el.appendChild(last);
+      el.appendChild(QA.el("p", { class: "tl-backup-keep" }, [keepWords]));
+      el.appendChild(hid);
+      dl.addEventListener("click", download);
+      op.addEventListener("click", function () { if (!busy) pick.click(); });
+      pick.addEventListener("change", function () { open(pick.files && pick.files[0]); });
+      if (navigator.storage && navigator.storage.persist && navigator.storage.persisted) {
+        navigator.storage.persisted().then(paintKeep, function () {});
+        keepBtn.addEventListener("click", function () {
+          keepBtn.disabled = true;
+          navigator.storage.persist().then(function (on) {
+            keepBtn.disabled = false; paintKeep(on);
+            QA.toast(on ? "This browser has agreed to keep your saved drawings." : "This browser would not promise. A backup file is the safe way.");
+          }, function () { keepBtn.disabled = false; });
+        });
+      }
+    }
+    return {
+      // Shown on My timeline and My scrapbook to a visitor who is not signed in to a sketchbook.
+      paint: function () {
+        var on = who === "mine" && !box && !ajIn && !inBin && !picking;
+        el.hidden = !on;
+        if (!on) return;
+        if (!built) build();
+        hid.hidden = !others;
+        hid.textContent = others ? (others === 1 ? "1 drawing on this device belongs" : others + " drawings on this device belong") +
+          " to a sketchbook login, and " + (others === 1 ? "is" : "are") + " not shown here. Sign in to see " + (others === 1 ? "it" : "them") + "." : "";
+        paintLast();
+      }
+    };
+  })();
   // Only a device that has signed in before asks the server whether AJ is signed in. Everyone else just reads the lists.
   // The same goes for the locker: only a device that has signed in to a sketchbook asks what is in it.
   var asks = [];

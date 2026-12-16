@@ -883,13 +883,16 @@
   // ---------- "Put on my timeline" (15 Dec 2026, the switch `puton`): one tap, for AJ signed in ----------
   // The same as switching "On AJ's timeline" on, on My timeline. Only offered on a device signed in as AJ,
   // in the first sketchbook. The finished picture goes with it (QA.aj.post.publish, js/aj.js).
+  // One login (16 Dec 2026, the switch `lines`): the one tap shows it on the Main timeline, and a drawing that is
+  // already public stays on the timeline AJ chose for it.
+  var PUT_LINES = QA.isOn("onelogin") && QA.isOn("lines"), PUT_WORD = PUT_LINES ? "Show on the Main timeline" : "Put on my timeline";
   var PO = QA.aj && !QA.book() && ["signin", "shelf", "post", "puton"].every(QA.isOn) ? QA.aj.post : null, pubs = null, putBtn = $("putBtn");
   function putPaint() {
     if (!pubs || !root) return;
     var it = pubs.items.filter(function (x) { return x.id === root.id; })[0];
     putBtn.hidden = !!root.snapOf;
     putBtn.disabled = !!(it && root.updated <= it.updated);
-    putBtn.textContent = !it ? "Put on my timeline" : putBtn.disabled ? "Public" : "Show the newer one";
+    putBtn.textContent = !it ? PUT_WORD : putBtn.disabled ? "Public" : "Show the newer one";
     return it;
   }
   if (PO && QA.aj.remembered()) QA.aj.state().then(function (s) {
@@ -897,15 +900,15 @@
   });
   putBtn.addEventListener("click", function () {
     if (!pubs || !root || RR) return;
-    if (!strokeCount()) { QA.toast("Draw something first, then put it on your timeline."); return; }
+    if (!strokeCount()) { QA.toast(PUT_LINES ? "Draw something first, then show it." : "Draw something first, then put it on your timeline."); return; }
     var it = putPaint(), c = new Date(root.created || Date.now()), day = c.getFullYear() + "-" + ("0" + (c.getMonth() + 1)).slice(-2) + "-" + ("0" + c.getDate()).slice(-2);
     putBtn.disabled = true; putBtn.textContent = "Putting it up";
     save().then(function () {
       var full = null;
       if (lv === 0) { full = QA.el("canvas", { width: doc.w, height: doc.h }); P.render(full.getContext("2d")); }
-      return PO.publish(root, it ? it.on : { timeline: true, feed: false }, day, full).then(function (r) { if (full) full.width = 0; return r; });
+      return PO.publish(root, PUT_LINES ? (it ? it.line : "main") : it ? it.on : { timeline: true, feed: false }, day, full).then(function (r) { if (full) full.width = 0; return r; });
     }).then(function (r) {
-      if (r.ok) { pubs = r.post; QA.shelfAgain(); QA.toast(it ? "The newer one is public now." : "It's on your timeline now. Everyone can see it."); }
+      if (r.ok) { pubs = r.post; QA.shelfAgain(); QA.toast(it ? "The newer one is public now." : PUT_LINES ? "It's on the Main timeline now. Everyone can see it." : "It's on your timeline now. Everyone can see it."); }
       else QA.toast(r.status === 401 ? "You've been signed out. Sign in again, then try." : r.status === 413 || r.error === "big" ? "This drawing is too big to put on show."
         : r.status === 403 && !r.error ? "The hosting company's guard turned this drawing away. Tell Clive: it is a setting at the host."
         : r.status === 0 ? "The site can't be reached. Try again in a moment." : "That didn't work (the site answered " + r.status + "). Try again in a moment.");

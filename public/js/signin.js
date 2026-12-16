@@ -9,9 +9,21 @@
   if (!QA.isOn("signin")) { location.replace("index.html"); return; }
 
   QA.mountSettings($("settingsBox"));
+  // One login (16 Dec 2026): everybody signs in on the one sign-in page, AJ too (her name there is AJ). This page
+  // keeps the very first choosing of her password, and everything she looks after once she is signed in.
+  var ONE = QA.isOn("onelogin") && QA.isOn("lockerkeep") && QA.isOn("locker");
+  var LINES = ONE && QA.isOn("lines"), NAMES = ONE && QA.isOn("names");
+  if (ONE) {
+    document.title = "AJ's page \u00b7 QriousArt";
+    $("doneLead").textContent = "You're signed in on this device. Your studio drawings are saved on the server and open on any device you sign in on. On My timeline, each drawing has \u201cWho can see it\u201d: Only me, or one of your public timelines.";
+    $("tlLink").href = "timeline.html?who=mine";
+    $("footWords").textContent = "This page is only for AJ. Everyone else can draw and replay with no login at all, or sign in with a sketchbook login AJ invited them to make.";
+  }
+  if (LINES) $("postHint").textContent = "Every drawing that everyone can see, and the timeline it is on. Take down removes one from public view. The drawing itself stays safe on its owner's own timeline.";
 
   var PANES = ["paneWait", "paneFirst", "paneIn", "paneDone", "paneOff"];
   function show(name) {
+    if (ONE && name === "paneIn") { location.replace("locker.html"); return; }   // the one sign-in page
     PANES.forEach(function (p) { $(p).hidden = p !== name; });
     var first = $(name).querySelector("input:not([hidden])");
     if (first) setTimeout(function () { first.focus(); }, 50);
@@ -82,6 +94,7 @@
     listHidden();
     paintInvite();
     listPublic();
+    listNames();
   }
 
   // A button that asks "Really?" first, and does the thing on the second tap within 4 seconds.
@@ -97,11 +110,17 @@
 
   // ---------- what is public (the switch `post`) ----------
   var PO = QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;
+  function lineWords(it, post) {
+    var n = "";
+    post.lines.forEach(function (l) { if (l.id === it.line) n = l.name; });
+    return "On the " + (n || "Main timeline") + (it.by ? ", by " + it.by : "");
+  }
   function whereWords(on) { return on.timeline && on.feed ? "On your timeline and the main feed" : on.timeline ? "On your timeline" : on.feed ? "On the main feed" : "Nowhere"; }
   function paintPublic(post) {
     var box = $("postList");
     box.textContent = "";
-    if (!post.items.length) { box.appendChild(QA.el("p", { class: "soft", text: "Nothing is public yet. Switch a drawing on from My timeline and it will be listed here." })); return; }
+    paintLines(post);
+    if (!post.items.length) { box.appendChild(QA.el("p", { class: "soft", text: LINES ? "Nothing is public yet. On My timeline, choose a public timeline under a drawing and it will be listed here." : "Nothing is public yet. Switch a drawing on from My timeline and it will be listed here." })); return; }
     var ul = QA.el("ul", { class: "aj-list" });
     post.items.forEach(function (it) {
       var take = twice("Take down", "Really take it down?", function () {
@@ -115,7 +134,7 @@
       ul.appendChild(QA.el("li", null, [
         QA.el("span", { class: "aj-name" }, [
           QA.el("a", { href: "replay.html?art=" + encodeURIComponent(it.file), text: it.title }),
-          QA.el("span", { class: "soft aj-sub", text: whereWords(it.on) + (it.up ? ". Went up on " + QA.fmtDate(it.up * 1000) : "") })
+          QA.el("span", { class: "soft aj-sub", text: (LINES ? lineWords(it, post) : whereWords(it.on)) + (it.up ? ". Went up on " + QA.fmtDate(it.up * 1000) : "") })
         ]),
         take
       ]));
@@ -123,8 +142,145 @@
     box.appendChild(ul);
     box.appendChild(QA.el("p", { class: "soft aj-hint", text: post.items.length + " of " + post.max.count + " public drawings." }));
   }
+  // ---------- the public timelines (the switch `lines`) ----------
+  // Main and Community are always there. AJ can make more, give any of them a new name, and drop one she made
+  // once nothing is on it. Each answer carries the whole list again, so the page always shows what the server has.
+  function lineOff(r, msg) {
+    if (r.status === 401) { QA.toast("You've been signed out. Sign in again."); show("paneIn"); return; }
+    var m = r.error === "name" ? "A timeline's name needs 2 to " + (r.max || 30) + " letters, numbers or spaces."
+      : r.error === "full" ? "You have " + (r.max || 10) + " public timelines, the most there can be. Drop one you no longer need first."
+      : r.error === "used" ? "That timeline still has drawings on it. Move them or take them off first."
+      : r.error === "gone" ? "That timeline is no longer there."
+      : r.status === 0 ? "The site can't be reached. Check the internet and try again." : "That didn't work. Try again in a moment.";
+    if (msg) say("lineMsg", m); else QA.toast(m);
+  }
+  function paintLines(post) {
+    $("linesBox").hidden = !(LINES && PO);
+    if (!LINES || !PO) return;
+    var box = $("linesList"), ul = QA.el("ul", { class: "aj-list" }), count = {};
+    post.items.forEach(function (it) { count[it.line] = (count[it.line] || 0) + 1; });
+    box.textContent = "";
+    post.lines.forEach(function (l) {
+      var n = count[l.id] || 0, own = l.id !== "main" && l.id !== "community";
+      var li = QA.el("li", null, [QA.el("span", { class: "aj-name" }, [
+        QA.el("a", { href: "timeline.html?line=" + encodeURIComponent(l.id), text: l.name }),
+        QA.el("span", { class: "soft aj-sub", text: (n === 0 ? "Nothing on it yet" : n === 1 ? "1 drawing" : n + " drawings") +
+          (l.id === "main" ? ". The front page shows the newest from here." : l.id === "community" ? ". Where your friends' drawings go unless you choose another." : ".") })
+      ])]);
+      var rn = QA.el("button", { class: "btn small", type: "button", text: "Rename" });
+      rn.addEventListener("click", function () {
+        var old = li.querySelector("form");
+        if (old) { old.remove(); return; }
+        var inp = QA.el("input", { type: "text", maxlength: String(post.max.name), "aria-label": "A new name for " + l.name }), ok = QA.el("button", { class: "btn small primary", type: "submit", text: "Save" });
+        inp.value = l.name;
+        var f = QA.el("form", { class: "aj-rename" }, [inp, ok]);
+        f.addEventListener("submit", function (ev) {
+          ev.preventDefault();
+          var name = inp.value.replace(/\s+/g, " ").trim();
+          if (name.length < 2) { QA.toast("A timeline's name needs at least 2 letters."); inp.focus(); return; }
+          ok.disabled = true;
+          PO.lineName(l.id, name).then(function (r) {
+            if (r.ok) { QA.shelfAgain(); QA.toast("Renamed. Everyone sees the new name."); paintPublic(r.post); return; }
+            ok.disabled = false; lineOff(r);
+          });
+        });
+        li.appendChild(f); inp.focus(); inp.select();
+      });
+      li.appendChild(rn);
+      if (own && n === 0) {
+        var drop = twice("Drop", "Really drop it?", function () {
+          PO.lineDrop(l.id).then(function (r) {
+            if (r.ok) { QA.shelfAgain(); QA.toast("Dropped."); paintPublic(r.post); return; }
+            drop.disabled = false; lineOff(r);
+            if (r.error === "used" || r.error === "gone") listPublic();
+          });
+        });
+        li.appendChild(drop);
+      }
+      ul.appendChild(li);
+    });
+    box.appendChild(ul);
+    box.appendChild(QA.el("p", { class: "soft aj-hint", text: post.lines.length + " of " + post.max.lines + " public timelines. One you made can be dropped once nothing is on it." }));
+    $("lineForm").hidden = post.lines.length >= post.max.lines;
+  }
+  $("lineForm").addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    var name = $("lineName").value.replace(/\s+/g, " ").trim(), form = this;
+    if (name.length < 2) { say("lineMsg", "Give it a name first, such as Animals."); $("lineName").focus(); return; }
+    say("lineMsg", "Making."); busy(form, true);
+    PO.lineMake(name).then(function (r) {
+      busy(form, false);
+      if (r.ok) { say("lineMsg", ""); $("lineName").value = ""; QA.shelfAgain(); QA.toast("Made. It has its own tab on the timeline page once a drawing is on it."); paintPublic(r.post); return; }
+      lineOff(r, true);
+    });
+  });
+
+  // ---------- the sketchbook logins by name, and a new password for one (the switch `names`) ----------
+  // AJ sees names, when each was made and how many drawings it holds: never a password, never a drawing.
+  // A new password is typed twice, sent once, and kept nowhere on this page.
+  function paintNames(names) {
+    var box = $("namesList");
+    box.textContent = "";
+    var ul = QA.el("ul", { class: "aj-list" });
+    names.forEach(function (n) {
+      var sub = n.aj ? "This is you. Your drawings: " + n.drawings + "."
+        : "Made " + day(n.made) + ". " + (n.drawings === 1 ? "1 drawing" : n.drawings + " drawings") + " saved." +
+          (n.reset ? " You set a new password on " + day(n.reset) + ", and they have not signed in and seen the note yet." : "");
+      var li = QA.el("li", null, [QA.el("span", { class: "aj-name" }, [QA.el("span", { text: n.name }), QA.el("span", { class: "soft aj-sub", text: sub })])]);
+      if (!n.aj) {
+        var b = QA.el("button", { class: "btn small", type: "button", text: "Set a new password" });
+        b.addEventListener("click", function () {
+          var old = li.querySelector("form");
+          if (old) { old.remove(); return; }
+          li.appendChild(resetForm(n));
+          li.querySelector("input").focus();
+        });
+        li.appendChild(b);
+      }
+      ul.appendChild(li);
+    });
+    if (!names.length) box.appendChild(QA.el("p", { class: "soft", text: "Nobody has a sketchbook login yet." }));
+    else box.appendChild(ul);
+  }
+  function resetForm(n) {
+    var a = QA.el("input", { type: "password", autocomplete: "new-password", maxlength: "200", "aria-label": "A new password for " + n.name }),
+      b = QA.el("input", { type: "password", autocomplete: "new-password", maxlength: "200", "aria-label": "The new password again" }),
+      ok = QA.el("button", { class: "btn small primary", type: "submit", text: "Save the new password" }),
+      msg = QA.el("p", { class: "aj-msg", role: "alert" });
+    var f = QA.el("form", { class: "aj-reset" }, [
+      QA.el("label", null, ["New password for " + n.name + " ", a]), QA.el("label", null, ["Type it again ", b]), ok, msg,
+      QA.el("p", { class: "soft aj-hint", text: "At least 8 letters, numbers or spaces. Their old password stops working at once." })]);
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      if (a.value.length < 8) { msg.textContent = "It needs at least 8 letters, numbers or spaces."; a.focus(); return; }
+      if (a.value !== b.value) { msg.textContent = "The two don't match. Try typing them again."; b.value = ""; b.focus(); return; }
+      msg.textContent = "Saving."; ok.disabled = true;
+      LK.reset(n.name, a.value).then(function (r) {
+        a.value = b.value = "";
+        if (r.ok && Array.isArray(r.names)) { QA.toast("Done. Tell " + n.name + " the new password yourself. They are signed out everywhere."); paintNames(r.names); return; }
+        ok.disabled = false;
+        if (r.status === 401) { QA.toast("You've been signed out. Sign in again."); show("paneIn"); return; }
+        msg.textContent = r.error === "length" ? "It needs at least " + (r.min || 8) + " letters, numbers or spaces."
+          : r.error === "same" ? "The password can't be the same as the name."
+          : r.error === "gone" ? "That login is no longer there."
+          : r.status === 0 ? "The site can't be reached. Check the internet and try again." : "That didn't work. Try again in a moment.";
+      });
+    });
+    return f;
+  }
+  function listNames() {
+    $("namesBox").hidden = !NAMES;
+    if (!NAMES) return;
+    LK.names().then(function (r) {
+      if (r.ok && Array.isArray(r.names)) { paintNames(r.names); return; }
+      $("namesList").textContent = "";
+      $("namesList").appendChild(QA.el("p", { class: "soft", text: r.status === 401 ? "Sign in again to see the logins." : "The list isn't answering just now. Try again in a little while." }));
+    });
+  }
+
   function listPublic() {
-    $("postBox").hidden = $("postHow").hidden = !PO;
+    $("postBox").hidden = !PO;
+    $("postHow").hidden = !PO || LINES;
     if (!PO) return;
     PO.list().then(function (r) {
       if (r.ok) { paintPublic(r.post); return; }

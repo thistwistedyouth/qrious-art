@@ -14,7 +14,13 @@
   var API = "api/aj.php", KEY = "qa-aj-key", KINDS = ["art", "paper"];
 
   function remembered() { try { return localStorage.getItem(KEY) === "1"; } catch (e) { return false; } }
-  function remember() { try { localStorage.setItem(KEY, "1"); } catch (e) {} }
+  function remember() {
+    try {
+      localStorage.setItem(KEY, "1");
+      // One login: AJ's sign-in is her sketchbook, so this device is hers for now (see `who`, further down).
+      if (QA.isOn("onelogin") && QA.isOn("lockerkeep")) localStorage.setItem("qa-who", "aj");
+    } catch (e) {}
+  }
 
   function norm(j) {
     var o = { art: [], paper: [] };
@@ -55,6 +61,7 @@
         .then(function (j) {
           if (!j || j.ok !== true) throw new Error("no answer");
           if (j.hidden) hiddenP = Promise.resolve(norm(j.hidden));
+          if (j.signedIn) remember();
           return { ok: true, ready: !!j.ready, signedIn: !!j.signedIn };
         })
         .catch(function () { return { ok: false, ready: false, signedIn: false }; });
@@ -150,8 +157,12 @@
   function lockerRemembered() { try { return localStorage.getItem(LKEY) === "1" || (ONE() && remembered()); } catch (e) { return false; } }
   // One login, a device that two people use: this browser remembers which sketchbook each drawing was saved to or
   // brought from (ids and login names only, in this browser), so one sketchbook's drawings are never offered to,
-  // or saved into, another. `who` is the sketchbook this device is signed in to, as its name in small letters.
+  // or saved into, another. `who` is the sketchbook this device last signed in to, as its name in small letters.
+  // Pressing Sign out sets it to "-" (nobody): that sketchbook's drawings then stay out of sight on this device
+  // until it signs in again, so signing out on a friend's device leaves nothing of yours on show there. A sign-in
+  // that simply runs out (30 days) does not do that: on your own device your drawings stay where they were.
   var WHO = "qa-who", OWN = "qa-owner";
+  function whoOut(r) { if (ONE()) { try { localStorage.setItem(WHO, "-"); } catch (e) {} } return r; }
   function whoKey() { try { return localStorage.getItem(WHO) || ""; } catch (e) { return ""; } }
   function ownRead() { try { var m = JSON.parse(localStorage.getItem(OWN)); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } }
   function ownerOf(id) { var o = ownRead()[id]; return typeof o === "string" ? o : ""; }
@@ -166,7 +177,6 @@
     l = l || {};
     try {
       if (l.signedIn && typeof l.name === "string" && l.name) localStorage.setItem(WHO, l.name.toLowerCase());
-      else if (l.signedIn === false) localStorage.removeItem(WHO);
     } catch (e) {}
     // Only a device that has signed in to a sketchbook ever asks what is in a locker.
     if (l.signedIn) {
@@ -236,6 +246,7 @@
     var who = whoKey(), own = doc && typeof doc.id === "string" ? ownerOf(doc.id) : "";
     // It belongs to another sketchbook that was signed in on this device: it is not saved into this one.
     if (ONE() && who && own && own !== who) return Promise.resolve({ ok: false, status: 409, error: "other" });
+    if (who === "-") who = "";
     return sendDoc("locker-put", doc, LOCKER_ONE).then(boxNorm).then(function (j) {
       if (j.ok && ONE() && doc && typeof doc.id === "string") ownSet(doc.id, who);
       // A copy sent by hand also settles any automatic copy still waiting for this drawing.
@@ -278,7 +289,7 @@
     d.log.forEach(function (op) { if (op.k === "s") strokes++; });
     var card = { id: d.id, title: String(d.title || ""), created: d.created, updated: d.updated, w: d.w, h: d.h,
       strokes: strokes, thumb: t.toDataURL("image/jpeg", 0.82), finished: QA.finished.ids().indexOf(d.id) !== -1 };
-    if (ONE()) ownSet(d.id, whoKey());
+    if (ONE() && whoKey() !== "-") ownSet(d.id, whoKey());
     return (had ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () { return QA.store.save(d, card); });
   }
   // One login: a drawing comes down from the signed-in sketchbook to this device when it is opened here.
@@ -542,14 +553,14 @@
     remember: remember,
     setup: function (pw) { return ask("setup", { password: pw }); },
     signIn: function (pw) { return ask("signin", { password: pw }); },
-    signOut: function () { return ask("signout"); },
+    signOut: function () { return ask("signout").then(whoOut); },
     hide: function (kind, file) { return ask("hide", { kind: kind, file: file }); },
     show: function (kind, file) { return ask("show", { kind: kind, file: file }); },
     locker: {
       state: lockerState,
       join: function (invite, name, pw) { return ask("locker-join", { invite: invite, name: name, password: pw }); },
       signIn: function (name, pw) { return ask("locker-in", { name: name, password: pw }); },
-      signOut: function () { return ask("locker-out"); },
+      signOut: function () { return ask("locker-out").then(whoOut); },
       remembered: lockerRemembered,
       ONE: LOCKER_ONE,
       box: lockerBox,
@@ -560,7 +571,7 @@
       // takes it off every public timeline when it leaves My timeline. bring: it comes down to this device.
       mark: function (id, where) { return ask("locker-mark", { id: id, where: where }).then(boxNorm).then(function (j) { return j.ok ? friendNorm(j) : j; }); },
       bring: lockerBring,
-      who: whoKey,       // the sketchbook this device is signed in to (its name in small letters), or ""
+      who: whoKey,       // the sketchbook this device last signed in to (its name in small letters), "-" after Sign out, or ""
       owner: ownerOf,    // the sketchbook a drawing on this device was saved to or brought from, or ""
       keepHere: keepHere,
       keepMany: keepMany,

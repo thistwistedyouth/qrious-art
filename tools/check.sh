@@ -104,10 +104,17 @@ fi
 # asked "Can we have a login button" for her friends: one button, made in public/js/aj.js (mountLockerButton,
 # behind the switch `friends`), links to it from every page. No other page or script may. Signing up still needs
 # an invite word that AJ gives.
-found="$(grep -lE "[\"'=]locker\.html" public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/signin\.html$' -e '^public/locker\.html$' -e '^public/js/aj\.js$' | tr '\n' ' ')"
+# 16 Dec 2026, one login (Clive agreed the shape: one login each and one sign-in page, and for a visitor who is not
+# signed in "a plain notice on My timeline"): two more places may point at it, each exactly once and each held here.
+# AJ's page sends a signed-out AJ to it (under the switch onelogin), and the notice on My timeline for a visitor
+# who is not signed in has one Sign in link (under the switch backup). Nothing else may.
+found="$(grep -lE "[\"'=]locker\.html" public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/signin\.html$' -e '^public/locker\.html$' -e '^public/js/aj\.js$' -e '^public/js/signin\.js$' -e '^public/js/timeline\.js$' | tr '\n' ' ')"
 [ -z "$found" ] && [ "$(grep -cE "[\"'=]locker\.html" public/js/aj.js)" = "1" ] && grep -A4 '^  function mountLockerButton' public/js/aj.js | grep -q 'QA.isOn("friends")' \
-  && ok "The sketchbook login is linked only from AJ's sign-in page and the one Sign in button (switch friends)." \
-  || say "A link to locker.html is in: $found (or public/js/aj.js links to it more than once, or not behind the switch friends). That needs Clive's yes first."
+  && [ "$(grep -cE "[\"'=(]\"?locker\.html" public/js/signin.js)" = "1" ] && grep -q 'if (ONE && name === "paneIn") { location.replace("locker.html"); return; }' public/js/signin.js \
+  && [ "$(grep -cE "[\"'=]locker\.html" public/js/timeline.js)" = "1" ] && grep -q 'QA.el("a", { href: "locker.html", text: "Sign in" }),' public/js/timeline.js \
+  && grep -q 'var BK = !(ONE && QA.isOn("backup")) ? null' public/js/timeline.js \
+  && ok "The sign-in page is linked only from AJ's page, the one Sign in button (switch friends), and the not-signed-in notice on My timeline (switch backup)." \
+  || say "A link to locker.html is in: $found (or public/js/aj.js, public/js/signin.js or public/js/timeline.js links to it more than once, or not behind its switch). That needs Clive's yes first."
 found="$(scan -il 'api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis|api\.mistral\.ai|openrouter\.ai|api\.replicate\.com|api-inference\.huggingface' public tools .github 2>/dev/null | grep -v '^tools/check.sh$' | tr '\n' ' ')"
 [ -z "$found" ] && ok "No AI is called." || say "An AI service is called in: $found"
 found="$(scan -il 'checkout|stripe|paypal|pay now|add to (cart|basket)|card number' public 2>/dev/null | tr '\n' ' ')"
@@ -289,6 +296,41 @@ fi
 found="$(find public/art public/paper -type f -iname 'shelf_*' 2>/dev/null | tr '
 ' ' ')"
 [ -z "$found" ] && ok "No piece in the project has a name kept for the shelf." || say "A name that starts shelf_ is kept for the shelf on the server: $found"
+
+# One login (16 Dec 2026, Clive: "Everyones timeline is private. So every drawing starts there."; "Yes to both, start
+# the relay but do not lose the picture of the dog please.. or the heart or the apple.."). The page side of it:
+# each part behind its own switch; one sign-in page; drawings already on a device go to the server only on a tap;
+# on a device two people use, one sketchbook's drawings are never shown to, or saved into, another, and pressing
+# Sign out puts a sketchbook's drawings out of sight there; a new password is typed and sent, never kept.
+grep -q '^    onelogin: true' public/js/core.js && grep -q '^    lines: true' public/js/core.js && grep -q '^    names: true' public/js/core.js && grep -q '^    backup: true' public/js/core.js \
+  && ok "One login, the public timelines, the login names and the backups each have their own switch." \
+  || say "public/js/core.js must keep the switches onelogin, lines, names and backup, one for each part of one login."
+grep -q 'if (ONE && name === "paneIn") { location.replace("locker.html"); return; }' public/js/signin.js \
+  && grep -q 'name.toLowerCase() === "aj"' public/js/locker.js \
+  && ok "There is one sign-in page: AJ's page sends a signed-out AJ to it, and it knows the name AJ." \
+  || say "One sign-in page: public/js/signin.js must send its sign-in to locker.html under the switch onelogin, and public/js/locker.js must take the name AJ."
+[ "$(grep -c 'LK\.keepMany(' public/js/timeline.js)" = "1" ] && grep -q '\$("saveAll").onclick = function () { LK.keepMany(ids); refresh(); };' public/js/timeline.js \
+  && ok "Drawings already on a device go to the server only when Save them now is tapped." \
+  || say "public/js/timeline.js must call LK.keepMany in exactly one place, inside the tap on Save them now."
+grep -q 'if (ONE() && who && own && own !== who) return Promise.resolve({ ok: false, status: 409, error: "other" });' public/js/aj.js \
+  && grep -q 'signOut: function () { return ask("signout").then(whoOut); },' public/js/aj.js \
+  && grep -q 'signOut: function () { return ask("locker-out").then(whoOut); },' public/js/aj.js \
+  && grep -q 'return !o || typeof o !== "string" || o === who;' public/js/core.js \
+  && ok "On a shared device one sketchbook's drawings are not shown to or saved into another, and Sign out puts them out of sight." \
+  || say "The shared-device rule: lockerPut in public/js/aj.js refuses another sketchbook's drawing, both sign-outs go through whoOut, and QA.store.list in public/js/core.js leaves out another sketchbook's drawings."
+[ "$(grep -c 'LK\.reset(' public/js/signin.js)" = "1" ] && ! grep -q 'Storage' public/js/signin.js && grep -q 'a.value = b.value = "";' public/js/signin.js \
+  && ok "A new password AJ sets for a friend is sent once and kept nowhere on the page." \
+  || say "public/js/signin.js must call LK.reset in one place, clear both boxes after, and keep nothing in the browser's storage."
+# The backups (the switch `backup`; Clive: "How do we stop people losing work?"): the file is made on a tap, in the
+# browser, and opening one never replaces a piece without first keeping what was there as an older version.
+[ "$(grep -c 'dl.addEventListener("click", download);' public/js/timeline.js)" = "1" ] && [ "$(grep -c 'download()' public/js/timeline.js)" = "1" ] \
+  && grep -q 'return (have ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () {' public/js/timeline.js \
+  && grep -q 'return (have ? PP.store.snapshot(p.id) : Promise.resolve()).then(function () { return PP.store.save(p); })' public/js/timeline.js \
+  && grep -q "if (have && (d.updated || 0) <= (have.updated || 0)) { same++; return; }" public/js/timeline.js \
+  && ok "A backup file is made only on a tap, and opening one keeps what was here before bringing in a newer piece." \
+  || say "The backups in public/js/timeline.js: download() runs from the one button only, and open() must keep an older version (snapshot) before it saves a newer piece, and leave a piece that is not newer."
+grep -q 'var FEED = QA.isOn("onelogin") && QA.isOn("lines") ? "line:main" : "feed";' public/js/home.js \
+  && ok "The front page shows the Main timeline." || say "public/js/home.js must show the Main timeline (line:main) under the switches onelogin and lines."
 
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both

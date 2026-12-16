@@ -523,3 +523,14 @@ dialog.slim input[type="range"] { width: 100%; }
 .tl-facts label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; }
 .tl-facts input { min-height: 36px; font: inherit; }
 .tl-facts p { flex-basis: 100%; margin: 0; }
+/* AJ's page, one login (16 Dec 2026): a new name for a public timeline, and a new password for a sketchbook login */
+.aj-rename, .aj-reset { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; }
+.aj-rename input, .aj-reset input { min-height: 36px; font: inherit; max-width: 100%; }
+.aj-reset label { display: grid; gap: 4px; font-size: 14px; font-weight: 700; }
+.aj-reset p { flex-basis: 100%; margin: 0; }
+/* My timeline, not signed in (16 Dec 2026, the switch `backup`): the plain warning and the backup buttons */
+.tl-backup p { margin: 0 0 8px; }
+.tl-backup p:last-child { margin-bottom: 0; }
+.tl-backup-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.tl-backup-last { font-size: 14px; color: var(--soft); }
+.tl-backup-last.warn { color: var(--accent); font-weight: 700; }
