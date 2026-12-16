@@ -50,7 +50,7 @@ CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A question from ano
 echo "== AJ's sign-in sets the invite word"
 ask setup "{\"password\":\"$AJPW\"}" "$JA";            want "AJ's password is chosen (a made-up test one)" 200 '"signedIn":true'
 ask invite "{\"word\":\"abc\"}" "$JA";                 want "An invite word that is too short is refused" 400 '"error":"length"'
-ask invite "{\"word\":\"$INV1\"}" "$JA";               want "Signed in as AJ, the invite word is set" 200 '"open":true,"count":0'
+ask invite "{\"word\":\"$INV1\"}" "$JA";               want "Signed in as AJ, the invite word is set" 200 '"open":true,"aj":true,"count":0'
 get locker "$JV";                                       want "A visitor now sees sign-up is open" 200 '"open":true'
 check "The invite word is kept scrambled, not as typed" '! grep -rqiF -- "$INV1" "$PRIV" && grep -q "\"hash\":\"\\$" "$PRIV/invites.php"'
 
@@ -102,14 +102,14 @@ ask locker-in "{\"name\":\"Someone Else\",\"password\":\"$BAD\"}" "$JV"; want "A
 get locker "$JL";                                       want "A device already signed in stays signed in through the rest" 200 '"signedIn":true'
 
 echo "== a taken name, and too many wrong invite words"
-ask invite "{\"word\":\"$INV2\"}" "$JA";               want "AJ's sign-in sets a second invite word" 200 '"open":true,"count":1'
+ask invite "{\"word\":\"$INV2\"}" "$JA";               want "AJ's sign-in sets a second invite word" 200 '"open":true,"aj":true,"count":1'
 ask locker-join "{\"invite\":\"$INV2\",\"name\":\"ROBIN RED\",\"password\":\"$PW\"}" "$JV"; want "A name already taken is refused" 409 '"error":"taken"'
 get locker "$JV";                                       want "A refused sign-up does not use the word up" 200 '"open":true'
 for i in 1 2 3 4; do ask locker-join "{\"invite\":\"$BAD$i\",\"name\":\"Second\",\"password\":\"$PW\"}" "$JV"; done
 want "The fourth wrong invite word warns: one try left" 401 '"left":1'
 ask locker-join "{\"invite\":\"$BAD\",\"name\":\"Second\",\"password\":\"$PW\"}" "$JV";  want "The fifth wrong invite word rests sign-up" 429 '"error":"paused"'
 ask locker-join "{\"invite\":\"$INV2\",\"name\":\"Second\",\"password\":\"$PW\"}" "$JV"; want "During the rest even the right invite word is refused" 429 '"error":"paused"'
-ask invite '{"word":""}' "$JA";                         want "AJ's sign-in shuts sign-up" 200 '"open":false,"count":1'
+ask invite '{"word":""}' "$JA";                         want "AJ's sign-in shuts sign-up" 200 '"open":false,"aj":true,"count":1'
 
 echo "== when the rest is over (the test winds the clock back in the test folder)"
 php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); foreach($v as &$t){$t["t"]-=1000;} file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$PRIV/locker-tries.php"
@@ -607,6 +607,11 @@ put "$(doc done2 'Two' 5)" "$JA"
 ask locker-mark '{"id":"done2","where":"scrap"}' "$JA"; want "AJ moves a public drawing of hers to her scrapbook" 200 '"ok":true'
 check "It is public no more, and a copy was moved aside, not wiped" '! grep -q done2 "$SHELF/index.json" && [ ! -e "$SHELF/art/shelf_done2.json" ] && [ -n "$(GONE done2)" ]'
 check "AJ's list of what is public no longer has it" '! echo "$RES" | grep -q "shelf_done2.json"'
+postl "$(doc done2 'Two' 5)" "main" "$JA";              want "Shown again while it sits in her scrapbook" 200 '"line":"main"'
+get locker-list "$JA";                                  check "Going on show brings it back onto her own timeline" 'echo "$RES" | grep -qE "\"id\":\"done2\"[^}]*\"where\":\"\""'
+ask post-take '{"id":"done2"}' "$JA"
+get locker "$JA";                                       want "AJ's sketchbook says it is AJ's own sign-in" 200 '"aj":true'
+get locker "$JL";                                       check "A friend's sketchbook does not" '! echo "$RES" | grep -q "\"aj\""'
 ask line-drop "{\"id\":\"$LID\"}" "$JA";                want "Her timeline is empty now and can be dropped" 200 '"ok":true'
 check "and it is gone from the list any browser reads" '! grep -q Creatures "$SHELF/index.json"'
 
@@ -631,6 +636,9 @@ ask locker-mark '{"id":"dpat1","where":"bin"}' "$JP";   want "Pat moves the show
 check "It is off the public timeline, moved aside and not wiped" '! grep -q "shelf_dpat1.json" "$SHELF/index.json" && [ -n "$(GONE dpat1)" ]'
 put "$(doc dpat3 'Pat three' 5)" "$JP"; pk friend-ask "$HERE/pat3.gz" "$JP"
 ask locker-mark '{"id":"dpat3","where":"scrap"}' "$JP"; want "Pat moves a drawing that is still waiting for AJ to the scrapbook" 200 '"wait":[]'
+pk friend-ask "$HERE/pat3.gz" "$JP";                    want "Pat asks again from the scrapbook" 200 '"wait":["dpat3"]'
+get locker-list "$JP";                                  check "Asking AJ brings it back onto Pat's own timeline" 'echo "$RES" | grep -qE "\"id\":\"dpat3\"[^}]*\"where\":\"\""'
+ask friend-take '{"id":"dpat3"}' "$JP"
 get friend-list "$JA";                                  check "AJ no longer has it waiting" '! echo "$RES" | grep -q "Pat three"'
 
 echo "-- AJ sees the sketchbook login names, and can set a new password for one"

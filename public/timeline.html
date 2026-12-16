@@ -37,6 +37,7 @@
       <button class="btn" id="tabAJ" type="button" aria-pressed="true">AJ's timeline</button>
       <button class="btn" id="tabMine" type="button" aria-pressed="false">My timeline</button>
     </div>
+    <div class="tabs tl-lines" id="lineTabs" role="group" aria-label="Which timeline" hidden></div>
     <span class="soft" id="tlCount"></span>
     <span class="spacer"></span>
     <button class="btn small" id="binBtn" type="button" hidden>Recycle bin</button>
@@ -52,13 +53,15 @@
     <button class="btn small primary" id="pickDone" type="button">Done</button>
   </div>
   <p class="soft aj-note" id="lockerNote" hidden></p>
+  <div class="aj-note tl-savebar" id="saveBar" hidden><span id="saveWords"></span> <button class="btn small primary" id="saveAll" type="button">Save them now</button></div>
+  <div class="aj-note tl-backup" id="backupBox" hidden></div>
   <p class="soft aj-note" id="postNote" hidden></p>
   <p class="soft aj-note" id="ajNote" hidden>You're signed in, AJ. Each of your pieces has a Hide button. Hidden pieces are faded here, only you can see them, and Show again brings them back.</p>
 
   <div class="timeline" id="timeline" aria-live="polite"></div>
 
   <footer class="foot">
-    <p>"My timeline" is made from what is saved on this device. Nobody else can see it. Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost. Save picture and Save file put a copy in this device's downloads. On a tablet or a phone, Save to camera roll opens the device's own share sheet: choose Save Image there and the picture goes with your photos. Choose lets you tick several pieces and delete them together. Delete moves a piece to the recycle bin on this device, where Restore brings it back; only emptying the bin removes it for good. Duplicate makes a second copy to try something on.</p>
+    <p id="footMine">"My timeline" is made from what is saved on this device. Nobody else can see it. Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost. Save picture and Save file put a copy in this device's downloads. On a tablet or a phone, Save to camera roll opens the device's own share sheet: choose Save Image there and the picture goes with your photos. Choose lets you tick several pieces and delete them together. Delete moves a piece to the recycle bin on this device, where Restore brings it back; only emptying the bin removes it for good. Duplicate makes a second copy to try something on.</p>
   </footer>
 </main>
 

@@ -148,11 +148,30 @@
   // signed in as AJ counts as one that has signed in to a sketchbook.
   function ONE() { return !!QA.isOn && QA.isOn("onelogin") && QA.isOn("locker") && QA.isOn("lockerkeep"); }
   function lockerRemembered() { try { return localStorage.getItem(LKEY) === "1" || (ONE() && remembered()); } catch (e) { return false; } }
+  // One login, a device that two people use: this browser remembers which sketchbook each drawing was saved to or
+  // brought from (ids and login names only, in this browser), so one sketchbook's drawings are never offered to,
+  // or saved into, another. `who` is the sketchbook this device is signed in to, as its name in small letters.
+  var WHO = "qa-who", OWN = "qa-owner";
+  function whoKey() { try { return localStorage.getItem(WHO) || ""; } catch (e) { return ""; } }
+  function ownRead() { try { var m = JSON.parse(localStorage.getItem(OWN)); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } }
+  function ownerOf(id) { var o = ownRead()[id]; return typeof o === "string" ? o : ""; }
+  function ownSet(id, key) {
+    if (!id || !key) return;
+    var m = ownRead();
+    if (m[id] === key) return;
+    m[id] = key;
+    try { localStorage.setItem(OWN, JSON.stringify(m)); } catch (e) {}
+  }
   function lockerNorm(l) {
     l = l || {};
+    try {
+      if (l.signedIn && typeof l.name === "string" && l.name) localStorage.setItem(WHO, l.name.toLowerCase());
+      else if (l.signedIn === false) localStorage.removeItem(WHO);
+    } catch (e) {}
     // Only a device that has signed in to a sketchbook ever asks what is in a locker.
     if (l.signedIn) {
       try { localStorage.setItem(LKEY, "1"); } catch (e) {}
+      if (l.aj === true) remember();   // one login: this sketchbook is AJ's own sign-in
       // Copies that stopped because the device was signed out are tried again (the locker kept up to date, below).
       var m = akRead(), k, again = false;
       for (k in m) if (m[k] && m[k].err === "out") { m[k].next = 0; again = true; }
@@ -192,6 +211,7 @@
   function boxNorm(j) {
     var b = j && j.box;
     if (!j || j.ok !== true || !b || !Array.isArray(b.items) || !b.max) { j = j || {}; j.ok = false; return j; }
+    if (typeof b.name === "string" && b.name) { try { localStorage.setItem(WHO, b.name.toLowerCase()); } catch (e) {} }
     j.box = {
       name: String(b.name || ""),
       items: b.items.filter(function (it) { return it && typeof it.id === "string"; }).map(function (it) {
@@ -213,27 +233,37 @@
   }
   // Sends one drawing to the locker. Too big a drawing is turned away here, before anything is sent.
   function lockerPut(doc) {
+    var who = whoKey(), own = doc && typeof doc.id === "string" ? ownerOf(doc.id) : "";
+    // It belongs to another sketchbook that was signed in on this device: it is not saved into this one.
+    if (ONE() && who && own && own !== who) return Promise.resolve({ ok: false, status: 409, error: "other" });
     return sendDoc("locker-put", doc, LOCKER_ONE).then(boxNorm).then(function (j) {
+      if (j.ok && ONE() && doc && typeof doc.id === "string") ownSet(doc.id, who);
       // A copy sent by hand also settles any automatic copy still waiting for this drawing.
       if (j.ok && doc && typeof doc.id === "string") {
         var m = akRead(), a = m[doc.id];
         if (a && a.want) { a.sent = a.want; delete a.err; a.tries = 0; a.next = 0; a.at = Date.now(); akWrite(m); }
       }
       // One login: its small picture follows, so a timeline on another device can show it without the drawing.
-      if (j.ok && ONE() && doc && typeof doc.id === "string") return lockerPic(doc.id).then(function (p) { return p && p.ok ? p : j; });
+      if (j.ok && ONE() && doc && typeof doc.id === "string") return lockerPic(doc.id, doc).then(function (p) { return p && p.ok ? p : j; });
       return j;
     });
   }
   // The small picture of a drawing on this device (the one its card already has), sent to sit beside it in the
   // locker: a JPEG, 480 across and 128 KB at most. If there is none, or it will not go, nothing is lost.
-  function lockerPic(id) {
+  function lockerPic(id, doc) {
     if (!QA.store) return Promise.resolve(null);
     return QA.store.list(true).then(function (l) {
       var m = null;
       l.forEach(function (c) { if (c.id === id) m = c; });
-      if (!m || !/^data:image\/(png|jpeg|webp);/.test(m.thumb || "")) return null;
-      return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = m.thumb; })
-        .then(function (im) { return jpeg(im, 480, 131072); })
+      var src;
+      if (m && /^data:image\/(png|jpeg|webp);/.test(m.thumb || "")) {
+        src = new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = m.thumb; });
+      } else if (doc && QA.renderFinal) {   // its card has no picture: it is drawn here, once
+        var P = QA.renderFinal(doc), full = QA.el("canvas", { width: doc.w, height: doc.h });
+        P.render(full.getContext("2d")); P.free();
+        src = Promise.resolve(full);
+      } else return null;
+      return src.then(function (im) { return jpeg(im, 480, 131072); })
         .then(function (b) { return b ? ask("locker-pic&id=" + encodeURIComponent(id), b, "image/jpeg").then(boxNorm) : null; });
     }).catch(function () { return null; });
   }
@@ -248,6 +278,7 @@
     d.log.forEach(function (op) { if (op.k === "s") strokes++; });
     var card = { id: d.id, title: String(d.title || ""), created: d.created, updated: d.updated, w: d.w, h: d.h,
       strokes: strokes, thumb: t.toDataURL("image/jpeg", 0.82), finished: QA.finished.ids().indexOf(d.id) !== -1 };
+    if (ONE()) ownSet(d.id, whoKey());
     return (had ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () { return QA.store.save(d, card); });
   }
   // One login: a drawing comes down from the signed-in sketchbook to this device when it is opened here.
@@ -529,6 +560,8 @@
       // takes it off every public timeline when it leaves My timeline. bring: it comes down to this device.
       mark: function (id, where) { return ask("locker-mark", { id: id, where: where }).then(boxNorm).then(function (j) { return j.ok ? friendNorm(j) : j; }); },
       bring: lockerBring,
+      who: whoKey,       // the sketchbook this device is signed in to (its name in small letters), or ""
+      owner: ownerOf,    // the sketchbook a drawing on this device was saved to or brought from, or ""
       keepHere: keepHere,
       keepMany: keepMany,
       waiting: akWaiting,

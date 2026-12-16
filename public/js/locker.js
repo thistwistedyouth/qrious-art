@@ -22,6 +22,7 @@
     $("inLead").textContent = "Type your name and your password. AJ: your name is AJ.";
     $("inNameWord").textContent = "Name";
     document.title = "Sign in \u00b7 QriousArt";
+    $("footWords").textContent = "Signed in, your studio drawings are saved to your own sketchbook on the server, which only you can see, and you can ask AJ to show one to everyone. You don't need a login to use QriousArt: without one, your drawings stay in this browser on this device only.";
   }
   var PANES = ["paneWait", "paneIn", "paneJoin", "paneDone", "paneOff"];
   function show(name) {

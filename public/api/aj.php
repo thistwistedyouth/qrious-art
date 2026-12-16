@@ -557,6 +557,7 @@ function lockerState(): array
 {
     $name = lockerOwner();
     $s = ['signedIn' => $name !== '', 'name' => $name === '' ? null : $name, 'open' => inviteOpen()];
+    if (signedIn()) $s['aj'] = true;   // this sketchbook is AJ's own sign-in (one login), so the page shows AJ's buttons
     // AJ set a new password for this sketchbook: its owner is told, until they say they have seen it (locker-seen).
     $acct = $name === '' || signedIn() ? null : (lockers()[lockerKey($name)] ?? null);
     if (is_array($acct) && isset($acct['reset']) && is_int($acct['reset'])) $s['reset'] = $acct['reset'];
@@ -642,6 +643,17 @@ function lineTitle($t): string
 function lockerWhere($w): string
 {
     return is_string($w) && in_array($w, WHERES, true) ? $w : '';
+}
+
+// A drawing that goes on show, or that AJ is asked to show, is on its owner's timeline: if it sat in the scrapbook
+// or the bin of that sketchbook, it comes back. So nothing public is ever hidden from its owner's own timeline.
+function lockerBack(string $book, string $id): void
+{
+    if ($book === '') return;
+    $index = lockerIndex($book);
+    if (!isset($index[$id]) || lockerWhere($index[$id]['where'] ?? '') === '') return;
+    $index[$id]['where'] = '';
+    writeData($book . '/index', $index);
 }
 
 // The small picture kept with a drawing in a locker, by a name this code makes itself.
@@ -1436,6 +1448,7 @@ switch ($a) {
         if (!is_dir($dir) && !@mkdir($dir, 0755, true)) out(500, ['error' => 'store']);
         $name = 'shelf_' . $id . '.json';   // the server's own choice of name, never one that was sent
         if (!putFile($dir . '/' . $name, $raw, '.tmp')) out(500, ['error' => 'store']);
+        lockerBack(lockerBook(), $id);
         // The date is the day it was drawn, as the page that sent it shows it. A newer copy keeps the date it had.
         $day = postDay($_GET['day'] ?? '');
         if ($day === '') $day = isset($index[$id]) && $index[$id]['day'] !== '' ? $index[$id]['day'] : gmdate('Y-m-d');
@@ -1557,6 +1570,7 @@ switch ($a) {
         $card = lockerDrawing($raw);
         if ($card === null) out(400, ['error' => 'drawing']);
         $id = $card['id'];
+        lockerBack($book, $id);
         $index = friendIndex();
         $key = friendKey($book, $id);
         if (!isset($index[$key])) {

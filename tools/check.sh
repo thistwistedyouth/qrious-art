@@ -153,9 +153,12 @@ if [ -f public/api/aj.php ]; then
   # all images shown on time line but give the option to move it to scrap book or delete": the count of readers went
   # from 6 to 7 and lockerBook() from 8 to 11. The seventh reader is locker-thumb, the small picture of a drawing,
   # held below to the signed-in sketchbook's own folder by a name the code makes itself. The three new lockerBook()
-  # are locker-thumb, locker-pic and locker-mark, each for the signed-in sketchbook's own and each held below.)
+  # are locker-thumb, locker-pic and locker-mark, each for the signed-in sketchbook's own and each held below.
+  # A twelfth is in post-put, AJ's own sketchbook: lockerBack puts a drawing that goes on show back on her own
+  # timeline if it sat in her scrapbook or bin. It only ever sets `where` to '', and reads no drawing.)
   [ "$(grep -c "^    case 'locker-get':" public/api/aj.php)" = "1" ] && ! grep -qE "locker-(read|fetch|down)" public/api/aj.php public/js/*.js \
-    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "7" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "11" ] \
+    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "7" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "12" ] \
+    && grep -q "^        lockerBack(lockerBook(), \$id);" public/api/aj.php && grep -A8 '^function lockerBack' public/api/aj.php | grep -q "\$index\[\$id\]\['where'\] = '';" \
     && grep -A3 '^function lockerPicFile' public/api/aj.php | grep -q "return privateDir() . '/' . \$book . '/' . \$id . '.pic.php';" \
     && [ "$(grep -c 'lockerPicFile(' public/api/aj.php)" = "4" ] && [ "$(grep -c 'lockerPicFile(\$book, \$id)' public/api/aj.php)" = "3" ] \
     && [ "$(grep -A3 -E "^    (if \(\\\$a === 'locker-thumb'\) \{|case 'locker-(pic|mark)':)" public/api/aj.php | grep -c "if (\$book === '') out(401")" = "3" ] \

@@ -12,6 +12,16 @@
   QA.mountSettings($("settingsBox"));
 
   var who = "aj", newestFirst = true, cache = { aj: null, mine: null }, drawn = 0, ajIn = false;
+  // One login (16 Dec 2026, the switches `onelogin` and `lines`, docs/ideas/one-login.md). The tabs are the public
+  // timelines, then My timeline and My scrapbook. lineNow: the public timeline on show; place: "" (My timeline)
+  // or "scrap" (My scrapbook). Signed in, My timeline is what the sketchbook on the server holds, beside this device.
+  var ONE = QA.isOn("onelogin"), LINES = ONE && QA.isOn("lines") && QA.isOn("shelf");
+  var lineNow = "main", lines = [{ id: "main", name: "Main timeline" }, { id: "community", name: "Community timeline" }], lineCount = {}, place = "";
+  function lineName(id) {
+    var n = "";
+    ((pub && pub.lines && pub.lines.length ? pub.lines : lines) || []).forEach(function (l) { if (l.id === id) n = l.name; });
+    return n || "public timeline";
+  }
   var AJ = QA.aj && QA.isOn("signin") ? QA.aj : null;
   // In the second sketchbook (the switch `books`) nothing is offered that sends a drawing to the server:
   // only AJ's work is public, and the locker on this device is the first sketchbook's.
@@ -28,7 +38,7 @@
     pub = p || null; isPub = {};
     if (pub) pub.items.forEach(function (it) { isPub[it.id] = it; });
   }
-  function canPost(e) { return !!(PO && pub && ajIn && who === "mine" && e.local && !e.snap && e.kind === "studio"); }
+  function canPost(e) { return !!(PO && pub && ajIn && who === "mine" && place === "" && e.local && !e.snap && e.kind === "studio"); }
   // Her friends (15 Dec 2026, the switch `friends`). frMine: a friend's own drawings by state; frWait: what AJ has waiting.
   var FR = QA.aj && !second && QA.isOn("friends") && QA.isOn("locker") ? QA.aj.friend : null;
   var frMine = null, frWait = null;
@@ -38,8 +48,8 @@
     if (r.wait) frWait = r.wait;
     if (r.post) setPub(r.post);
   }
-  function canAsk(e) { return !!(FR && frMine && !ajIn && who === "mine" && e.local && !e.snap && e.kind === "studio"); }
-  var onDevice = {};            // the studio drawings on this device, by id (for Edit on AJ's timeline)
+  function canAsk(e) { return !!(FR && frMine && !ajIn && who === "mine" && place === "" && e.local && !e.snap && e.kind === "studio"); }
+  var onDevice = {};            // the studio drawings on this device, by id (for Edit on AJ's timeline): when each was last changed
   var picking = false, ticked = {}, tickEls = {}, shownNow = [];   // Choose: the ticked pieces, by kind:id
   function keyOf(e) { return e.kind + ":" + e.local; }
   function mb(n) { return n > 0 && n < 104858 ? Math.max(1, Math.round(n / 1024)) + " KB" : (Math.round(n / 104857.6) / 10) + " MB"; }
@@ -47,8 +57,9 @@
   function getJson(url) { return fetch(url, { cache: "no-cache" }).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); }); }
   // AJ's published list for one folder, hidden pieces left out unless she is signed in.
   function publishedList(folder) {
-    if (QA.aj) return QA.aj.published(folder, ajIn, "timeline");
-    return QA.published(folder, "timeline");
+    var where = LINES ? "line:" + lineNow : "timeline";
+    if (QA.aj) return QA.aj.published(folder, ajIn, where);
+    return QA.published(folder, where);
   }
   function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s"); }
 
@@ -75,7 +86,8 @@
             kind: "studio", day: day, time: PP.dayTime(day), tie: Number(p.created) || 0,
             title: String(p.title || "Untitled"), href: "replay.html?art=" + encodeURIComponent(p.file),
             facts: (p.took ? "Drawn in " + QA.fmtTime(Number(p.took)) + ", " : "") + plural(n, "stroke") + (lv > 1 ? ", zooms " + lv + " deep" : ""),
-            notes: [], voice: false, img: "", pic: QA.picOf(p), w: Number(p.w) || 4, h: Number(p.h) || 3, folder: "art", file: p.file, hidden: !!p.hidden
+            notes: [], voice: false, img: "", pic: QA.picOf(p), w: Number(p.w) || 4, h: Number(p.h) || 3, folder: "art", file: p.file, hidden: !!p.hidden,
+            by: typeof p.by === "string" ? p.by : ""
           };
         }
         // The small picture and the facts come from the device's own speed copy when the drawing has not changed.
@@ -85,7 +97,8 @@
             kind: "studio", day: day, time: PP.dayTime(day), tie: c.created || 0,
             title: String(p.title || c.title || "Untitled"), href: "replay.html?art=" + encodeURIComponent(p.file),
             facts: "Drawn in " + QA.fmtTime(c.totalKeep) + ", " + plural(c.strokes, "stroke") + (c.levels > 1 ? ", zooms " + c.levels + " deep" : ""),
-            notes: [], voice: false, img: c.img, doc: pc.doc, piece: pc, w: c.w, h: c.h, folder: "art", file: p.file, hidden: !!p.hidden
+            notes: [], voice: false, img: c.img, doc: pc.doc, piece: pc, w: c.w, h: c.h, folder: "art", file: p.file, hidden: !!p.hidden,
+            by: typeof p.by === "string" ? p.by : ""
           };
         }, function () { return null; });
       }));
@@ -122,8 +135,39 @@
 
   // ---------- what is saved on this device ----------
   function oldFacts(snap) { return snap ? ". Kept before an edit on " + QA.fmtDate(snap.at) : ""; }
+  // One login: a drawing that is in the signed-in sketchbook on the server and not on this device yet. It shows
+  // from its card and small picture, and comes down by itself when it is opened (need, below).
+  function remoteCards(here) {
+    if (!ONE || !box || !LK) return [];
+    return box.items.filter(function (it) { return !here[it.id]; }).map(function (it) {
+      var t = it.created || it.updated || Date.now(), day = PP.dayOf(t);
+      return {
+        kind: "studio", day: day, time: PP.dayTime(day), tie: t,
+        title: it.title || "Untitled", href: "replay.html?local=" + encodeURIComponent(it.id),
+        facts: plural(it.strokes || 0, "stroke") + ". Saved on the server. It comes to this device when you open it",
+        notes: [], voice: false, img: it.pic ? LK.thumbUrl(it.id, it.pic) : "", w: it.w || 4, h: it.h || 3,
+        local: it.id, updated: it.updated || 0, snap: null, remote: true
+      };
+    });
+  }
+  // A device two people use: a drawing here that belongs to another sketchbook is not shown to this one (aj.js).
+  var others = 0;
   function mineStudio() {
     return QA.store.list(true).then(function (list) {
+      var here = {}, me = ONE && box && LK && LK.who ? LK.who() : "";
+      others = 0;
+      if (me) list = list.filter(function (m) {
+        var o = LK.owner(m.snapOf ? m.snapOf.id : m.id);
+        if (!o || o === me) return true;
+        if (!m.snapOf) others++;
+        return false;
+      });
+      list.forEach(function (m) { if (!m.snapOf) here[m.id] = true; });
+      return mineCards(list).then(function (cards) { return cards.concat(remoteCards(here)); });
+    }, function () { return remoteCards({}); });
+  }
+  function mineCards(list) {
+    return Promise.resolve(list).then(function (list) {
       return list.map(function (m) {
         var t = m.created || m.updated || Date.now(), day = PP.dayOf(t);
         return {
@@ -133,8 +177,51 @@
           notes: [], voice: false, img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3,
           local: m.id, updated: m.updated || 0, snap: m.snapOf || null
         };
+      }).map(function (e) {
+        // One login: the sketchbook on the server has a newer one (it was changed on another device).
+        var k = ONE && box && !e.snap ? inBox[e.local] : null;
+        if (k && k.updated > e.updated) { e.newer = true; if (k.pic && LK) e.img = LK.thumbUrl(k.id, k.pic); }
+        return e;
       });
     }, function () { return []; });
+  }
+  // The drawing behind a card, on this device: brought down first if the server's is the only one, or the newer one.
+  function need(e) {
+    if (!e || !(e.remote || e.newer) || !LK) return Promise.resolve(true);
+    return LK.bring(e.local).then(function (r) {
+      if (r.ok) { e.remote = e.newer = false; return true; }
+      QA.toast(r.status === 401 ? "You've been signed out. Sign in again with the Sign in button at the top."
+        : r.status === 404 ? "That drawing is no longer saved on the server."
+        : r.error === "device" ? "This device wouldn't keep the drawing. Make some room on it and try again. It is still safe on the server."
+        : r.status === 0 ? "The site can't be reached. Check the internet and try again."
+        : "That didn't work. Try again in a moment.");
+      return false;
+    });
+  }
+  function getDoc(e) {
+    return need(e).then(function (ok) { if (!ok) throw new Error("none"); return QA.store.get(e.local); });
+  }
+  // A link that opens a card's drawing (its replay): the drawing is brought down first if it needs to be.
+  function bringFirst(a, e) {
+    if (e.remote || e.newer) a.addEventListener("click", function (ev) {
+      if (!(e.remote || e.newer)) return;
+      ev.preventDefault();
+      need(e).then(function (ok) { if (ok) location.href = a.href; });
+    });
+    return a;
+  }
+  // One login: where a piece sits. A drawing in the sketchbook on the server: as the server says. Anything else
+  // (a paper piece, a visitor who is not signed in): as this browser remembers. An older version goes with its piece.
+  function placed(all) {
+    if (!ONE) return all;
+    var top = {};
+    all.forEach(function (e) { if (e.local && !e.snap) top[keyOf(e)] = e; });
+    function at(e) {
+      if (e.snap && top[e.kind + ":" + e.snap.id]) return at(top[e.kind + ":" + e.snap.id]);
+      var k = e.kind === "studio" && !e.snap ? inBox[e.local] : null;
+      return k ? k.where : QA.scrap.has(e.kind, e.local) ? "scrap" : "";
+    }
+    return all.filter(function (e) { e.where = at(e); return e.where === place; });
   }
   function minePaper() {
     return PP.store.list(true).then(function (list) {
@@ -151,12 +238,14 @@
   }
 
   function load(which) {
+    if (which === "aj" && cache.ajLine !== lineNow) cache.aj = null;
+    cache.ajLine = lineNow;
     if (cache[which]) return Promise.resolve(cache[which]);
     var parts = which === "aj" ? [ajStudio(), ajPaper()] : [mineStudio(), minePaper()];
     return Promise.all(parts).then(function (r) {
       var all = r[0].concat(r[1]).filter(Boolean);
       if (which === "aj") cache.aj = all;   // "mine" is read fresh each time: it can change in another tab
-      return all;
+      return which === "mine" ? placed(all) : all;
     });
   }
 
@@ -195,16 +284,24 @@
     var shown = entries.filter(function (e) { return !e.hidden && !e.snap; }).length, gone = entries.length - olds - shown;
     $("tlCount").textContent = entries.length ? plural(shown, "piece") + (gone ? ", " + gone + " hidden" : "") + (olds ? ", " + plural(olds, "older version") : "") : "";
     $("ajNote").hidden = !(ajIn && who === "aj");
+    if (LINES) $("ajNote").textContent = "You're signed in, AJ. Under each drawing here: Edit it, change its name or day, move it to another public timeline, or take it off so only you see it.";
     var ln = $("lockerNote");
     ln.hidden = !(box && who === "mine");
-    if (!ln.hidden) {
+    if (!ln.hidden && ONE) {
+      ln.textContent = "Signed in as " + (ajIn ? "AJ" : box.name) + ". Only you can see this. Your studio drawings are saved on the server by themselves, and open on any device you sign in on: " +
+        box.items.length + " of " + box.max.count + " drawings, " + mb(box.bytes) + " of " + (box.max.total >= 1073741824 ? Math.round(box.max.total / 1073741824) + " GB" : mb(box.max.total)) + ". Paper pieces stay on this device." +
+        (others ? " " + (others === 1 ? "1 drawing on this device belongs" : others + " drawings on this device belong") + " to another sketchbook, so " + (others === 1 ? "it is" : "they are") + " not shown here." : "");
+    } else if (!ln.hidden) {
       ln.textContent = "Your locker, " + box.name + ": " + box.items.length + " of " + box.max.count + " drawings, " + mb(box.bytes) + " of " + mb(box.max.total) +
         (LK.autoOn() ? ". Each studio drawing goes there by itself when the studio saves it" : ". A drawing goes there only when you press Keep a copy in my locker") +
         ", and only your sketchbook login can reach it.";
     }
     var pn = $("postNote");
     pn.hidden = !(PO && pub && ajIn && who === "mine");
-    if (!pn.hidden) {
+    if (!pn.hidden && LINES) {
+      pn.textContent = "AJ, you choose who sees each studio drawing: under it, Who can see it. Only me keeps it private. Pick a public timeline and EVERYONE can see it there. " +
+        pub.items.length + " of " + pub.max.count + " are public now.";
+    } else if (!pn.hidden) {
       pn.textContent = "You're signed in, AJ. Each studio drawing here has two switches: On AJ's timeline and On the main feed (the front page). " +
         "Switch one on and EVERYONE can see that drawing. Switch both off and it comes down. " + pub.items.length + " of " + pub.max.count + " are public now.";
     }
@@ -220,7 +317,15 @@
       shownNow.forEach(function (e) { here[keyOf(e)] = true; });
       Object.keys(ticked).forEach(function (k) { if (!here[k]) delete ticked[k]; });
     }
-    if (FR && ajIn && who === "mine" && !picking) friendsBox(list);
+    saveBar(entries);
+    if (BK) BK.paint(entries);
+    if (FR && ajIn && who === "mine" && !picking && place === "") friendsBox(list);
+    if (!entries.length && ONE && (who === "aj" ? lineNow !== "main" : place === "scrap")) {
+      list.appendChild(QA.el("p", { class: "empty", text: who === "aj"
+        ? "Nothing is on the " + lineName(lineNow) + " yet."
+        : "Your scrapbook is empty. On My timeline, Move to my scrapbook keeps a piece safe here, out of the way." }));
+      return;
+    }
     if (!entries.length) {
       list.appendChild(QA.el("p", { class: "empty", text: who === "aj"
         ? "AJ's first pieces are on their way. Every one she finishes, in the studio or on paper, will be kept here in order. The old ones stay too."
@@ -263,7 +368,7 @@
           QA.el("span", { class: "tag " + e.kind, text: e.kind === "paper" ? "On paper" : "In the studio" }),
           QA.el("span", { class: "when", text: PP.fmtDay(e.day) })
         ]),
-        QA.el("h3", null, [QA.el("a", { href: e.href, text: e.title })]),
+        QA.el("h3", null, [bringFirst(QA.el("a", { href: e.href, text: e.title }), e)]),
         QA.el("p", { class: "soft facts", text: e.facts + (e.voice ? ", with a voice note" : "") })
       ]);
       if (e.notes.length) {
@@ -273,21 +378,24 @@
       }
       var up = canPost(e) ? isPub[e.local] : null, stale = !!(up && e.updated > up.updated);
       var choose = picking && e.local;
-      if (canPost(e) && !picking) body.appendChild(postRow(e, up, stale));
+      if (canPost(e) && !picking && !(LINES && up && up.by)) body.appendChild(LINES ? lineRow(e, up, stale) : postRow(e, up, stale));
+      if (e.by) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag", text: "by " + e.by }));
       if (canAsk(e) && !picking) body.appendChild(askRow(e));
       var acts = picking ? null : actsFor(e);
       if (acts) body.appendChild(acts);
-      if (up) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag pub", text: stale ? "Public: an older copy" : "Public" }));
+      if (up) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag pub", text: (LINES ? "Public, " + lineName(up.line) : "Public") + (stale ? ": an older copy" : "") }));
       if (e.hidden) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Hidden: only you can see it" }));
       if (e.snap) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag hid", text: "Older version" }));
       var kept = who === "mine" && e.local && !e.snap && e.kind === "studio" ? inBox[e.local] : null;
-      if (kept) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag lk", text: e.updated > kept.updated ? "In my locker: an older copy" : "In my locker" }));
+      if (ONE && box && who === "mine" && e.local && !e.snap && e.kind === "studio") {
+        body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag lk", text: e.newer ? "A newer one is on the server" : kept && e.updated <= kept.updated ? "Saved on the server" : "Not saved on the server yet" }));
+      } else if (kept) body.querySelector(".tl-top").appendChild(QA.el("span", { class: "tag lk", text: e.updated > kept.updated ? "In my locker: an older copy" : "In my locker" }));
       // The locker kept up to date by itself (15 Dec 2026): if a copy did not get there, say why, in words.
       var ak = LK && LK.autoOn() && who === "mine" && e.local && !e.snap && e.kind === "studio" ? LK.autoState(e.local) : null;
       if (ak && !ak.ok && !(kept && kept.updated >= e.updated)) body.appendChild(QA.el("p", { class: "soft facts", role: "status", text: AUTO_WHY[ak.err] || AUTO_WHY[""] }));
       if (ak && !ak.ok && ak.err === "big" && SLIM) body.appendChild(slimBtn(e));
       var art = QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") + (onPic(e) ? " has-tools" : "") },
-        [choose ? tickPic(e) : onPic(e) ? picFor(e) : thumbFor(e), body]);
+        [choose ? tickPic(e) : onPic(e) ? picFor(e) : bringFirst(thumbFor(e), e), body]);
       if (choose) {
         var tick = QA.el("input", { type: "checkbox", "aria-label": "Tick " + e.title });
         tick.addEventListener("change", function () { setTick(e, tick.checked); });
@@ -329,10 +437,23 @@
     var del = $("pickDel"), list = Object.keys(ticked).map(function (k) { return ticked[k]; });
     if (!list.length) return;
     if (BIN) {   // into the recycle bin, one tap, nothing lost
+      // One login: a ticked drawing that is public comes off the public timeline too, so that asks twice.
+      var pubs = ONE ? list.filter(function (e) { return pubWord(e); }).length : 0;
+      if (pubs && !pickArmed) {
+        pickArmed = true; del.classList.add("danger");
+        del.textContent = pubs + " of these " + (pubs === 1 ? "is" : "are") + " public or waiting for AJ. The bin ends that too. Really?";
+        clearTimeout(pickTimer);
+        pickTimer = setTimeout(function () { if (pickArmed) tickCount(); }, 8000);
+        return;
+      }
+      clearTimeout(pickTimer);
       del.disabled = true; del.textContent = "Moving to the bin";
       var moved = 0, missed = 0, line = Promise.resolve();
       list.forEach(function (e) {
-        line = line.then(function () { return QA.bin.put(e.kind, e.local).then(function () { moved++; }, function () { missed++; }); });
+        line = line.then(function () {
+          if (ONE) return moveTo(e, "bin", true).then(function (ok) { if (ok) moved++; else missed++; });
+          return QA.bin.put(e.kind, e.local).then(function () { moved++; }, function () { missed++; });
+        });
       });
       line.then(function () {
         picking = false; ticked = {};
@@ -375,7 +496,7 @@
         return PP.store.save(c);
       });
     }
-    return Promise.all([QA.store.get(e.local), QA.store.list(true)]).then(function (r) {
+    return Promise.all([getDoc(e), QA.store.list(true)]).then(function (r) {
       var doc = r[0], meta = null, card = {}, k;
       if (!QA.isDoc(doc)) throw new Error("none");
       r[1].forEach(function (m) { if (m.id === e.local) meta = m; });
@@ -398,12 +519,213 @@
     return b;
   }
 
+  // ---------- one login: moving a piece off My timeline (16 Dec 2026, the switch `onelogin`) ----------
+  // Is this drawing public, or has AJ been asked to show it? The words for the warning, or "".
+  function pubWord(e) {
+    if (e.kind !== "studio" || e.snap || !e.local) return "";
+    var up = ajIn && pub ? isPub[e.local] : null;
+    if (up && !up.by) return "It is on the " + lineName(up.line) + ", so this takes it off there too. Really?";
+    if (!ajIn && frMine && frMine.shown.indexOf(e.local) >= 0) return "It is on a public timeline, so this takes it off there too. Really?";
+    if (!ajIn && frMine && frMine.wait.indexOf(e.local) >= 0) return "AJ has been asked to show it, so this stops that too. Really?";
+    return "";
+  }
+  // For a drawing that is not in the sketchbook on the server, the page takes it off public itself, first.
+  function offPublic(e) {
+    if (e.kind !== "studio" || e.snap) return Promise.resolve(true);
+    var up = ajIn && pub && PO ? isPub[e.local] : null;
+    if (up && !up.by) return PO.take(e.local).then(function (r) { if (r.ok) { setPub(r.post); cache.aj = null; QA.shelfAgain(); } return !!r.ok; });
+    if (!ajIn && FR && frMine && (frMine.shown.indexOf(e.local) >= 0 || frMine.wait.indexOf(e.local) >= 0)) return FR.take(e.local).then(function (r) { setFriend(r); return !!r.ok; });
+    return Promise.resolve(true);
+  }
+  function oneTrouble(r) {
+    if (r.status === 401) { setBox(null); return "You've been signed out. Sign in again with the Sign in button at the top."; }
+    if (r.status === 413 || r.error === "big") return "This drawing is too big to save on the server. The most is " + mb(LK.ONE) + " for one drawing.";
+    if (r.error === "full" || r.error === "space") return "Your sketchbook on the server is full. Empty your recycle bin, or delete drawings you no longer want.";
+    if (r.error === "drawing") return "The server couldn't read this drawing, so it wasn't saved there.";
+    if (r.status === 404) return "That drawing is no longer on the server.";
+    if (r.status === 0) return "The site can't be reached. Check the internet and try again.";
+    if (r.status === 403 && !r.error) return GUARD;
+    return "That didn't work (the site answered " + r.status + "). Try again in a moment.";
+  }
+  // Moves a piece to "" (My timeline), "scrap" (My scrapbook) or "bin". True if it moved.
+  function moveTo(e, where, quiet) {
+    var kept = e.kind === "studio" && !e.snap && LK ? inBox[e.local] : null;
+    if (kept) {
+      // In the sketchbook on the server: the server moves it, and takes it off every public timeline itself.
+      return LK.mark(e.local, where).then(function (r) {
+        if (!r.ok) { if (!quiet) QA.toast(oneTrouble(r)); return false; }
+        setBox(r.box); setFriend(r);
+        if (r.post) { cache.aj = null; QA.shelfAgain(); }
+        QA.scrap.set(e.kind, e.local, false);
+        return true;
+      });
+    }
+    return (where ? offPublic(e) : Promise.resolve(true)).then(function (ok) {
+      if (!ok) { if (!quiet) QA.toast("It couldn't be taken off the public timeline, so it wasn't moved. Try again in a moment."); return false; }
+      if (where !== "bin") { QA.scrap.set(e.kind, e.local, where === "scrap"); return true; }
+      return QA.bin.put(e.kind, e.local).then(function () { QA.scrap.set(e.kind, e.local, false); return true; },
+        function () { if (!quiet) QA.toast("That didn't work. Try again."); return false; });
+    });
+  }
+  function moveBtn(e, where, word, good) {
+    var warn = where ? pubWord(e) : "";
+    function go(b) {
+      b.disabled = true;
+      moveTo(e, where).then(function (ok) { if (ok) QA.toast(good + (warn ? " Nobody else can see it now." : "")); refresh(); });
+    }
+    if (warn) return twice(word, warn, go);
+    var b = QA.el("button", { class: "btn small", type: "button", text: word });
+    b.addEventListener("click", function () { go(b); });
+    return b;
+  }
+  function saveNowBtn(e, row) { putBtn(e, row, "Save it now", "Saved on the server.", oneTrouble); }
+  // The drawings on this device that are not on the server yet: one bar at the top, one tap for all of them.
+  // They go one at a time, in the background (js/aj.js), and the bar keeps count.
+  var saveTimer = 0;
+  function saveBar(entries) {
+    var bar = $("saveBar"), on = ONE && box && LK && who === "mine" && !picking && LK.autoOn();
+    var ids = !on ? [] : entries.filter(function (e) {
+      return e.kind === "studio" && e.local && !e.snap && !e.remote && !e.newer && !(inBox[e.local] && inBox[e.local].updated >= e.updated);
+    }).map(function (e) { return e.local; });
+    bar.hidden = !ids.length;
+    if (!ids.length) return;
+    var going = LK.waiting();
+    $("saveWords").textContent = going
+      ? "Saving " + plural(ids.length, "drawing") + " on the server, one at a time. You can carry on."
+      : plural(ids.length, "drawing") + " on this device " + (ids.length === 1 ? "is" : "are") + " not saved on the server yet.";
+    $("saveAll").hidden = !!going;
+    $("saveAll").onclick = function () { LK.keepMany(ids); refresh(); };
+    if (going) {
+      clearTimeout(saveTimer);
+      saveTimer = setTimeout(function () {
+        if (!LK || !box) return;
+        LK.box().then(function (r) { if (r.ok) setBox(r.box); if (who === "mine" && !inBin) refresh(); });
+      }, 5000);
+    }
+  }
+
+  // ---------- public timelines: AJ chooses who sees a drawing (the switch `lines`) ----------
+  // Under each studio drawing on AJ's My timeline: Only me, or everyone, on the public timeline she picks.
+  function lineRow(e, up, stale) {
+    var row = QA.el("div", { class: "tl-pub" }), sel = QA.el("select", { class: "tl-line", "aria-label": "Who can see " + e.title });
+    sel.appendChild(QA.el("option", { value: "", text: "Only me" }));
+    pub.lines.forEach(function (l) { sel.appendChild(QA.el("option", { value: l.id, text: "Everyone, on the " + l.name })); });
+    sel.value = up ? up.line : "";
+    function undo() { sel.disabled = false; sel.value = up ? up.line : ""; }
+    sel.addEventListener("change", function () {
+      var to = sel.value;
+      sel.disabled = true;
+      if (!up) { if (to) sendPublic(e, to, "Everyone can see it now, on the " + lineName(to) + ".", undo); else undo(); return; }
+      if (!to) { PO.take(e.local).then(function (r) { postDone(r, "Taken off. Only you can see it now.", undo); }); return; }
+      PO.line(e.local, to).then(function (r) { postDone(r, "It now shows on the " + lineName(to) + ".", undo); });
+    });
+    row.appendChild(QA.el("label", { class: "tl-linepick" }, ["Who can see it: ", sel]));
+    if (stale) {
+      var newer = QA.el("button", { class: "btn small", type: "button", text: "Show the newer one" });
+      newer.addEventListener("click", function () {
+        newer.disabled = sel.disabled = true; newer.textContent = "Sending";
+        sendPublic(e, up.line, "The newer one is public now.", function () { newer.disabled = sel.disabled = false; newer.textContent = "Show the newer one"; });
+      });
+      row.appendChild(newer);
+    }
+    return row;
+  }
+  // On a public timeline, AJ signed in: Edit, change the name or day, move it to another timeline, take it off.
+  function editPublic(e, it, b) {
+    var id = it.id, card = { kind: "studio", local: id, title: e.title };
+    if (onDevice[id]) { card.newer = !!(inBox[id] && inBox[id].updated > onDevice[id]); goEdit(card, b); return; }
+    if (inBox[id]) { card.remote = true; goEdit(card, b); return; }
+    if (opening) return;
+    opening = true; b.disabled = true; b.textContent = "Bringing it here";
+    // Not on this device and not in her sketchbook yet: the public drawing itself comes down, as her own to carry on.
+    getJson(QA.pieceUrl("art", e.file)).then(function (d) {
+      if (!QA.isDoc(d) || d.id !== id) throw new Error("none");
+      return QA.aj.locker.keepHere(d, false);
+    }).then(function () { location.href = "studio.html?id=" + encodeURIComponent(id); }, function () {
+      opening = false; b.disabled = false; b.textContent = "Edit";
+      QA.toast("The drawing couldn't be brought to this device. Try again in a moment.");
+    });
+  }
+  function factsForm(e, it) {
+    var t = QA.el("input", { type: "text", maxlength: "120", "aria-label": "Name" }), d = QA.el("input", { type: "date", "aria-label": "The day it was drawn" });
+    var save = QA.el("button", { class: "btn small primary", type: "submit", text: "Save" }), cancel = QA.el("button", { class: "btn small", type: "button", text: "Cancel" });
+    t.value = e.title; d.value = e.day;
+    var f = QA.el("form", { class: "tl-facts" }, [QA.el("label", null, ["Name ", t]), QA.el("label", null, ["Day it was drawn ", d]), save, cancel,
+      QA.el("p", { class: "muted small", text: "This is the name and day everyone sees here. The drawing on My timeline keeps its own name." })]);
+    f.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      var title = t.value.replace(/\s+/g, " ").trim();
+      if (!title) { QA.toast("Type a name first."); t.focus(); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d.value)) { QA.toast("Choose the day it was drawn."); d.focus(); return; }
+      save.disabled = true;
+      PO.facts(it.id, title, d.value).then(function (r) { postDone(r, "Changed. Everyone sees the new name and day.", function () { save.disabled = false; }); });
+    });
+    cancel.addEventListener("click", function () { f.remove(); });
+    return f;
+  }
+  function publicActs(e, it, row) {
+    if (!it.by && QA.isOn("edit")) {
+      var eb = QA.el("button", { class: "btn small primary", type: "button", text: "Edit" });
+      eb.addEventListener("click", function () { editPublic(e, it, eb); });
+      row.appendChild(eb);
+    }
+    var fb = QA.el("button", { class: "btn small", type: "button", text: "Change name or day" }), form = null;
+    fb.addEventListener("click", function () {
+      if (form && form.isConnected) { form.remove(); return; }
+      form = factsForm(e, it); row.parentNode.insertBefore(form, row.nextSibling); form.querySelector("input").focus();
+    });
+    row.appendChild(fb);
+    if (pub.lines.length > 1) {
+      var sel = QA.el("select", { class: "tl-line", "aria-label": "Which public timeline " + e.title + " shows on" });
+      pub.lines.forEach(function (l) { sel.appendChild(QA.el("option", { value: l.id, text: "On the " + l.name })); });
+      sel.value = it.line;
+      sel.addEventListener("change", function () {
+        var to = sel.value;
+        sel.disabled = true;
+        PO.line(it.id, to).then(function (r) { postDone(r, "It now shows on the " + lineName(to) + ".", function () { sel.disabled = false; sel.value = it.line; }); });
+      });
+      row.appendChild(sel);
+    }
+    row.appendChild(twice(it.by ? "Take it down" : "Take it off", it.by ? "Really? " + it.by + " would have to ask you again" : "Really? Only you will see it, on My timeline", function (b) {
+      PO.take(it.id).then(function (r) { postDone(r, it.by ? "Taken down. It is " + it.by + "'s again, and private." : "Taken off. Only you can see it now, on My timeline.", function () { b.disabled = false; }); });
+    }));
+    return row;
+  }
+  // The tabs: each public timeline, then My timeline and My scrapbook.
+  function paintTabs() {
+    if (!ONE) return;
+    var bar = $("lineTabs");
+    $("tabAJ").parentNode.hidden = true; bar.hidden = false; bar.textContent = "";
+    function tab(word, on, go) {
+      var b = QA.el("button", { class: "btn", type: "button", "aria-pressed": on ? "true" : "false", text: word });
+      b.addEventListener("click", function () { picking = false; inBin = false; go(); refresh(); });
+      bar.appendChild(b);
+    }
+    var all = pub && pub.lines && pub.lines.length ? pub.lines : lines;
+    // A visitor sees Main, and any other public timeline that has a drawing on it. AJ sees them all.
+    (LINES ? all.filter(function (l) { return l.id === "main" || ajIn || lineCount[l.id]; }) : [{ id: "main", name: "AJ's timeline" }]).forEach(function (l) {
+      tab(l.name, who === "aj" && lineNow === l.id, function () { who = "aj"; lineNow = l.id; });
+    });
+    tab("My timeline", who === "mine" && place === "" && !inBin, function () { who = "mine"; place = ""; });
+    tab("My scrapbook", who === "mine" && place === "scrap" && !inBin, function () { who = "mine"; place = "scrap"; });
+  }
+  function loadLines() {
+    if (!LINES) return Promise.resolve();
+    return Promise.all([QA.lines(), QA.shelf()]).then(function (r) {
+      lines = r[0]; lineCount = {};
+      (Array.isArray(r[1].art) ? r[1].art : []).forEach(function (p) { if (p) { var l = QA.lineOf(p, lines); lineCount[l] = (lineCount[l] || 0) + 1; } });
+      if (!lines.some(function (l) { return l.id === lineNow; })) lineNow = "main";
+    }, function () {});
+  }
+
   // ---------- AJ's Hide and Show again, and Delete on this device ----------
   function actsFor(e) {
     if (who === "aj" && e.file) {
       var ajRow = QA.el("div", { class: "tl-acts" });
       // A drawing AJ put on show from this very device can be opened straight from here (the old one is kept first).
       var sh = /^shelf_([A-Za-z][A-Za-z0-9_-]{0,63})\.json$/.exec(e.file);
+      var mineUp = LINES && ajIn && sh && pub ? isPub[sh[1]] : null;
+      if (mineUp) return publicActs(e, mineUp, ajRow);   // one login: AJ looks after a public drawing from here
       if (sh && onDevice[sh[1]] && QA.isOn("edit")) ajRow.appendChild(editBtn({ kind: "studio", local: sh[1], title: e.title }));
       if (!ajIn) return ajRow.firstChild ? ajRow : null;
       var b = QA.el("button", { class: "btn small", type: "button", text: e.hidden ? "Show again" : "Hide" });
@@ -423,6 +745,20 @@
       });
       ajRow.appendChild(b);
       return ajRow;
+    }
+    if (who === "mine" && e.local && ONE && BIN) {
+      // One login: Move to my scrapbook, or Delete (into the bin). Either takes the piece off My timeline, and
+      // off any public timeline too, which is said first and asked twice.
+      var oneRow = QA.el("div", { class: "tl-acts" });
+      var bin = moveBtn(e, "bin", "Delete", "Moved to the bin. Restore it from Recycle bin at the top.");
+      if (!onPic(e) && !e.snap && QA.isOn("edit")) oneRow.appendChild(editBtn(e));
+      if (QA.isOn("tidy")) oneRow.appendChild(dupBtn(e));
+      if (!e.snap && e.kind === "studio" && box && LK && !e.remote && !e.newer && !(inBox[e.local] && inBox[e.local].updated >= e.updated)) saveNowBtn(e, oneRow);
+      if (!e.snap) oneRow.appendChild(place === "scrap"
+        ? moveBtn(e, "", "Back to my timeline", "It's back on your timeline.")
+        : moveBtn(e, "scrap", "Move to my scrapbook", "Moved to your scrapbook. It is kept there, off your timeline."));
+      if (onPic(e)) e.del = bin; else oneRow.appendChild(bin);
+      return oneRow.firstChild ? oneRow : null;
     }
     if (who === "mine" && e.local) {
       var del = QA.el("button", { class: "btn small", type: "button", text: "Delete" }), armed = false;
@@ -469,6 +805,15 @@
   function goEdit(e, b) {
     if (opening) return;
     opening = true;
+    if (e.remote || e.newer) {   // one login: the server's copy comes down first (what was here is kept as an older version)
+      if (b) { b.disabled = true; b.textContent = "Bringing it here"; }
+      need(e).then(function (ok) {
+        opening = false;
+        if (ok) { e.remote = false; e.newer = false; goEdit(e, b); return; }   // and then the old one is kept, as for any Edit
+        if (b) { b.disabled = false; b.textContent = "Edit"; }
+      });
+      return;
+    }
     if (b) { b.disabled = true; b.textContent = "Keeping the old one"; }
     (e.kind === "paper" ? PP.store : QA.store).snapshot(e.local).then(function () {
       location.href = (e.kind === "paper" ? "paper.html?id=" : "studio.html?id=") + encodeURIComponent(e.local);
@@ -505,7 +850,7 @@
         });
       });
     }
-    return QA.store.get(e.local).then(function (d) {
+    return getDoc(e).then(function (d) {
       if (!QA.isDoc(d)) throw new Error("none");
       var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h });
       P.render(full.getContext("2d")); P.reset();
@@ -521,7 +866,7 @@
         QA.download(PP.fileName(p), PP.toBlob(p));
       });
     }
-    return QA.store.get(e.local).then(function (d) {
+    return getDoc(e).then(function (d) {
       if (!QA.isDoc(d)) throw new Error("none");
       QA.download(QA.slug(d.title) + ".qriousart.json", new Blob([JSON.stringify(d)], { type: "application/json" }));
     });
@@ -572,13 +917,14 @@
     }
     var tools = QA.el("div", { class: "tl-tools" });
     if (canEdit) { var eb = editBtn(e); eb.classList.add("primary"); tools.appendChild(eb); }
-    tools.appendChild(QA.el("a", { class: "btn small", href: e.href, text: "Replay" }));
+    tools.appendChild(bringFirst(QA.el("a", { class: "btn small", href: e.href, text: "Replay" }), e));
     // One obvious tap (15 Dec 2026, the switch `puton`): the same as switching "On AJ's timeline" on.
     if (canPost(e) && !isPub[e.local] && QA.isOn("puton")) {
-      var put = QA.el("button", { class: "btn small primary", type: "button", text: "Put on my timeline" });
+      var putWord = LINES ? "Show on the Main timeline" : "Put on my timeline";
+      var put = QA.el("button", { class: "btn small primary", type: "button", text: putWord });
       put.addEventListener("click", function () {
         put.disabled = true; put.textContent = "Putting it up";
-        sendPublic(e, { timeline: true, feed: false }, "It's on your timeline now. Everyone can see it.", function () { put.disabled = false; put.textContent = "Put on my timeline"; });
+        sendPublic(e, LINES ? "main" : { timeline: true, feed: false }, LINES ? "It's on the Main timeline now. Everyone can see it." : "It's on your timeline now. Everyone can see it.", function () { put.disabled = false; put.textContent = putWord; });
       });
       tools.appendChild(put);
     }
@@ -615,7 +961,7 @@
   // The one place a drawing is sent to be public: "Put on my timeline", a first switch going on, or "Show the
   // newer one". Since 15 Dec 2026 its finished picture goes with it (QA.aj.post.publish, the switch `pics`).
   function sendPublic(e, on, good, undo) {
-    QA.store.get(e.local).then(function (doc) {
+    getDoc(e).then(function (doc) {
       return QA.isDoc(doc) ? PO.publish(doc, on, e.day) : { status: 400, error: "drawing" };
     }, function () { return { status: 400, error: "drawing" }; }).then(function (r) { postDone(r, good, undo); if (tooBig(r)) slimOpen(e); });
   }
@@ -663,6 +1009,16 @@
     offline: "Not copied to your locker yet: the site couldn't be reached. It will try again by itself.",
     other: "Not copied to your locker yet: the site said no. It will try again by itself."
   };
+  if (ONE) {   // one login: the same reasons, in the new words
+    AUTO_WHY[""] = "It is saved on the server by itself in a moment.";
+    AUTO_WHY.out = "Not saved on the server: this device is signed out. Sign in again with the Sign in button at the top.";
+    AUTO_WHY.big = "Not saved on the server: it is too big. The most is " + mb(LK ? LK.ONE : 10485760) + " for one drawing.";
+    AUTO_WHY.full = "Not saved on the server: your sketchbook there is full. Empty your recycle bin, or delete drawings you no longer want.";
+    AUTO_WHY.guard = "Not saved on the server yet: the hosting company's guard turned it away. It will try again by itself. Tell Clive: it is a setting at the host.";
+    AUTO_WHY.offline = "Not saved on the server yet: the site couldn't be reached. It will try again by itself.";
+    AUTO_WHY.other = "Not saved on the server yet: the site said no. It will try again by itself.";
+  }
+  var GAL = LINES ? "a public timeline" : "the main gallery";
   // ---------- her friends ask AJ (15 Dec 2026, the switch `friends`) ----------
   // A friend, signed in to their sketchbook: under each of their studio drawings, "Ask AJ to show this". Nothing of
   // theirs is public until AJ says yes. AJ, signed in: at the top of My timeline, what her friends asked her.
@@ -694,7 +1050,7 @@
       };
     }
     if (shown) {
-      row.appendChild(QA.el("span", { class: "tag pub", text: "On the main gallery" }));
+      row.appendChild(QA.el("span", { class: "tag pub", text: LINES ? "On a public timeline" : "On the main gallery" }));
       row.appendChild(btn("Take it down", "", function (b) {
         FR.take(id).then(after(b, "Take it down", "Taken down. Only you can see it now."));
       }));
@@ -708,11 +1064,11 @@
       var word = no ? "Ask AJ again" : "Ask AJ to show this";
       row.appendChild(btn(word, no ? "" : "primary", function (b) {
         b.textContent = "Sending";
-        QA.store.get(id).then(function (doc) {
+        getDoc(e).then(function (doc) {
           return QA.isDoc(doc) ? FR.ask(doc) : { status: 400, error: "drawing" };
-        }, function () { return { status: 400, error: "drawing" }; }).then(after(b, word, "Sent to AJ. She'll decide whether it goes on the main gallery, with your name, " + name + "."));
+        }, function () { return { status: 400, error: "drawing" }; }).then(after(b, word, "Sent to AJ. She'll decide whether it goes on " + GAL + ", with your name, " + name + "."));
       }));
-      row.appendChild(QA.el("span", { class: "soft facts", text: "If AJ says yes, everyone can see it on the main gallery, with your sketchbook name, " + name + "." }));
+      row.appendChild(QA.el("span", { class: "soft facts", text: "If AJ says yes, everyone can see it on " + GAL + ", with your sketchbook name, " + name + "." }));
     }
     return row;
   }
@@ -723,17 +1079,17 @@
     var sec = QA.el("section", { class: "tl-friends", "aria-label": "Your friends' drawings" });
     if (waiting.length) {
       sec.appendChild(QA.el("h2", { text: "Your friends asked you (" + waiting.length + ")" }));
-      sec.appendChild(QA.el("p", { class: "soft", text: "Each friend asked you to show one of their drawings on the main gallery. Look at it first. Show it and everyone can see it, with the friend's sketchbook name. No thanks, and it stays theirs. Nothing of theirs is public until you say yes." }));
+      sec.appendChild(QA.el("p", { class: "soft", text: "Each friend asked you to show one of their drawings on " + GAL + ". Look at it first. Show it and everyone can see it, with the friend's sketchbook name. No thanks, and it stays theirs. Nothing of theirs is public until you say yes." }));
       waiting.forEach(function (w) { sec.appendChild(waitCard(w)); });
     }
     if (up.length) {
-      sec.appendChild(QA.el("h2", { text: "Your friends' drawings on the main gallery (" + up.length + ")" }));
+      sec.appendChild(QA.el("h2", { text: "Your friends' drawings on " + (LINES ? "your public timelines" : "the main gallery") + " (" + up.length + ")" }));
       up.forEach(function (it) {
         var take = QA.el("button", { class: "btn small", type: "button", text: "Take it down" });
         take.addEventListener("click", function () {
           take.disabled = true;
           PO.take(it.id).then(function (r) {
-            if (r.ok) { setPub(r.post); cache.aj = null; QA.shelfAgain(); QA.toast("Taken down. It's off the main gallery."); refresh(); return; }
+            if (r.ok) { setPub(r.post); cache.aj = null; QA.shelfAgain(); QA.toast(LINES ? "Taken down. Nobody else can see it now." : "Taken down. It's off the main gallery."); refresh(); return; }
             take.disabled = false; QA.toast(postTrouble(r));
           });
         });
@@ -747,7 +1103,12 @@
   function waitCard(w) {
     var pic = QA.el("div", { class: "tl-frpic" }), doc = null;
     var look = QA.el("button", { class: "btn small primary", type: "button", text: "Look at it" });
-    var yes = QA.el("button", { class: "btn small primary", type: "button", text: "Show it on the main gallery", hidden: true });
+    var yesWord = LINES ? "Show it" : "Show it on the main gallery";
+    var yes = QA.el("button", { class: "btn small primary", type: "button", text: yesWord, hidden: true });
+    // The public timelines (the switch `lines`): AJ chooses which one it shows on. The Community timeline unless she picks another.
+    var where = QA.el("select", { class: "tl-line", "aria-label": "Which public timeline to show " + w.title + " on", hidden: true });
+    if (LINES && pub) pub.lines.forEach(function (l) { where.appendChild(QA.el("option", { value: l.id, text: "on the " + l.name })); });
+    where.value = "community";
     var no = QA.el("button", { class: "btn small", type: "button", text: "No thanks", hidden: true });
     var when = "";
     try { when = new Date(w.sent * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" }); } catch (e) {}
@@ -758,17 +1119,18 @@
         doc = r.doc; look.textContent = "Drawing it";
         var draw = QA.slim && QA.slim.picture ? QA.slim.picture(doc, 320) : Promise.reject(new Error("none"));
         draw.then(function (c) { pic.textContent = ""; pic.appendChild(c); }, function () { pic.textContent = "The picture couldn't be drawn here."; })
-          .then(function () { look.hidden = true; yes.hidden = false; no.hidden = false; });
+          .then(function () { look.hidden = true; yes.hidden = false; no.hidden = false; where.hidden = !(LINES && pub); });
       });
     });
     yes.addEventListener("click", function () {
       yes.disabled = no.disabled = true; yes.textContent = "Putting it up";
-      FR.yes(w.key).then(function (r) {
-        if (!r.ok) { yes.disabled = no.disabled = false; yes.textContent = "Show it on the main gallery"; QA.toast(r.status === 409 && r.error === "full" ? "There are 200 public drawings already. Take one down first." : friendTrouble(r)); return; }
+      var toLine = LINES && pub && where.value ? where.value : "";
+      FR.yes(w.key, toLine).then(function (r) {
+        if (!r.ok) { yes.disabled = no.disabled = false; yes.textContent = yesWord; QA.toast(r.status === 409 && r.error === "full" ? "There are 200 public drawings already. Take one down first." : friendTrouble(r)); return; }
         setFriend(r); cache.aj = null; QA.shelfAgain();
         // Its pictures follow, as for her own, so the front page shows the picture without drawing every stroke.
         var pics = QA.isOn("pics") && QA.renderFinal && doc ? PO.pics(doc).then(function (p) { if (p.ok) setPub(p.post); }, function () {}) : Promise.resolve();
-        pics.then(function () { QA.toast("It's on the main gallery now, by " + w.name + "."); refresh(); });
+        pics.then(function () { QA.toast("It's on " + (toLine ? "the " + lineName(toLine) : "the main gallery") + " now, by " + w.name + "."); refresh(); });
       });
     });
     no.addEventListener("click", function () {
@@ -782,8 +1144,8 @@
       pic,
       QA.el("div", { class: "tl-frbody" }, [
         QA.el("strong", { text: w.title }),
-        QA.el("p", { class: "soft", text: "From " + w.name + (when ? ", " + when : "") + ". " + w.strokes + " strokes." }),
-        QA.el("p", { class: "tl-acts" }, [look, yes, " ", no])
+        QA.el("p", { class: "soft", text: "From " + w.name + (when ? ", " + when : "") + ". " + w.strokes + (w.strokes === 1 ? " stroke." : " strokes.") }),
+        QA.el("p", { class: "tl-acts" }, [look, yes, where, " ", no])
       ])
     ]);
   }
@@ -792,7 +1154,7 @@
   var SLIM = QA.isOn("slim") && QA.slim ? QA.slim : null;
   function slimOpen(e) {
     if (!SLIM) return;
-    QA.store.get(e.local).then(function (doc) {
+    getDoc(e).then(function (doc) {
       if (!QA.isDoc(doc)) return;
       SLIM.open(doc, { saved: function (c) {
         QA.toast("Saved a smaller copy, \u201c" + c.title + "\u201d. It is at the top of your timeline; the first one is as it was.");
@@ -818,23 +1180,26 @@
     if (r.status === 403 && !r.error) return GUARD;
     return "That didn't work (the site answered " + r.status + "). Try again in a moment.";
   }
+  // The one place on this page a drawing is sent to the locker by a tap. (With one login: "Save it now".)
+  function putBtn(e, row, word, good, trouble) {
+    var send = QA.el("button", { class: "btn small", type: "button", text: word });
+    send.addEventListener("click", function () {
+      send.disabled = true; send.textContent = "Sending";
+      getDoc(e).then(function (doc) {
+        return QA.isDoc(doc) ? LK.put(doc) : { status: 400, error: "drawing" };
+      }, function () { return { status: 400, error: "drawing" }; }).then(function (r) {
+        if (r.ok) { setBox(r.box); QA.toast(good); refresh(); return; }
+        send.disabled = false; send.textContent = word;
+        QA.toast(trouble(r));
+        if (tooBig(r)) slimOpen(e);
+      });
+    });
+    row.appendChild(send);
+  }
   function lockerBtns(e, row) {
     var kept = inBox[e.local];
     if (!kept || e.updated > kept.updated) {
-      var word = kept ? "Send the newer one" : "Keep a copy in my locker";
-      var send = QA.el("button", { class: "btn small", type: "button", text: word });
-      send.addEventListener("click", function () {
-        send.disabled = true; send.textContent = "Sending";
-        QA.store.get(e.local).then(function (doc) {
-          return QA.isDoc(doc) ? LK.put(doc) : { status: 400, error: "drawing" };
-        }, function () { return { status: 400, error: "drawing" }; }).then(function (r) {
-          if (r.ok) { setBox(r.box); QA.toast("A copy is in your locker."); refresh(); return; }
-          send.disabled = false; send.textContent = word;
-          QA.toast(lockerTrouble(r));
-          if (tooBig(r)) slimOpen(e);
-        });
-      });
-      row.appendChild(send);
+      putBtn(e, row, kept ? "Send the newer one" : "Keep a copy in my locker", "A copy is in your locker.", lockerTrouble);
     }
     if (kept) {
       var take = QA.el("button", { class: "btn small", type: "button", text: "Take out of my locker" }), armed = false;
@@ -877,30 +1242,53 @@
     bb.textContent = inBin ? "Back to my timeline" : "Recycle bin (" + binN + ")";
     bb.classList.toggle("primary", inBin);
   }
+  // One login: the bin is what this device holds in its bin, and the drawings the server holds marked "bin".
+  function binItems() {
+    return BIN.list().then(function (items) {
+      if (ONE && box && LK) box.items.forEach(function (it) {
+        if (it.where === "bin") items.push({ key: "srv:" + it.id, srv: true, id: it.id, kind: "studio", at: 0, title: it.title, thumb: it.pic ? LK.thumbUrl(it.id, it.pic) : "", snap: false });
+      });
+      return items;
+    });
+  }
+  // Gone for good from the server, and with it this device's copy and the older versions kept from it.
+  function wipe(id) {
+    return LK.take(id).then(function (r) {
+      if (!r.ok) throw new Error("no");
+      setBox(r.box);
+      return QA.store.list(true).then(function (l) {
+        return Promise.all(l.filter(function (m) { return m.id === id || (m.snapOf && m.snapOf.id === id); }).map(function (m) {
+          return QA.store.remove(m.id).then(null, function () {});
+        }));
+      }, function () {});
+    });
+  }
   function renderBin(items) {
     var list = $("timeline");
     list.textContent = "";
-    ["pickBtn", "pickBar", "orderBtn", "lockerNote", "postNote", "ajNote"].forEach(function (id) { $(id).hidden = true; });
+    ["pickBtn", "pickBar", "orderBtn", "lockerNote", "postNote", "ajNote", "saveBar", "backupBox"].forEach(function (id) { $(id).hidden = true; });
     $("tlCount").textContent = items.length ? plural(items.length, "piece") + " in the recycle bin" : "The recycle bin is empty";
-    list.appendChild(QA.el("p", { class: "soft aj-note", text: "Deleted pieces wait here, on this device only. Restore puts one back on your timeline as it was. Nothing here is gone until you delete it for good or empty the bin." }));
+    list.appendChild(QA.el("p", { class: "soft aj-note", text: "Deleted pieces wait here" + (ONE && box ? "" : ", on this device only") + ". Restore puts one back on your timeline as it was. Nothing here is gone until you delete it for good or empty the bin." }));
     if (!items.length) return;
     list.appendChild(QA.el("p", { class: "tl-start" }, [twice("Empty the bin", "Really empty it? " + plural(items.length, "piece") + " will be gone for good", function () {
-      BIN.empty().then(function () { QA.toast("The recycle bin is empty."); refresh(); }, function () { QA.toast("That didn't work. Try again."); refresh(); });
+      var srv = Promise.resolve();
+      items.forEach(function (it) { if (it.srv) srv = srv.then(function () { return wipe(it.id); }); });
+      srv.then(function () { return BIN.empty(); }).then(function () { QA.toast("The recycle bin is empty."); refresh(); }, function () { QA.toast("That didn't work. Try again."); refresh(); });
     })]));
     items.forEach(function (it) {
       var pic = QA.el("div", { class: "tl-binpic" });
-      if (typeof it.thumb === "string" && /^data:image\/(png|jpeg|webp);/.test(it.thumb)) pic.appendChild(QA.el("img", { src: it.thumb, alt: "" }));
+      if (typeof it.thumb === "string" && (it.srv ? it.thumb : /^data:image\/(png|jpeg|webp);/.test(it.thumb))) pic.appendChild(QA.el("img", { src: it.thumb, alt: "" }));
       var back = QA.el("button", { class: "btn small primary", type: "button", text: "Restore" });
       back.addEventListener("click", function () {
         back.disabled = true;
-        BIN.restore(it.key).then(function () { QA.toast("\u201c" + it.title + "\u201d is back on your timeline."); refresh(); },
+        (it.srv ? LK.mark(it.id, "").then(function (r) { if (!r.ok) throw new Error("no"); setBox(r.box); }) : BIN.restore(it.key)).then(function () { QA.toast("\u201c" + it.title + "\u201d is back on your timeline."); refresh(); },
           function () { back.disabled = false; QA.toast("That didn't work. Try again."); });
       });
       list.appendChild(QA.el("article", { class: "tl-bin" }, [pic, QA.el("div", { class: "tl-binbody" }, [
         QA.el("h3", { text: it.title }),
-        QA.el("p", { class: "soft", text: (it.kind === "paper" ? "Paper piece" : "Studio drawing") + (it.snap ? ", older version" : "") + ". Deleted " + dayOf(it.at) + "." }),
+        QA.el("p", { class: "soft", text: (it.kind === "paper" ? "Paper piece" : "Studio drawing") + (it.snap ? ", older version" : "") + (it.srv ? ". In the bin of your sketchbook on the server." : ". Deleted " + dayOf(it.at) + ".") }),
         QA.el("div", { class: "tl-acts" }, [back, twice("Delete for good", "Really? It can't be brought back", function () {
-          BIN.empty(it.key).then(function () { QA.toast("Deleted for good."); refresh(); }, function () { QA.toast("That didn't work. Try again."); refresh(); });
+          (it.srv ? wipe(it.id) : BIN.empty(it.key)).then(function () { QA.toast("Deleted for good."); refresh(); }, function () { QA.toast("That didn't work. Try again."); refresh(); });
         })])
       ])]));
     });
@@ -908,9 +1296,10 @@
   if (BIN) $("binBtn").addEventListener("click", function () { inBin = !inBin; picking = false; refresh(); });
 
   function refresh() {
+    paintTabs();
     if (BIN && who === "mine") {
       var askedBin = inBin;
-      BIN.list().then(function (items) {
+      binItems().then(function (items) {
         binN = items.length;
         if (!binN && inBin) { inBin = false; paintBin(); if (askedBin) refresh(); return; }   // nothing left: back to the timeline
         paintBin();
@@ -925,8 +1314,12 @@
     $("tabMine").setAttribute("aria-pressed", who === "mine" ? "true" : "false");
     $("orderBtn").textContent = newestFirst ? "Oldest first" : "Newest first";
     var asked = who;
-    var mine = QA.store.list().then(function (l) { onDevice = {}; l.forEach(function (m) { onDevice[m.id] = true; }); }, function () { onDevice = {}; });
-    Promise.all([load(who), mine]).then(function (r) { if (asked === who) render(r[0].slice()); });
+    var mine = QA.store.list().then(function (l) { onDevice = {}; l.forEach(function (m) { onDevice[m.id] = m.updated || 1; }); }, function () { onDevice = {}; });
+    var askedLine = lineNow, askedPlace = place;
+    loadLines().then(function () {
+      paintTabs();
+      return Promise.all([load(who), mine]);
+    }).then(function (r) { if (asked === who && askedLine === lineNow && askedPlace === place) render(r[0].slice()); });
   }
 
   $("tabAJ").addEventListener("click", function () { who = "aj"; picking = false; inBin = false; refresh(); });
@@ -934,9 +1327,18 @@
   $("orderBtn").addEventListener("click", function () { newestFirst = !newestFirst; refresh(); });
 
   if (new URLSearchParams(location.search).get("who") === "mine") who = "mine";
+  if (ONE) {
+    if (/^[a-z][a-z0-9]{1,15}$/.test(new URLSearchParams(location.search).get("line") || "")) lineNow = new URLSearchParams(location.search).get("line");
+    if (new URLSearchParams(location.search).get("who") === "scrap") { who = "mine"; place = "scrap"; }
+    $("footMine").textContent = "My timeline and My scrapbook are yours alone. Signed in, your studio drawings are saved on the server and open on any device you sign in on. " +
+      "Not signed in, they are saved in this browser on this device only, so download a backup now and then. Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost.";
+  }
+  var BK = null;   // backups for a visitor who is not signed in (the switch `backup`), set up below
   // Only a device that has signed in before asks the server whether AJ is signed in. Everyone else just reads the lists.
   // The same goes for the locker: only a device that has signed in to a sketchbook asks what is in it.
   var asks = [];
+  // One login: a device that has signed in to a sketchbook asks first whose it is, since AJ's own sign-in is one.
+  (ONE && LK && LK.remembered() && !(AJ && AJ.remembered()) ? LK.state() : Promise.resolve()).then(function () {
   // And only a device that is signed in as AJ asks what is public and where.
   if (AJ && AJ.remembered()) asks.push(AJ.state().then(function (s) {
     ajIn = !!(s.ok && s.signedIn);
@@ -946,6 +1348,7 @@
   // Her friends: asked only on a device that has signed in as AJ or to a sketchbook before.
   if (FR && ((AJ && AJ.remembered()) || (LK && LK.remembered()))) asks.push(FR.list().then(setFriend));
   Promise.all(asks).then(refresh, refresh);
+  });
   // Coming back from the studio with the Back button: show the list as it is now.
   window.addEventListener("pageshow", function (ev) { if (ev.persisted) refresh(); });
 })();
