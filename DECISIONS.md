@@ -212,3 +212,4 @@ The questions are `docs/artist-questions.html`. What she chose:
   - "Download all my drawings" and "Open a drawing file" are shown only to a visitor who is not signed in, as Clive wrote. They open My timeline, where the backup already lives, in place of a second copy of that code on every page. The download starts by itself there; choosing a file needs one more tap, because a browser will not open its file chooser without one.
   - On a narrow screen the header's page links move into the menu, to keep the header short enough for the frame to fit.
   - The check that the backup download runs from one button only now allows one more place, the menu's row, held to exactly that line.
+- "go live", then "Go live with side/front-frame" (Clive, 16 Dec 2026): one login, the front page in one frame and the menu went onto qriousart.com together.
