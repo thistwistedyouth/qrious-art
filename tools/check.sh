@@ -149,8 +149,19 @@ if [ -f public/api/aj.php ]; then
   # (15 Dec 2026, her friends, Clive: "aj would be the one that decides": the count went from 5 to 6, and lockerBook()
   # from 5 to 8. The sixth reader is friendRaw, held to friend-wait/ below, and only AJ's sign-in reaches it. The
   # three new lockerBook() are friend-list, friend-ask and friend-take, each for the signed-in sketchbook's own.)
+  # (16 Dec 2026, one login, Clive: "Everyones timeline is private. So every drawing starts there" and "Can we have
+  # all images shown on time line but give the option to move it to scrap book or delete": the count of readers went
+  # from 6 to 7 and lockerBook() from 8 to 11. The seventh reader is locker-thumb, the small picture of a drawing,
+  # held below to the signed-in sketchbook's own folder by a name the code makes itself. The three new lockerBook()
+  # are locker-thumb, locker-pic and locker-mark, each for the signed-in sketchbook's own and each held below.)
   [ "$(grep -c "^    case 'locker-get':" public/api/aj.php)" = "1" ] && ! grep -qE "locker-(read|fetch|down)" public/api/aj.php public/js/*.js \
-    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "6" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "8" ] \
+    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "7" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "11" ] \
+    && grep -A3 '^function lockerPicFile' public/api/aj.php | grep -q "return privateDir() . '/' . \$book . '/' . \$id . '.pic.php';" \
+    && [ "$(grep -c 'lockerPicFile(' public/api/aj.php)" = "4" ] && [ "$(grep -c 'lockerPicFile(\$book, \$id)' public/api/aj.php)" = "3" ] \
+    && [ "$(grep -A3 -E "^    (if \(\\\$a === 'locker-thumb'\) \{|case 'locker-(pic|mark)':)" public/api/aj.php | grep -c "if (\$book === '') out(401")" = "3" ] \
+    && grep -A6 "if (\$a === 'locker-thumb')" public/api/aj.php | grep -q "isset(lockerIndex(\$book)\[\$id\])" \
+    && grep -A10 "^    case 'locker-pic':" public/api/aj.php | grep -q "if (!postJpeg(\$raw, 480)) out(400" \
+    && grep -q '^const LOCKER_SMALL = 131072;' public/api/aj.php \
     && grep -A4 '^function postRead' public/api/aj.php | grep -q "postDir() . '/' . \$name" && ! grep -qE 'postRead\([^)]*(privateDir|locker)' public/api/aj.php \
     && ok "One question hands a locker drawing back, and only to the sketchbook signed in on that device." \
     || say "The way a drawing is read back out of a locker has changed (public/api/aj.php). It is one question, locker-get, for the signed-in sketchbook's own folder: ask Clive first."
@@ -174,7 +185,12 @@ if [ -f public/api/aj.php ]; then
   # Every question that changes what is public asks for AJ's sign-in first, and looks a drawing over with the locker's own check.
   [ "$(grep -A1 -E "^    case 'post-(put|mark|take|pic)':" public/api/aj.php | grep -c "if (!signedIn()) out(401")" = "4" ] \
     && grep -A2 "if (\$a === 'post-list')" public/api/aj.php | grep -q "if (!signedIn()) out(401" \
-    && grep -A6 "^    case 'post-put':" public/api/aj.php | grep -q 'lockerDrawing(\$raw)' \
+    && grep -A10 "^    case 'post-put':" public/api/aj.php | grep -q 'lockerDrawing(\$raw)' \
+    && [ "$(grep -A1 -E "^    case '(post-line|post-facts|line-drop)':" public/api/aj.php | grep -c "if (!signedIn()) out(401")" = "3" ] \
+    && [ "$(grep -A2 "^    case 'line-make':" public/api/aj.php | grep -c -E "case 'line-name':|case 'line-drop':")" = "2" ] \
+    && grep -A2 "if (\$a === 'locker-names')" public/api/aj.php | grep -q "if (!signedIn()) out(401" \
+    && grep -A1 "^    case 'locker-reset':" public/api/aj.php | grep -q "if (!signedIn()) out(401" \
+    && grep -q '^const LINE_MAX = 10;' public/api/aj.php \
     && ok "Only AJ's sign-in can put a drawing on show, change where it shows, take it down or read her list, and only a studio drawing goes up." \
     || say "A post question in public/api/aj.php no longer asks for AJ's sign-in first, or no longer checks the drawing (lockerDrawing): ask Clive first."
   grep -q "'shelf_' . \$id . '.json'" public/api/aj.php && ! grep -qE "postDir\(\) \. '[^']*' \. \\\$(in|_GET|_POST|_REQUEST|_FILES)" public/api/aj.php \
@@ -198,14 +214,22 @@ fi
 # gallery"). Only AJ's sign-in looks at, shows or turns down what a friend asked; a friend asks and takes back only
 # their own, found from their sign-in; a waiting drawing is read from friend-wait/ only; a friend's drawing goes on
 # the main gallery only, never AJ's own timeline; and only the tap on My timeline sends one.
+# (16 Dec 2026, Clive: "we could also create a community timeline so when others submit work for public publication aj
+# can choose where they show". So a friend's drawing no longer has one fixed place: AJ's yes names the public
+# timeline, the Community timeline if she names none, and it always carries the friend's sketchbook name. The line
+# below now holds that instead, and holds two more things: AJ's own sign-in is the sketchbook "aj", and nobody else
+# can sign up with that name.)
 if [ -f public/api/aj.php ]; then
   [ "$(grep -A1 -E "^    case 'friend-(get|yes|no)':" public/api/aj.php | grep -c "if (!signedIn()) out(401")" = "3" ] \
     && [ "$(grep -A2 -E "^    case 'friend-(ask|take)':" public/api/aj.php | grep -c "if (\$book === '') out(401")" = "2" ] \
     && grep -A6 "^    case 'friend-ask':" public/api/aj.php | grep -q 'lockerDrawing(\$raw)' \
     && grep -A3 '^function friendRaw' public/api/aj.php | grep -q "privateDir() . '/friend-wait/' . \$key . '.php'" \
-    && grep -A30 "^    case 'friend-yes':" public/api/aj.php | grep -q "'on' => \['timeline' => false, 'feed' => true\]" \
+    && grep -A30 "^    case 'friend-yes':" public/api/aj.php | grep -q "'on' => lineOn(\$ln), 'by' => \$c\['name'\]\]" \
+    && grep -A22 "^    case 'friend-yes':" public/api/aj.php | grep -q "\$ln = isset(\$in\['line'\]) ? lineId(\$in\['line'\]) : 'community';" \
+    && grep -A1 "^function lockerOwner" public/api/aj.php -A8 | grep -q "isset(\$all\[AJ_KEY\]) ? (string) \$all\[AJ_KEY\]\['name'\] : 'AJ'" \
+    && grep -q "if (isset(\$all\[\$k\]) || \$k === AJ_KEY) out(409, \['error' => 'taken'\]);" public/api/aj.php \
     && grep -q "^const FRIEND_WAIT = 20;" public/api/aj.php && grep -q "^const FRIEND_ALL = 200;" public/api/aj.php \
-    && ok "Only AJ decides what a friend's drawing does; a friend reaches only their own; shown on the main gallery only." \
+    && ok "Only AJ decides what a friend's drawing does; a friend reaches only their own; AJ chooses the public timeline, Community if she names none." \
     || say "A friend question in public/api/aj.php changed who may ask it, where it reads, or where a drawing shows: ask Clive first."
 fi
 found="$(grep -lE 'friend-ask|friend\.ask|FR\.ask|post\.pics|PO\.pics' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' | tr '\n' ' ')"

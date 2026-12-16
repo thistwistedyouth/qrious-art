@@ -176,6 +176,11 @@ const POST_COUNT = 200;        // public drawings on the shelf at most
 const UNPACKED_MAX = 41943040; // a packed drawing unpacks to 40 MB at most (15 Dec 2026, 20i's memory raised to 1024 MB)
 const FRIEND_WAIT = 20;        // drawings one friend may have waiting for AJ
 const FRIEND_ALL = 200;        // waiting from all friends together
+const AJ_KEY = 'aj';           // AJ's own sign-in is this sketchbook (16 Dec 2026): nobody else can take the name
+const WHERES = ['', 'scrap', 'bin'];   // where a drawing in a locker sits: on its owner's timeline, in the scrapbook, in the bin
+const LOCKER_SMALL = 131072;   // the small picture kept with a drawing in a locker: 128 KB at most
+const LINE_MAX = 10;           // public timelines at most, Main and Community among them
+const LINE_NAME = 30;          // the longest name of a public timeline
 const POST_PLACES = ['timeline', 'feed'];   // where a public drawing can show: AJ's timeline, the front page
 const POST_PIC = 524288;       // a public drawing's finished picture (a JPEG about 800 across): 512 KB at most
 const POST_SMALL = 131072;     // and its small picture (360 across): 128 KB at most
@@ -487,6 +492,11 @@ function lockerToken(): string
 // The name of the sketchbook this device is signed in to, or '' if it is not.
 function lockerOwner(): string
 {
+    // One login (16 Dec 2026): AJ's own sign-in is her sketchbook too. An old sketchbook login called AJ is the same one.
+    if (signedIn()) {
+        $all = lockers();
+        return isset($all[AJ_KEY]) ? (string) $all[AJ_KEY]['name'] : 'AJ';
+    }
     $t = lockerToken();
     if ($t === '') return '';
     $h = hash('sha256', $t);
@@ -545,7 +555,11 @@ function lockerPause(array $tries, string $tk): int
 function lockerState(): array
 {
     $name = lockerOwner();
-    return ['signedIn' => $name !== '', 'name' => $name === '' ? null : $name, 'open' => inviteOpen()];
+    $s = ['signedIn' => $name !== '', 'name' => $name === '' ? null : $name, 'open' => inviteOpen()];
+    // AJ set a new password for this sketchbook: its owner is told, until they say they have seen it (locker-seen).
+    $acct = $name === '' || signedIn() ? null : (lockers()[lockerKey($name)] ?? null);
+    if (is_array($acct) && isset($acct['reset']) && is_int($acct['reset'])) $s['reset'] = $acct['reset'];
+    return $s;
 }
 
 // ---------------------------------------------------------------- the locker, leg 2: drawings kept for a sketchbook
@@ -589,11 +603,50 @@ function lockerBox(string $book): array
     $items = [];
     foreach ($index as $id => $c) {
         $items[] = ['id' => (string) $id, 'title' => (string) ($c['title'] ?? ''), 'updated' => (int) ($c['updated'] ?? 0),
-            'strokes' => (int) ($c['strokes'] ?? 0), 'bytes' => (int) $c['bytes'], 'sent' => (int) ($c['sent'] ?? 0)];
+            'strokes' => (int) ($c['strokes'] ?? 0), 'bytes' => (int) $c['bytes'], 'sent' => (int) ($c['sent'] ?? 0),
+            'where' => lockerWhere($c['where'] ?? ''), 'pic' => (int) ($c['pic'] ?? 0), 'created' => (int) ($c['created'] ?? 0),
+            'w' => (int) ($c['w'] ?? 0), 'h' => (int) ($c['h'] ?? 0)];
     }
     usort($items, function ($a, $b) { return $b['sent'] <=> $a['sent']; });
     return ['name' => lockerOwner(), 'items' => $items, 'bytes' => lockerBytes($index),
         'max' => ['one' => LOCKER_ONE, 'count' => LOCKER_COUNT, 'total' => LOCKER_TOTAL, 'unpacked' => unpackMax()]];
+}
+
+// The first line of a private file: it shows nothing if the file is ever asked for, and stops the server reading on.
+const GUARDLINE = "<?php http_response_code(404); exit; __halt_compiler(); ?>\n";
+
+// The sketchbook logins as AJ's sign-in sees them: the name, the day made and how many drawings. Nothing else.
+function lockerNames(): array
+{
+    $out = [];
+    foreach (lockers() as $k => $acct) {
+        $book = 'locker-book-' . str_replace(' ', '.', (string) $k) . '-' . (int) ($acct['made'] ?? 0);
+        $out[] = ['name' => (string) $acct['name'], 'made' => (int) ($acct['made'] ?? 0), 'drawings' => count(lockerIndex($book)),
+            'reset' => isset($acct['reset']) && is_int($acct['reset']) ? $acct['reset'] : 0, 'aj' => $k === AJ_KEY];
+    }
+    usort($out, function ($a, $b) { return strcasecmp($a['name'], $b['name']); });
+    return $out;
+}
+
+// A public piece's name as the lists show it: one line, 1 to 120 characters. '' if it will not do.
+function lineTitle($t): string
+{
+    if (!is_string($t)) return '';
+    $t = trim((string) preg_replace('/[\p{C}\s]+/u', ' ', $t));
+    $len = length($t);
+    return $len >= 1 && $len <= 120 ? $t : '';
+}
+
+// Where a drawing in a locker sits: '' (on its owner's timeline), 'scrap' or 'bin'. Anything else reads as ''.
+function lockerWhere($w): string
+{
+    return is_string($w) && in_array($w, WHERES, true) ? $w : '';
+}
+
+// The small picture kept with a drawing in a locker, by a name this code makes itself.
+function lockerPicFile(string $book, string $id): string
+{
+    return privateDir() . '/' . $book . '/' . $id . '.pic.php';
 }
 
 // Is this a studio drawing, and nothing else? Its card if so, null if not.
@@ -620,8 +673,10 @@ function lockerDrawing(string $raw): ?array
     $title = isset($d['title']) && is_string($d['title']) ? $d['title'] : '';
     $updated = $d['updated'] ?? 0;
     $updated = (is_int($updated) || is_float($updated)) && $updated > 0 && $updated < 9e15 ? (int) $updated : 0;
+    $created = $d['created'] ?? 0;
+    $created = (is_int($created) || is_float($created)) && $created > 0 && $created < 9e15 ? (int) $created : 0;
     return ['id' => $id, 'title' => function_exists('mb_substr') ? mb_substr($title, 0, 120, 'UTF-8') : substr($title, 0, 120),
-        'updated' => $updated, 'strokes' => $strokes, 'w' => (int) $d['w'], 'h' => (int) $d['h']];
+        'updated' => $updated, 'strokes' => $strokes, 'w' => (int) $d['w'], 'h' => (int) $d['h'], 'created' => $created];
 }
 
 function lockerNoLongText(array $d): bool
@@ -714,11 +769,57 @@ function postPlaces($on): ?array
     return $out;
 }
 
+// ---- the public timelines, "lines" (16 Dec 2026). Every public drawing is on one: Main (AJ's own work, and what
+// the front page shows), Community (other people's work AJ chose), or one AJ made and named. Only AJ's sign-in
+// makes, names or drops one, or moves a drawing between them.
+function lineId($v): string
+{
+    return is_string($v) && preg_match('/^[a-z][a-z0-9]{1,15}$/', $v) ? $v : '';
+}
+
+// A timeline's name, tidied: 2 to 30 characters on one line. '' if it will not do.
+function lineName($n): string
+{
+    if (!is_string($n)) return '';
+    $n = trim((string) preg_replace('/[\p{C}\s]+/u', ' ', $n));
+    $len = length($n);
+    return $len >= 2 && $len <= LINE_NAME ? $n : '';
+}
+
+// The timelines by id, Main and Community always there and first.
+function lineList(): array
+{
+    $j = json_decode(postRead('index.json'), true);
+    $out = ['main' => 'Main timeline', 'community' => 'Community timeline'];
+    foreach (is_array($j) && isset($j['lines']) && is_array($j['lines']) ? $j['lines'] : [] as $l) {
+        if (!is_array($l)) continue;
+        $id = lineId($l['id'] ?? null);
+        $name = lineName($l['name'] ?? null);
+        if ($id !== '' && $name !== '') $out[$id] = $name;
+    }
+    return array_slice($out, 0, LINE_MAX, true);
+}
+
+// The old two places, kept in step for a page with the switch `onelogin` off: Main is the timeline and the front
+// page, Community the front page, any other line neither.
+function lineOn(string $line): array
+{
+    return ['timeline' => $line === 'main', 'feed' => $line === 'main' || $line === 'community'];
+}
+
+function lineBox(array $lines): array
+{
+    $out = [];
+    foreach ($lines as $id => $name) $out[] = ['id' => (string) $id, 'name' => $name];
+    return $out;
+}
+
 // The public list, by drawing id, newest put up first: each line is file, title, day and on, and no more.
 function postIndex(): array
 {
     $j = json_decode(postRead('index.json'), true);
     $out = [];
+    $lines = lineList();
     foreach (is_array($j) && isset($j['art']) && is_array($j['art']) ? $j['art'] : [] as $p) {
         if (!is_array($p) || !isset($p['file']) || !is_string($p['file'])
             || !preg_match('/^shelf_([A-Za-z][A-Za-z0-9_-]{0,63})\.json$/', $p['file'], $m)) continue;
@@ -737,6 +838,9 @@ function postIndex(): array
         $line += postFacts($p);
         // A friend's drawing that AJ chose to show carries its sketchbook name (15 Dec 2026).
         if (isset($p['by']) && is_string($p['by']) && lockerName($p['by']) === $p['by']) $line['by'] = $p['by'];
+        // Its public timeline. One put up before there were any reads as Community if it is a friend's, otherwise Main.
+        $ln = lineId($p['line'] ?? null);
+        $line['line'] = $ln !== '' && isset($lines[$ln]) ? $ln : (isset($line['by']) ? 'community' : 'main');
         $out[$m[1]] = $line;
     }
     return $out;
@@ -774,12 +878,13 @@ function postJpeg(string $raw, int $side): bool
     return $ok;
 }
 
-function postSave(array $index): void
+function postSave(array $index, ?array $lines = null): void
 {
     $dir = postDir();
     if (!is_dir($dir) && !@mkdir($dir, 0755, true)) out(500, ['error' => 'store']);
     $j = json_decode(postRead('index.json'), true);
     if (!is_array($j)) $j = [];
+    $j['lines'] = lineBox($lines ?? lineList());
     $j['art'] = array_values($index);
     $body = json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
     if (!putFile($dir . '/index.json', $body, '.tmp')) out(500, ['error' => 'store']);
@@ -797,9 +902,10 @@ function postBox(array $index): array
         $file = postDir() . '/art/' . $p['file'];
         $items[] = ['id' => (string) $id, 'file' => $p['file'], 'title' => $p['title'], 'day' => $p['day'], 'on' => $p['on'],
             'updated' => (is_int($u) || is_float($u)) && $u > 0 && $u < 9e15 ? (int) $u : 0,
-            'up' => is_file($file) ? (int) @filemtime($file) : 0] + (isset($p['by']) ? ['by' => $p['by']] : []);
+            'up' => is_file($file) ? (int) @filemtime($file) : 0, 'line' => $p['line']] + (isset($p['by']) ? ['by' => $p['by']] : []);
     }
-    return ['items' => $items, 'max' => ['one' => POST_ONE, 'count' => POST_COUNT, 'unpacked' => unpackMax()]];
+    return ['items' => $items, 'lines' => lineBox(lineList()),
+        'max' => ['one' => POST_ONE, 'count' => POST_COUNT, 'unpacked' => unpackMax(), 'lines' => LINE_MAX, 'name' => LINE_NAME]];
 }
 
 // Takes one drawing down: a copy goes to shelf/retired/ first (retire, do not delete), then it leaves the
@@ -920,6 +1026,28 @@ if ($method === 'GET' || $method === 'HEAD') {
         if ($book === '') out(401, ['error' => 'signed-out']);
         out(200, ['ok' => true, 'box' => lockerBox($book)]);
     }
+    // The small picture of one drawing in the signed-in sketchbook's own locker, and no other's.
+    if ($a === 'locker-thumb') {
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        $id = lockerId($_GET['id'] ?? null);
+        $file = $id === '' ? '' : lockerPicFile($book, $id);
+        if ($file === '' || !isset(lockerIndex($book)[$id]) || !is_file($file)) out(404, ['error' => 'gone']);
+        $raw = (string) @file_get_contents($file);
+        $at = strpos($raw, "\n");
+        $pic = $at === false ? '' : substr($raw, $at + 1);
+        if (!postJpeg($pic, 480)) out(404, ['error' => 'gone']);
+        header('Content-Type: image/jpeg');
+        header('Cache-Control: private, max-age=31536000');
+        http_response_code(200);
+        echo $pic;
+        exit;
+    }
+    // The sketchbook logins by name, for AJ's sign-in only: never a password, never a drawing.
+    if ($a === 'locker-names') {
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        out(200, ['ok' => true, 'names' => lockerNames()]);
+    }
     if ($a === 'post-list') {
         if (!signedIn()) out(401, ['error' => 'signed-out']);
         out(200, ['ok' => true, 'post' => postBox(postIndex())]);
@@ -951,7 +1079,7 @@ if ($origin !== '') {
 }
 
 // Every question but two is a few words. The two that carry a drawing (locker-put, post-put) read it themselves, further down.
-$in = in_array($a, ['locker-put', 'post-put', 'post-pic', 'friend-ask'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
+$in = in_array($a, ['locker-put', 'locker-pic', 'post-put', 'post-pic', 'friend-ask'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
 if (!is_array($in)) $in = [];
 
 // One change at a time.
@@ -1099,7 +1227,7 @@ switch ($a) {
         if (length($pw) < MIN_LEN || length($pw) > MAX_LEN) out(400, ['error' => 'length', 'min' => MIN_LEN]);
         if (lockerWord($pw) === $word || lockerWord($pw) === $k) out(400, ['error' => 'same']);
         $all = lockers();
-        if (isset($all[$k])) out(409, ['error' => 'taken']);
+        if (isset($all[$k]) || $k === AJ_KEY) out(409, ['error' => 'taken']);   // "AJ" is kept for AJ's own sign-in
         if (count($all) >= MAX_LOCKERS) out(409, ['error' => 'full']);
         $all[$k] = ['name' => $name, 'hash' => password_hash($pw, PASSWORD_DEFAULT), 'made' => time()];
         writeData('lockers', $all);
@@ -1145,7 +1273,8 @@ switch ($a) {
         }
         writeData('locker-tries', array_values(array_filter($tries, function ($t) use ($tk) { return $t['k'] !== $tk; })));
         lockerStart($k);
-        out(200, ['ok' => true, 'locker' => ['signedIn' => true, 'name' => $acct['name'], 'open' => inviteOpen()]]);
+        out(200, ['ok' => true, 'locker' => ['signedIn' => true, 'name' => $acct['name'], 'open' => inviteOpen()]
+            + (isset($acct['reset']) && is_int($acct['reset']) ? ['reset' => $acct['reset']] : [])]);
 
     case 'locker-out':
         $t = lockerToken();
@@ -1175,9 +1304,84 @@ switch ($a) {
         if (!putFile($file, "<?php http_response_code(404); exit; __halt_compiler(); ?>\n" . $raw)) out(500, ['error' => 'store']);
         @chmod($file, 0600);
         unset($card['id']);
-        $index[$id] = $card + ['bytes' => strlen($raw), 'sent' => time()];
+        // A newer copy stays where the drawing was (timeline, scrapbook or bin) and keeps its small picture until a new one comes.
+        $index[$id] = $card + ['bytes' => strlen($raw), 'sent' => time()] + array_intersect_key($index[$id] ?? [], ['where' => 1, 'pic' => 1]);
         writeData($book . '/index', $index);
         out(200, ['ok' => true, 'box' => lockerBox($book)]);
+
+    // The small picture of a drawing already in this sketchbook's locker: a real JPEG, 480 across and 128 KB at most.
+    case 'locker-pic':
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        $id = lockerId($_GET['id'] ?? null);
+        if ($id === '') out(400, ['error' => 'pic']);
+        $index = lockerIndex($book);
+        if (!isset($index[$id])) out(404, ['error' => 'gone']);
+        $raw = sentBody(LOCKER_SMALL);
+        if (!postJpeg($raw, 480)) out(400, ['error' => 'pic']);
+        $file = lockerPicFile($book, $id);
+        if (!putFile($file, GUARDLINE . $raw)) out(500, ['error' => 'store']);
+        @chmod($file, 0600);
+        $index[$id]['pic'] = time();
+        writeData($book . '/index', $index);
+        out(200, ['ok' => true, 'box' => lockerBox($book)]);
+
+    // Moves a drawing in this sketchbook's own locker: onto its owner's timeline (''), into the scrapbook or into the bin.
+    // Off the timeline means off every public timeline too: if it is on show, or waiting for AJ, that ends here.
+    case 'locker-mark':
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        $id = lockerId($in['id'] ?? null);
+        $where = $in['where'] ?? null;
+        if ($id === '' || !is_string($where) || !in_array($where, WHERES, true)) out(400, ['error' => 'where']);
+        $index = lockerIndex($book);
+        if (!isset($index[$id])) out(404, ['error' => 'gone']);
+        $index[$id]['where'] = $where;
+        writeData($book . '/index', $index);
+        if ($where !== '') {
+            $pidx = postIndex();
+            $shown = readData('friend-shown', []);
+            if (!is_array($shown)) $shown = [];
+            // Only its owner's public copy: AJ's own (no "by"), or the one this friend's sketchbook had shown.
+            if (isset($pidx[$id]) && (signedIn() ? !isset($pidx[$id]['by']) : ($shown[$id] ?? '') === $book)) {
+                postTake($pidx, $id);
+                if (isset($shown[$id])) { unset($shown[$id]); writeData('friend-shown', $shown); }
+            }
+            $waiting = friendIndex();
+            $key = friendKey($book, $id);
+            if (isset($waiting[$key])) {
+                friendRetire($key);
+                unset($waiting[$key]);
+                friendSave($waiting);
+            }
+        }
+        out(200, ['ok' => true, 'box' => lockerBox($book), 'mine' => friendMine($book)] + (signedIn() ? ['post' => postBox(postIndex())] : []));
+
+    // "I have seen it": the note that AJ set a new password for this sketchbook goes away.
+    case 'locker-seen':
+        $name = lockerOwner();
+        if ($name === '') out(401, ['error' => 'signed-out']);
+        $all = lockers();
+        $k = lockerKey($name);
+        if (isset($all[$k]['reset'])) { unset($all[$k]['reset']); writeData('lockers', $all); }
+        out(200, ['ok' => true, 'locker' => lockerState()]);
+
+    // AJ sets a new password for one sketchbook login (a friend forgot theirs). It is signed out everywhere, and told
+    // at its next sign-in that AJ did this. AJ never sees a drawing by doing it.
+    case 'locker-reset':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $name = lockerName($in['name'] ?? '');
+        $k = $name === '' ? '' : lockerKey($name);
+        $all = lockers();
+        if ($k === '' || !isset($all[$k])) out(404, ['error' => 'gone']);
+        $pw = passwordFrom($in);
+        if (length($pw) < MIN_LEN || length($pw) > MAX_LEN) out(400, ['error' => 'length', 'min' => MIN_LEN]);
+        if (lockerWord($pw) === $k) out(400, ['error' => 'same']);
+        $all[$k]['hash'] = password_hash($pw, PASSWORD_DEFAULT);
+        $all[$k]['reset'] = time();
+        writeData('lockers', $all);
+        writeData('locker-signins', array_values(array_filter(lockerSignins(), function ($s) use ($k) { return $s['k'] !== $k; })));
+        out(200, ['ok' => true, 'names' => lockerNames()]);
 
     case 'locker-take':
         $book = lockerBook();
@@ -1187,6 +1391,7 @@ switch ($a) {
         $index = lockerIndex($book);
         if (isset($index[$id])) {
             @unlink(privateDir() . '/' . $book . '/' . $id . '.php');
+            @unlink(lockerPicFile($book, $id));
             unset($index[$id]);
             writeData($book . '/index', $index);
         }
@@ -1214,7 +1419,10 @@ switch ($a) {
     // ------------------------------------------------------------ AJ chooses what is public
     case 'post-put':
         if (!signedIn()) out(401, ['error' => 'signed-out']);
-        $on = postPlaces($_GET['on'] ?? null);
+        // Which public timeline (16 Dec 2026), or the old two places from a page with the switch `onelogin` off.
+        $ln = isset($_GET['line']) ? lineId($_GET['line']) : null;
+        if ($ln !== null && !isset(lineList()[$ln])) out(400, ['error' => 'line']);
+        $on = $ln !== null ? lineOn($ln) : postPlaces($_GET['on'] ?? null);
         if ($on === null) out(400, ['error' => 'on']);
         $raw = sentDrawing(POST_ONE);
         $card = lockerDrawing($raw);
@@ -1232,7 +1440,8 @@ switch ($a) {
         // The facts a list shows: counted here, or sent by the page as whole numbers (how long it took to draw,
         // its levels and step cards, when it was begun). The old pictures go: the page sends new ones next.
         $line = ['file' => $name, 'title' => $card['title'], 'day' => $day, 'on' => $on]
-            + postFacts(['strokes' => $card['strokes'], 'w' => $card['w'], 'h' => $card['h']] + $_GET);
+            + postFacts(['strokes' => $card['strokes'], 'w' => $card['w'], 'h' => $card['h']] + $_GET)
+            + ['line' => $ln ?? ($index[$id]['line'] ?? 'main')];
         if (isset($index[$id])) postPicsGone($index[$id]);
         if (isset($index[$id])) $index[$id] = $line;
         else $index = [$id => $line] + $index;   // a new one goes to the front: the front page draws it first
@@ -1274,6 +1483,61 @@ switch ($a) {
             postSave($index);
         }
         out(200, ['ok' => true, 'post' => postBox($index)]);
+
+    // Moves a public drawing to another public timeline.
+    case 'post-line':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $id = lockerId($in['id'] ?? null);
+        $ln = lineId($in['line'] ?? null);
+        if ($id === '' || $ln === '' || !isset(lineList()[$ln])) out(400, ['error' => 'line']);
+        $index = postIndex();
+        if (!isset($index[$id])) out(404, ['error' => 'gone']);
+        $index[$id]['line'] = $ln;
+        $index[$id]['on'] = lineOn($ln);
+        postSave($index);
+        out(200, ['ok' => true, 'post' => postBox($index)]);
+
+    // A public piece's name and day, as the lists show them. The drawing itself is not touched.
+    case 'post-facts':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $id = lockerId($in['id'] ?? null);
+        $index = postIndex();
+        if ($id === '' || !isset($index[$id])) out(404, ['error' => 'gone']);
+        $title = lineTitle($in['title'] ?? null);
+        $day = postDay($in['day'] ?? '');
+        if ($title === '' || $day === '') out(400, ['error' => 'facts']);
+        $index[$id]['title'] = $title;
+        $index[$id]['day'] = $day;
+        postSave($index);
+        out(200, ['ok' => true, 'post' => postBox($index)]);
+
+    // AJ makes a public timeline, names one again, or drops an empty one. Main and Community always stay.
+    case 'line-make':
+    case 'line-name':
+    case 'line-drop':
+        if (!signedIn()) out(401, ['error' => 'signed-out']);
+        $lines = lineList();
+        $index = postIndex();
+        if ($a === 'line-make') {
+            $name = lineName($in['name'] ?? null);
+            if ($name === '') out(400, ['error' => 'name', 'max' => LINE_NAME]);
+            if (count($lines) >= LINE_MAX) out(409, ['error' => 'full', 'max' => LINE_MAX]);
+            $lines['l' . bin2hex(random_bytes(4))] = $name;
+        } else {
+            $ln = lineId($in['id'] ?? null);
+            if ($ln === '' || !isset($lines[$ln])) out(404, ['error' => 'gone']);
+            if ($a === 'line-name') {
+                $name = lineName($in['name'] ?? null);
+                if ($name === '') out(400, ['error' => 'name', 'max' => LINE_NAME]);
+                $lines[$ln] = $name;
+            } else {
+                if ($ln === 'main' || $ln === 'community') out(400, ['error' => 'kept']);
+                foreach ($index as $p) if ($p['line'] === $ln) out(409, ['error' => 'used']);
+                unset($lines[$ln]);
+            }
+        }
+        postSave($index, $lines);
+        out(200, ['ok' => true, 'post' => postBox(postIndex())]);
 
     case 'post-take':
         if (!signedIn()) out(401, ['error' => 'signed-out']);
@@ -1343,12 +1607,16 @@ switch ($a) {
         if (!isset($pidx[$id]) && count($pidx) >= POST_COUNT) out(409, ['error' => 'full', 'max' => POST_COUNT]);
         $dir = postDir() . '/art';
         if (!is_dir($dir) && !@mkdir($dir, 0755, true)) out(500, ['error' => 'store']);
+        // AJ chooses which public timeline it shows on (16 Dec 2026, Clive: "aj can choose where they show"): the
+        // Community timeline unless she names another. It always carries the friend's sketchbook name.
+        $ln = isset($in['line']) ? lineId($in['line']) : 'community';
+        if (!isset(lineList()[$ln])) out(400, ['error' => 'line']);
         $name = 'shelf_' . $id . '.json';
         if (!putFile($dir . '/' . $name, $raw, '.tmp')) out(500, ['error' => 'store']);
-        // On the main gallery only, never on AJ's own timeline, with the friend's sketchbook name.
         $line = ['file' => $name, 'title' => $card['title'], 'day' => gmdate('Y-m-d', (int) $c['sent'] ?: time()),
-            'on' => ['timeline' => false, 'feed' => true], 'by' => $c['name']]
-            + postFacts(['strokes' => $card['strokes'], 'w' => $card['w'], 'h' => $card['h']] + $c);
+            'on' => lineOn($ln), 'by' => $c['name']]
+            + postFacts(['strokes' => $card['strokes'], 'w' => $card['w'], 'h' => $card['h']] + $c)
+            + ['line' => $ln];
         if (isset($pidx[$id])) { postPicsGone($pidx[$id]); $pidx[$id] = $line; }
         else $pidx = [$id => $line] + $pidx;
         postSave($pidx);

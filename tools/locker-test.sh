@@ -128,7 +128,9 @@ put() { # $1 the drawing (text), $2 cookie jar, [$3 extra header]
 BOOK() { ls -d "$PRIV"/locker-book-robin.red-* 2>/dev/null | head -1; }
 get locker-list "$JN";                                  want "A visitor is not told what is in any locker" 401 '"error":"signed-out"'
 put "$(doc dtest1 'Test egg' 5)" "$JN";                 want "A visitor cannot put a drawing in a locker" 401 '"error":"signed-out"'
-put "$(doc dtest1 'Test egg' 5)" "$JA";                 want "AJ's own sign-in is not a locker: it cannot put one either" 401 '"error":"signed-out"'
+# Since 16 Dec 2026 (one login) AJ's own sign-in is her sketchbook too, the one named "aj", and no other.
+put "$(doc daj1 'AJ egg' 5)" "$JA";                     want "AJ's own sign-in is her sketchbook too: her drawing is kept in it" 200 '"name":"AJ"'
+check "AJ's drawing is in her own folder, and in nobody else's" '[ -f "$PRIV/locker-book-aj-0/daj1.php" ] && [ "$(find "$PRIV" -name "daj1.php" | wc -l | tr -d " ")" = "1" ]'
 put "$(doc dtest1 'Test egg' 5)" "$JL" "X-Nothing: 1";  want "A drawing sent without the site's own header is refused" 403 'forbidden'
 check "Nothing was kept by any of those" '[ -z "$(BOOK)" ]'
 get locker-list "$JL";                                  want "A signed-in sketchbook starts with an empty locker and is told the limits" 200 '"items":[],"bytes":0,"max":{"one":10485760,"count":5000,"total":10737418240,"unpacked":'
@@ -166,7 +168,9 @@ back() { # $1 json body, $2 cookie jar, [$3 extra header]
   CODE="$out"; RES="$(head -c 400 "$HERE/back.json")"
 }
 back '{"id":"dtest1"}' "$JN";                           want "A visitor is handed nothing" 401 '"error":"signed-out"'
-back '{"id":"dtest1"}' "$JA";                           want "AJ's own sign-in is handed nothing" 401 '"error":"signed-out"'
+back '{"id":"dtest1"}' "$JA";                           want "AJ's own sign-in is handed nothing from someone else's locker" 404 '"error":"gone"'
+back '{"id":"daj1"}' "$JA";                             want "AJ's own sign-in is handed her own drawing" 200 '"id":"daj1"'
+back '{"id":"daj1"}' "$JL";                             want "A friend is handed nothing from AJ's sketchbook" 404 '"error":"gone"'
 back '{"id":"dtest1"}' "$JL" "X-Nothing: 1";            want "A question without the site's own header is handed nothing" 403 'forbidden'
 out="$(curl -sS -X POST "$B?a=locker-get" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -H 'Origin: https://elsewhere.example' -b "$JL" --data '{"id":"dtest1"}' -w '\n%{http_code}')"
 CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A question from another website is handed nothing" 403 'forbidden'
@@ -252,7 +256,7 @@ check "No cookie came with it" '! grep -qi "^set-cookie:" "$HERE/post-hdr.txt"'
 check "The public copy is exactly as it was sent, under a name the server chose" 'cmp -s "$SHELF/art/shelf_dpub1.json" "$HERE/pub1.json"'
 check "The shelf holds the list, that one drawing and nothing else" '[ "$(find "$SHELF" -type f ! -name .htaccess | wc -l | tr -d " ")" = "2" ]'
 web index.json;                                         want "Any browser can read the shelf's list" 200 '"file": "shelf_dpub1.json"'
-check "The list keeps only the file name, the title, the date, where it shows, and since 15 Dec the strokes and size" 'php -r "\$j=json_decode(file_get_contents(\$argv[1]),true); \$k=array_keys(\$j[\"art\"][0]); sort(\$k); exit(array_keys(\$j)===[\"art\"] && \$k===[\"day\",\"file\",\"h\",\"on\",\"strokes\",\"title\",\"w\"] && array_keys(\$j[\"art\"][0][\"on\"])===[\"timeline\",\"feed\"] ? 0 : 1);" "$SHELF/index.json"'
+check "The list keeps only the timelines, and for each drawing the file name, the title, the date, where it shows, its timeline, the strokes and size" 'php -r "\$j=json_decode(file_get_contents(\$argv[1]),true); \$k=array_keys(\$j[\"art\"][0]); sort(\$k); exit(array_keys(\$j)===[\"lines\",\"art\"] && \$k===[\"day\",\"file\",\"h\",\"line\",\"on\",\"strokes\",\"title\",\"w\"] && array_keys(\$j[\"art\"][0][\"on\"])===[\"timeline\",\"feed\"] ? 0 : 1);" "$SHELF/index.json"'
 web art/shelf_dpub1.json;                               want "Any browser can read the public drawing" 200 '"title":"Test egg"'
 check "It reads exactly as it was sent" 'cmp -s "$HERE/web.out" "$HERE/pub1.json"'
 get post-list "$JA";                                    want "AJ's list of what is public shows it, and which copy it is" 200 '"on":{"timeline":true,"feed":false},"updated":5'
@@ -268,7 +272,7 @@ ask post-mark '{"id":"dpub1","timeline":"yes","feed":1}' "$JA"; want "A mark tha
 ask post-mark '{"id":"dpub1","wall":true}' "$JA";       want "A mark for a made-up place is refused" 400 '"error":"on"'
 post "$(doc dpub1 'Test egg' 9)" "feed&day=2026-12-01" "$JA"; want "Show the newer one: a newer copy replaces the public one" 200 '"updated":9'
 cp "$HERE/post.json" "$HERE/pub1.json"
-check "There is still one public drawing" '[ "$(echo "$RES" | grep -o "\"id\"" | grep -c .)" = "1" ]'
+check "There is still one public drawing" '[ "$(echo "$RES" | grep -o "\"file\"" | grep -c .)" = "1" ]'
 ask hide '{"kind":"art","file":"shelf_dpub1.json"}' "$JA"; want "Hide works on a public drawing from the shelf" 200 '"art":["shelf_dpub1.json"]'
 ask show '{"kind":"art","file":"shelf_dpub1.json"}' "$JA"; want "Show again works on it too" 200 '"art":[]'
 
@@ -491,6 +495,157 @@ ask locker-join "{\"invite\":\"$INV5\",\"name\":\"Old Word\",\"password\":\"$PW\
 get invite-list "$JA"
 check "and it is in the list as used, and the old file is gone" 'echo "$RES" | grep -qE "\"note\":\"Made before this list\",\"made\":[0-9]+,\"state\":\"used\",\"by\":\"Old Word\"" && [ ! -e "$PRIV/invite.php" ]'
 ask locker-out '{}' "$JN"; ask locker-out '{}' "$JS"
+
+echo "== one login (16 Dec 2026): AJ's sign-in is her sketchbook; the scrapbook and the bin; public timelines; names and a new password"
+JP="$HERE/jar-pat.txt"; JX="$HERE/jar-nobody.txt"; NEWPW="t-$(openssl rand -hex 9)"
+postl() { # $1 the drawing (text), $2 the public timeline, $3 cookie jar
+  local out; printf '%s' "$1" > "$HERE/post.json"
+  out="$(curl -sS -X POST "$B?a=post-put&line=$2&day=2026-12-01" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -b "$3" -c "$3" --data-binary "@$HERE/post.json" -w '\n%{http_code}')"
+  CODE="${out##*$'\n'}"; RES="${out%$'\n'*}"
+}
+lpic() { # $1 id, $2 file, $3 cookie jar
+  local out
+  out="$(curl -sS -X POST "$B?a=locker-pic&id=$1" -H 'Content-Type: image/jpeg' -H 'X-QriousArt: 1' -b "$3" -c "$3" --data-binary "@$2" -w '\n%{http_code}')"
+  CODE="${out##*$'\n'}"; RES="${out%$'\n'*}"
+}
+thumb() { # $1 id, $2 cookie jar: the small picture, as a page's <img> would ask for it
+  CODE="$(curl -sS -o "$HERE/thumb.out" "$B?a=locker-thumb&id=$1" -b "$2" -c "$2" -w '%{http_code}')"; RES="$(head -c 200 "$HERE/thumb.out" | tr -d '\0')"
+}
+LINEOF() { echo "$RES" | grep -oE '"id":"l[a-f0-9]{8}","name":"'"$1"'"' | head -1 | cut -d'"' -f4; }
+ONOF() { php -r '$j=json_decode(file_get_contents($argv[1]),true); foreach($j["art"] as $p) if($p["file"]==="shelf_".$argv[2].".json") echo $p["line"].":".json_encode($p["on"]).":".($p["by"]??"");' "$SHELF/index.json" "$1"; }
+
+echo "-- AJ's sign-in is her sketchbook, and the name is hers alone"
+ask invite-make '{"note":"for Pat"}' "$JA"; W1="$(WRD)"
+ask locker-join "{\"invite\":\"$W1\",\"name\":\"aj\",\"password\":\"$PW\"}" "$JX";       want "Nobody else can take the name AJ" 409 '"error":"taken"'
+ask locker-join "{\"invite\":\"$W1\",\"name\":\"Pat Pen\",\"password\":\"$PW\"}" "$JP";  want "A friend, Pat Pen, signs up" 200 '"name":"Pat Pen"'
+get locker "$JA";                                       want "AJ's sign-in is told it is a sketchbook, named AJ" 200 '"signedIn":true,"name":"AJ"'
+check "and still how many logins exist" 'echo "$RES" | grep -q "\"count\":"'
+get locker-list "$JA";                                  want "AJ's sign-in is told what is in her own sketchbook" 200 '"id":"daj1"'
+check "and nothing from anybody else's" '! echo "$RES" | grep -q "dtest1"'
+
+echo "-- the scrapbook and the bin"
+put "$(doc done1 'One' 5)" "$JA";                       want "A new drawing starts on its owner's timeline" 200 '"id":"done1"'
+check "its place is the timeline" 'echo "$RES" | grep -qE "\"id\":\"done1\"[^}]*\"where\":\"\""'
+put "$(doc dpat1 'Pat one' 5)" "$JP";                   want "Pat keeps a drawing" 200 '"name":"Pat Pen"'
+ask locker-mark '{"id":"done1","where":"scrap"}' "$JX"; want "A visitor cannot move a drawing" 401 '"error":"signed-out"'
+ask locker-mark '{"id":"done1","where":"scrap"}' "$JP"; want "A friend cannot move a drawing in AJ's sketchbook" 404 '"error":"gone"'
+ask locker-mark '{"id":"dpat1","where":"scrap"}' "$JA"; want "AJ cannot move a drawing in a friend's sketchbook" 404 '"error":"gone"'
+ask locker-mark '{"id":"done1","where":"wall"}' "$JA";  want "A made-up place is refused" 400 '"error":"where"'
+ask locker-mark '{"id":"done1","where":"scrap"}' "$JA"; want "AJ moves her drawing to her scrapbook" 200 '"ok":true'
+check "the list says so" 'echo "$RES" | grep -qE "\"id\":\"done1\"[^}]*\"where\":\"scrap\""'
+put "$(doc done1 'One' 6)" "$JA"
+check "A newer copy of it stays in the scrapbook" 'echo "$RES" | grep -qE "\"id\":\"done1\"[^}]*\"updated\":6[^}]*\"where\":\"scrap\""'
+ask locker-mark '{"id":"done1","where":"bin"}' "$JA";   want "AJ moves it to the bin" 200 '"ok":true'
+check "In the bin it is still kept, not wiped" '[ -f "$PRIV/locker-book-aj-0/done1.php" ] && echo "$RES" | grep -qE "\"id\":\"done1\"[^}]*\"where\":\"bin\""'
+ask locker-mark '{"id":"done1","where":""}' "$JA";      want "and back onto her timeline" 200 '"ok":true'
+check "the list says so" 'echo "$RES" | grep -qE "\"id\":\"done1\"[^}]*\"where\":\"\""'
+
+echo "-- the small picture kept with a drawing"
+lpic done1 "$HERE/small.jpg" "$JX";                     want "A visitor cannot send a small picture" 401 '"error":"signed-out"'
+lpic done1 "$HERE/small.jpg" "$JP";                     want "A friend cannot send one for AJ's drawing" 404 '"error":"gone"'
+lpic done1 "$HERE/fake.jpg" "$JA";                      want "A file that only says it is a JPEG is refused" 400 '"error":"pic"'
+lpic done1 "$HERE/real.png" "$JA";                      want "A PNG is refused" 400 '"error":"pic"'
+lpic done1 "$HERE/big.jpg" "$JA";                       want "A picture wider than 480 is refused" 400 '"error":"pic"'
+lpic done1 "$HERE/heavy.jpg" "$JA";                     want "A picture over 128 KB is refused" 413 '"error":"big"'
+lpic done1 "$HERE/small.jpg" "$JA";                     want "AJ's drawing gets its small picture" 200 '"ok":true'
+check "the list says it has one" 'echo "$RES" | grep -qE "\"id\":\"done1\"[^}]*\"pic\":[1-9]"'
+check "It is kept in the private folder, behind a first line that stops the server, and nowhere in public/" 'head -1 "$PRIV/locker-book-aj-0/done1.pic.php" | grep -q "http_response_code(404); exit; __halt_compiler();" && [ -z "$(find "$PROJ/public" -name "*.pic.php")" ]'
+thumb done1 "$JA";                                      check "AJ's own sign-in is handed the very picture" '[ "$CODE" = "200" ] && cmp -s "$HERE/thumb.out" "$HERE/small.jpg"'
+thumb done1 "$JP";                                      want "A friend is not handed AJ's small picture" 404 '"error":"gone"'
+thumb done1 "$JX";                                      want "A visitor is handed no small picture" 401 '"error":"signed-out"'
+thumb "../done1" "$JA";                                 want "A made-up name is handed nothing" 404 '"error":"gone"'
+put "$(doc done1 'One' 7)" "$JA"
+check "A newer copy keeps its small picture until a new one comes" 'echo "$RES" | grep -qE "\"id\":\"done1\"[^}]*\"pic\":[1-9]"'
+
+echo "-- public timelines: Main, Community, and ones AJ makes"
+postl "$(doc done2 'Two' 5)" "main" "$JX";              want "A visitor cannot show a drawing on a timeline" 401 '"error":"signed-out"'
+postl "$(doc done2 'Two' 5)" "main" "$JP";              want "A friend cannot show a drawing themselves" 401 '"error":"signed-out"'
+postl "$(doc done2 'Two' 5)" "nowhere" "$JA";           want "A timeline that does not exist is refused" 400 '"error":"line"'
+postl "$(doc done2 'Two' 5)" "main" "$JA";              want "AJ shows a drawing on the Main timeline" 200 '"line":"main"'
+check "Main is the old timeline and the front page, for a page with the switch off" '[ "$(ONOF done2)" = "main:{\"timeline\":true,\"feed\":true}:" ]'
+ask line-make '{"name":"Animals"}' "$JX";               want "A visitor cannot make a timeline" 401 '"error":"signed-out"'
+ask line-make '{"name":"Animals"}' "$JP";               want "A friend cannot make a timeline" 401 '"error":"signed-out"'
+ask line-make '{"name":"x"}' "$JA";                     want "A one-letter name is refused" 400 '"error":"name"'
+ask line-make '{"name":"Animals"}' "$JA";               want "AJ makes a timeline" 200 '"name":"Animals"'
+LID="$(LINEOF Animals)"
+web index.json;                                         want "Any browser can read the timelines" 200 '"name": "Animals"'
+ask post-line "{\"id\":\"done2\",\"line\":\"$LID\"}" "$JP"; want "A friend cannot move a public drawing" 401 '"error":"signed-out"'
+ask post-line '{"id":"done2","line":"nowhere"}' "$JA";  want "Moving to a timeline that does not exist is refused" 400 '"error":"line"'
+ask post-line "{\"id\":\"done2\",\"line\":\"$LID\"}" "$JA"; want "AJ moves it to her new timeline" 200 "\"line\":\"$LID\""
+check "A timeline of her own is neither of the old places" '[ "$(ONOF done2)" = "'"$LID"':{\"timeline\":false,\"feed\":false}:" ]'
+ask line-drop "{\"id\":\"$LID\"}" "$JA";                want "A timeline with a drawing on it cannot be dropped" 409 '"error":"used"'
+ask line-drop '{"id":"main"}' "$JA";                    want "Main cannot be dropped" 400 '"error":"kept"'
+ask line-drop '{"id":"community"}' "$JA";               want "Community cannot be dropped" 400 '"error":"kept"'
+ask line-name "{\"id\":\"$LID\",\"name\":\"Creatures\"}" "$JP"; want "A friend cannot name a timeline" 401 '"error":"signed-out"'
+ask line-name "{\"id\":\"$LID\",\"name\":\"Creatures\"}" "$JA"; want "AJ names it again" 200 '"name":"Creatures"'
+for n in 4 5 6 7 8 9 10; do ask line-make "{\"name\":\"Line $n\"}" "$JA"; done
+want "Ten timelines can exist" 200 '"name":"Line 10"'
+ask line-make '{"name":"Line 11"}' "$JA";               want "but not eleven" 409 '"error":"full"'
+
+echo "-- a public piece's name and day"
+ask post-facts '{"id":"done2","title":"Two cats","day":"2026-11-30"}' "$JP"; want "A friend cannot change a public piece's name" 401 '"error":"signed-out"'
+ask post-facts '{"id":"done2","title":"","day":"2026-11-30"}' "$JA";         want "An empty name is refused" 400 '"error":"facts"'
+ask post-facts '{"id":"done2","title":"Two cats","day":"30 Nov"}' "$JA";     want "A day that is not a day is refused" 400 '"error":"facts"'
+ask post-facts '{"id":"dnever","title":"Two cats","day":"2026-11-30"}' "$JA"; want "A drawing that is not public cannot be named" 404 '"error":"gone"'
+ask post-facts '{"id":"done2","title":"Two cats","day":"2026-11-30"}' "$JA"; want "AJ changes its name and day" 200 '"title":"Two cats","day":"2026-11-30"'
+check "The public drawing itself is exactly as it was sent" 'cmp -s "$SHELF/art/shelf_done2.json" "$HERE/post.json"'
+
+echo "-- off the private timeline means off every public one"
+put "$(doc done2 'Two' 5)" "$JA"
+ask locker-mark '{"id":"done2","where":"scrap"}' "$JA"; want "AJ moves a public drawing of hers to her scrapbook" 200 '"ok":true'
+check "It is public no more, and a copy was moved aside, not wiped" '! grep -q done2 "$SHELF/index.json" && [ ! -e "$SHELF/art/shelf_done2.json" ] && [ -n "$(GONE done2)" ]'
+check "AJ's list of what is public no longer has it" '! echo "$RES" | grep -q "shelf_done2.json"'
+ask line-drop "{\"id\":\"$LID\"}" "$JA";                want "Her timeline is empty now and can be dropped" 200 '"ok":true'
+check "and it is gone from the list any browser reads" '! grep -q Creatures "$SHELF/index.json"'
+
+echo "-- a friend's drawing: AJ chooses the timeline, and the friend can still take it back"
+doc dpat1 'Pat one' 5 > "$HERE/pat1.json"; gzip -c "$HERE/pat1.json" > "$HERE/pat1.gz"
+doc dpat2 'Pat two' 5 > "$HERE/pat2.json"; gzip -c "$HERE/pat2.json" > "$HERE/pat2.gz"
+doc dpat3 'Pat three' 5 > "$HERE/pat3.json"; gzip -c "$HERE/pat3.json" > "$HERE/pat3.gz"
+pk friend-ask "$HERE/pat1.gz" "$JP";                    want "Pat asks AJ to show a drawing" 200 '"wait":["dpat1"]'
+get friend-list "$JA"; KEY="$(echo "$RES" | grep -oE '"key":"w[a-f0-9]{20}","name":"Pat Pen","title":"Pat one"' | cut -d'"' -f4)"
+ask friend-yes "{\"key\":\"$KEY\",\"line\":\"nowhere\"}" "$JA"; want "Yes onto a timeline that does not exist is refused" 400 '"error":"line"'
+ask friend-yes "{\"key\":\"$KEY\",\"line\":\"main\"}" "$JP";    want "A friend cannot say yes for AJ" 401 '"error":"signed-out"'
+ask friend-yes "{\"key\":\"$KEY\",\"line\":\"main\"}" "$JA";    want "AJ says yes and chooses the Main timeline" 200 '"id":"dpat1"'
+check "It is on Main, with the friend's sketchbook name" '[ "$(ONOF dpat1)" = "main:{\"timeline\":true,\"feed\":true}:Pat Pen" ]'
+pk friend-ask "$HERE/pat2.gz" "$JP"
+get friend-list "$JA"; KEY="$(echo "$RES" | grep -oE '"key":"w[a-f0-9]{20}","name":"Pat Pen","title":"Pat two"' | cut -d'"' -f4)"
+ask friend-yes "{\"key\":\"$KEY\"}" "$JA";              want "With no timeline named, yes means the Community timeline" 200 '"id":"dpat2"'
+check "It is on Community, with the friend's sketchbook name" '[ "$(ONOF dpat2)" = "community:{\"timeline\":false,\"feed\":true}:Pat Pen" ]'
+put "$(doc done9 'Nine' 5)" "$JA"; put "$(doc dpat1 'AJ copy' 5)" "$JA"
+ask locker-mark '{"id":"dpat1","where":"bin"}' "$JA";   want "AJ bins a drawing of her own that has the same id as a friend's public one" 200 '"ok":true'
+check "The friend's public drawing is not taken down by that" 'grep -q "shelf_dpat1.json" "$SHELF/index.json"'
+ask locker-mark '{"id":"dpat1","where":"bin"}' "$JP";   want "Pat moves the shown drawing to the bin" 200 '"shown":["dpat2"]'
+check "It is off the public timeline, moved aside and not wiped" '! grep -q "shelf_dpat1.json" "$SHELF/index.json" && [ -n "$(GONE dpat1)" ]'
+put "$(doc dpat3 'Pat three' 5)" "$JP"; pk friend-ask "$HERE/pat3.gz" "$JP"
+ask locker-mark '{"id":"dpat3","where":"scrap"}' "$JP"; want "Pat moves a drawing that is still waiting for AJ to the scrapbook" 200 '"wait":[]'
+get friend-list "$JA";                                  check "AJ no longer has it waiting" '! echo "$RES" | grep -q "Pat three"'
+
+echo "-- AJ sees the sketchbook login names, and can set a new password for one"
+get locker-names "$JX";                                 want "A visitor is told no names" 401 '"error":"signed-out"'
+get locker-names "$JP";                                 want "A friend is told no names" 401 '"error":"signed-out"'
+get locker-names "$JA";                                 want "AJ is told the names" 200 '"name":"Pat Pen"'
+check "with how many drawings each has, and never a password, scrambled or not" 'echo "$RES" | grep -qE "\"name\":\"Pat Pen\",\"made\":[0-9]+,\"drawings\":2" && ! echo "$RES" | grep -qiE "hash|\\\$2y|password"'
+ask locker-reset "{\"name\":\"Pat Pen\",\"password\":\"$NEWPW\"}" "$JX"; want "A visitor cannot set a new password" 401 '"error":"signed-out"'
+ask locker-reset "{\"name\":\"Pat Pen\",\"password\":\"$NEWPW\"}" "$JP"; want "A friend cannot set a new password, even their own, this way" 401 '"error":"signed-out"'
+ask locker-reset "{\"name\":\"Nobody Here\",\"password\":\"$NEWPW\"}" "$JA"; want "A name that does not exist is refused" 404 '"error":"gone"'
+ask locker-reset '{"name":"Pat Pen","password":"short"}' "$JA";            want "A short password is refused" 400 '"error":"length"'
+ask locker-reset '{"name":"Robin Red","password":"robin red"}' "$JA";      want "The name as the password is refused" 400 '"error":"same"'
+ask locker-reset "{\"name\":\"Pat Pen\",\"password\":\"$NEWPW\"}" "$JA";   want "AJ sets a new password for Pat" 200 '"name":"Pat Pen"'
+check "AJ's list marks it" 'echo "$RES" | grep -qE "\"name\":\"Pat Pen\"[^}]*\"reset\":[1-9]"'
+check "The new password is kept scrambled, not as typed" '! grep -rqF -- "$NEWPW" "$PRIV"'
+get locker "$JP";                                       want "Pat's devices are signed out" 200 '"signedIn":false'
+ask locker-in "{\"name\":\"Pat Pen\",\"password\":\"$PW\"}" "$JP";         want "The old password no longer works" 401 '"error":"wrong"'
+ask locker-in "{\"name\":\"Pat Pen\",\"password\":\"$NEWPW\"}" "$JP";      want "The new one does, and Pat is told AJ set it" 200 '"reset":'
+get locker "$JP";                                       want "The note stays until Pat has seen it" 200 '"reset":'
+get locker-list "$JP";                                  want "Pat's drawings are all still there" 200 '"id":"dpat3"'
+ask locker-seen '{}' "$JX";                             want "A visitor has nothing to see" 401 '"error":"signed-out"'
+ask locker-seen '{}' "$JP";                             want "Pat says: seen" 200 '"signedIn":true'
+check "and the note is gone" '! echo "$RES" | grep -q "\"reset\""'
+get locker "$JA";                                       check "AJ's own sign-in never carries such a note" '! echo "$RES" | grep -q "\"reset\""'
+ask locker-take '{"id":"done1"}' "$JA"
+check "Taking a drawing out for good takes its small picture too" '[ ! -e "$PRIV/locker-book-aj-0/done1.pic.php" ] && [ ! -e "$PRIV/locker-book-aj-0/done1.php" ]'
+ask locker-out '{}' "$JP"
 
 echo "== AJ's own sign-in still works as before"
 get state "$JA";                                        want "AJ's sign-in is still signed in" 200 '"ready":true,"signedIn":true'
