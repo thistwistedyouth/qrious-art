@@ -6,12 +6,41 @@
 
   QA.mountSettings($("settingsBox"));
 
+  // ---------- the front page in one frame (the switches `frame` and `along`, 16 Dec 2026) ----------
+  // Clive: "tidy the front page to have the timeline images scroll vertically at the side of the drawing image,
+  // but have it that if someone clicks one of them it changes the image being drawn. This should look like it is
+  // on one nicely laid out frame all visible on the screen without scroll even on a mobile. Then below have The
+  // daily challenge and the egg. then beneath that draw along with the egg but also include the apple dog and
+  // heart and make this a carousel."
+  // The page is written in the new order. With `frame` off it is put back as it was: Carry on drawing first, the
+  // heading above the book, AJ's gallery as a grid, and no pictures down the side.
+  var FRAME = QA.isOn("frame"), ALONG = FRAME && QA.isOn("along");
+  if (!FRAME) {
+    var mainEl = $("main"), frameEl = $("frame");
+    mainEl.classList.remove("fr");
+    mainEl.insertBefore($("ribbon"), mainEl.firstChild);
+    Array.prototype.slice.call(frameEl.querySelectorAll("h1, .lead")).forEach(function (e) { $("heroCol").insertBefore(e, frameEl); });
+    mainEl.insertBefore($("galSec"), $("alongSec"));
+    $("galSec").hidden = false;
+    $("frAll").remove();
+  }
+  // The drawing may be as tall as the screen leaves room for, so the whole frame shows without scrolling.
+  function fit() {
+    if (!FRAME) return;
+    var row = $("frRow"), box = $("frame"), vh = document.documentElement.clientHeight || window.innerHeight || 0;
+    if (!vh) return;
+    var r = row.getBoundingClientRect(), under = box.getBoundingClientRect().bottom - r.bottom;
+    var h = Math.floor(vh - (r.top + (window.pageYOffset || 0)) - under - 26);
+    box.style.setProperty("--fr-h", Math.max(130, Math.min(640, h)) + "px");
+  }
+  if (FRAME) { fit(); window.addEventListener("resize", fit); window.addEventListener("load", fit); }
+
   // ---------- today's prompt ----------
   var pi = QA.promptIndex();
   $("promptText").textContent = QA.PROMPTS[pi];
   $("promptBtn").href = "studio.html?prompt=" + pi;
   try {
-    $("promptDate").textContent = "Today's prompt, " + new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+    $("promptDate").textContent = (FRAME ? "The daily challenge, " : "Today's prompt, ") + new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   } catch (e) {}
 
   // ---------- the egg ----------
@@ -73,11 +102,66 @@
       .then(function (d) { if (!QA.isDoc(d)) throw new Error("not a drawing"); cache[piece.file] = d; return d; });
   }
 
+  // The small picture of a published piece, for the strip beside the drawing and for the Draw along carousel:
+  // the one AJ's device sent with it, or the device's own speed copy, or drawn here once and kept.
+  function paintSmall(d, c) {
+    var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h });
+    P.render(full.getContext("2d"));
+    c.width = 400; c.height = Math.round(400 * d.h / d.w);
+    c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
+    P.free(); full.width = 0;
+  }
+  function smallPic(piece, c, wait, gone) {
+    if (piece.demo) { setTimeout(function () { getDoc(piece).then(function (d) { paintSmall(d, c); }); }, wait); return; }
+    if (piece.pic && piece.thumb) { c.parentNode.replaceChild(QA.el("img", { src: QA.pieceUrl("art", piece.thumb), alt: "", loading: "lazy", decoding: "async" }), c); return; }
+    QA.piece("art", piece.file).then(function (pc) {
+      if (pc.card.img) { c.parentNode.replaceChild(QA.el("img", { src: pc.card.img, alt: "" }), c); return; }
+      if (!cache[piece.file]) cache[piece.file] = pc.doc;
+      setTimeout(function () { paintSmall(pc.doc, c); QA.pieceKeep(pc, c); }, wait);
+    }, gone || function () {});
+  }
+
+  // The pictures down the side of the drawing (the switch `frame`): the Main timeline, newest first. A tap on one
+  // changes the drawing that is being drawn. The strip scrolls by itself; the page does not.
+  function markStrip() {
+    if (!FRAME) return;
+    var s = $("frStrip");
+    Array.prototype.forEach.call(s.children, function (b, i) {
+      var on = i === heroIndex;
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      if (!on) return;
+      if (b.offsetTop < s.scrollTop) s.scrollTop = b.offsetTop - 4;
+      else if (b.offsetTop + b.offsetHeight > s.scrollTop + s.clientHeight) s.scrollTop = b.offsetTop + b.offsetHeight - s.clientHeight + 4;
+    });
+  }
+  function buildStrip() {
+    if (!FRAME) return;
+    var s = $("frStrip"), real = pieces.filter(function (p) { return !p.demo; });
+    s.textContent = "";
+    $("frSide").hidden = real.length < 2;
+    $("frRow").classList.toggle("has-side", real.length >= 2);
+    if (real.length < 2) { fit(); return; }
+    pieces.forEach(function (piece, i) {
+      var c = QA.el("canvas", { width: 200, height: 150 });
+      var b = QA.el("button", { class: "fr-pick", type: "button", "aria-pressed": "false", title: piece.title || "Untitled",
+        "aria-label": "Watch " + (piece.title || "this drawing") + " being drawn here" }, [c]);
+      b.addEventListener("click", function () { var at = pieces.indexOf(piece); if (at >= 0) playHero(at); });
+      s.appendChild(b);
+      smallPic(piece, c, 500 + i * 300);
+    });
+    fit();
+    markStrip();
+  }
+
+  var heroAsk = 0;
   function playHero(index) {
     clearTimeout(heroTimer);
+    $("page").classList.remove("turn");
     heroIndex = index % pieces.length;
-    var piece = pieces[heroIndex];
+    var piece = pieces[heroIndex], asked = ++heroAsk;
+    markStrip();
     getDoc(piece).then(function (d) {
+      if (asked !== heroAsk) return;   // another picture was tapped while this one was on its way
       if (hero) hero.destroy();
       $("heroTitle").textContent = piece.title || d.title || "Untitled";
       $("heroBy").textContent = piece.demo ? "An example made by code. AJ's first piece will go here." : "by " + byOf(piece) + (piece.date ? ", " + piece.date : "");
@@ -88,9 +172,11 @@
         onend: function () { heroTimer = setTimeout(turnPage, 4000); }
       });
       hero.play();
+      fit();
     }, function () {
-      if (pieces.length > 1) { pieces.splice(heroIndex, 1); playHero(heroIndex); }
-      else { pieces = [{ demo: true }]; playHero(0); }
+      if (asked !== heroAsk) return;
+      if (pieces.length > 1) { pieces.splice(heroIndex, 1); buildStrip(); playHero(heroIndex); }
+      else { pieces = [{ demo: true }]; buildStrip(); playHero(0); }
     });
   }
   function turnPage() {
@@ -159,9 +245,51 @@
 
   // ---------- lessons: AJ's pieces that carry step cards ----------
   // Until she publishes one, the example drawing stands in, labelled as an example.
+  // A row that scrolls sideways, with its two arrow buttons: Carry on drawing, and the Draw along carousel.
+  function arrows(s, back, next) {
+    function paint() {
+      var more = s.scrollWidth > s.clientWidth + 4;
+      back.hidden = next.hidden = !more;
+      back.disabled = s.scrollLeft < 4;
+      next.disabled = s.scrollLeft + s.clientWidth > s.scrollWidth - 4;
+    }
+    function move(dir) { s.scrollBy({ left: dir * Math.max(140, s.clientWidth * 0.8), behavior: "smooth" }); }
+    back.addEventListener("click", function () { move(-1); });
+    next.addEventListener("click", function () { move(1); });
+    s.addEventListener("scroll", paint);
+    window.addEventListener("resize", paint);
+    return paint;
+  }
+  // The Draw along carousel (the switch `along`): the example egg, then every drawing on the Main timeline. A
+  // drawing with no step cards of its own is cut into steps by the site (QA.steps.auto), as lesson.html always did.
+  var alPaint = null;
+  function buildAlong() {
+    var box = $("lessons");
+    if (!alPaint) { box.className = "al-strip"; alPaint = arrows(box, $("alBack"), $("alNext")); }
+    box.textContent = "";
+    [{ demo: true }].concat(pieces.filter(function (p) { return !p.demo; })).forEach(function (piece, i) {
+      var c = QA.el("canvas", { width: 400, height: 300 });
+      var href = piece.demo ? "lesson.html" : "lesson.html?art=" + encodeURIComponent(piece.file);
+      var title = piece.demo ? "The egg" : piece.title || "Untitled";
+      var card = QA.el("div", { class: "piece" }, [
+        QA.el("a", { class: "thumb", href: href, "aria-label": "Draw along with " + title }, [c]),
+        QA.el("div", { class: "meta" }, [
+          QA.el("div", { class: "name", text: title }),
+          QA.el("div", { class: "when", text: piece.demo ? "An example made by code, about shading and light." : Number(piece.steps) > 0 ? piece.steps + " steps" : "Step by step" }),
+          QA.el("div", { class: "acts" }, [QA.el("a", { class: "btn small", href: href, text: "See the steps" })])
+        ])
+      ]);
+      box.appendChild(card);
+      smallPic(piece, c, 900 + i * 300, function () { card.remove(); alPaint(); });
+    });
+    box.scrollLeft = 0;
+    alPaint();
+  }
+
   function buildLessons() {
     var box = $("lessons");
     if (!box || !QA.steps || !QA.isOn("lessons")) return;
+    if (ALONG) { buildAlong(); return; }
     var list = pieces.filter(function (p) { return !p.demo && Number(p.steps) > 0; });
     if (!list.length) list = [{ demo: true }];
     box.textContent = "";
@@ -211,9 +339,10 @@
       });
     }, function () { pieces = []; })
     .then(function () {
-      buildGallery();
+      if (!FRAME) buildGallery();
       buildLessons();
       if (!pieces.length) pieces = [{ demo: true }];
+      buildStrip();
       playHero(0);
     });
 

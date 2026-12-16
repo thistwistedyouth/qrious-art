@@ -1330,6 +1330,8 @@
   if (ONE) {
     if (/^[a-z][a-z0-9]{1,15}$/.test(new URLSearchParams(location.search).get("line") || "")) lineNow = new URLSearchParams(location.search).get("line");
     if (new URLSearchParams(location.search).get("who") === "scrap") { who = "mine"; place = "scrap"; }
+    // From the header's menu (the switch `menu`): the recycle bin opens straight away.
+    if (BIN && new URLSearchParams(location.search).get("who") === "bin") { who = "mine"; inBin = true; }
     $("footMine").textContent = "My timeline and My scrapbook are yours alone. Signed in, your studio drawings are saved on the server and open on any device you sign in on. " +
       "Not signed in, they are saved in this browser on this device only, so download a backup now and then. Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost.";
   }
@@ -1343,6 +1345,7 @@
   // Nothing is sent anywhere: the file is made in this browser and goes to this device's downloads.
   var BK = !(ONE && QA.isOn("backup")) ? null : (function () {
     var AT = QA.bookKey("qa-backup-at"), el = $("backupBox"), built = false, last, hid, dl, op, keepBtn, keepWords, pick, busy = false;
+    var wanted = QA.isOn("menu") ? new URLSearchParams(location.search).get("backup") || "" : "";
     function at() { try { return Number(localStorage.getItem(AT)) || 0; } catch (e) { return 0; } }
     function cardOf(d, finished) {
       var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h }), strokes = 0;
@@ -1505,6 +1508,16 @@
         hid.textContent = others ? (others === 1 ? "1 drawing on this device belongs" : others + " drawings on this device belong") +
           " to a sketchbook login, and " + (others === 1 ? "is" : "are") + " not shown here. Sign in to see " + (others === 1 ? "it" : "them") + "." : "";
         paintLast();
+        // From the header's menu (the switch `menu`): "Download all my drawings" starts the download here, once,
+        // and "Open a drawing file" points at the button (a browser opens its file chooser only on a tap).
+        var want = wanted; wanted = "";
+        if (want !== "get" && want !== "open") return;
+        try { history.replaceState(null, "", "timeline.html?who=mine"); } catch (e) {}
+        el.classList.add("hi");
+        setTimeout(function () { el.classList.remove("hi"); }, 6000);
+        try { el.scrollIntoView({ block: "center" }); } catch (e) {}
+        if (want === "get") download();
+        else { op.focus(); QA.toast("Press \"Open a backup file\" and choose your file. A single drawing file works too."); }
       }
     };
   })();

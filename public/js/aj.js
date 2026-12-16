@@ -505,7 +505,7 @@
       var on = s.ok && s.signedIn;
       button.classList.toggle("in", on);
       // One login: AJ's button shows only while she is signed in, and then the plain Sign in button steps aside.
-      if (ONE()) { button.hidden = !on; if (lkBtn) lkBtn.hidden = on; }
+      if (ONE()) { button.hidden = !on || MENU(); if (lkBtn) lkBtn.hidden = on; }
       button.querySelector(".aj-word").textContent = on ? "Hi AJ" : QA.isOn("friends") ? "AJ" : "Sign in";
       button.setAttribute("aria-label", on ? "Signed in as AJ. Open your sign-in page" : "AJ, sign in");
     });
@@ -534,8 +534,13 @@
     var b = lkBtn = QA.el("a", { class: "aj-btn lk-btn", href: "locker.html", "aria-label": "Sign in to your sketchbook" }, [word]);
     head.insertBefore(b, head.querySelector(".aj-btn") || head.querySelector("details.settings"));
     if (ONE() && button && !button.hidden && button.classList.contains("in")) b.hidden = true;
+    // The menu (below) says who is signed in, so the button is not shown then. On a device that was signed in when
+    // it was last used, it stays out of sight until the server answers, and comes back if that sign-in has run out.
+    var was = MENU() && lockerRemembered() && !!whoKey() && whoKey() !== "-";
+    if (was) b.hidden = true;
     if (lockerRemembered()) lockerState().then(function (s) {
-      if (!s.ok || !s.signedIn) return;
+      if (!s.ok || !s.signedIn) { if (was && !(button && button.classList.contains("in"))) b.hidden = false; return; }
+      if (MENU()) b.hidden = true;
       word.textContent = s.name;
       b.classList.add("in");
       b.setAttribute("aria-label", "Signed in as " + s.name + ". Open your sketchbook login");
@@ -543,12 +548,68 @@
   }
   document.addEventListener("DOMContentLoaded", mountLockerButton);
 
+  // ---------- the menu (the switch `menu`, 16 Dec 2026) ----------
+  // Clive: "If signed in you should not see sign in button any more and instead of settings could we have a drop
+  // down menu with settings sign out time line and scap book and recycle bin.. and download all editable pics For
+  // signed out users.. and load a editable pic file.."
+  // QA.mountSettings (js/core.js) calls this with the box that holds the settings. The links go above them and
+  // Sign out below. Signed in, the button shows the name; nobody else's name is ever shown. The two backup rows
+  // are for a visitor who is not signed in, and open My timeline, where the backup is made (js/timeline.js).
+  function MENU() { return ONE() && QA.isOn("menu"); }
+  var menuDone = false;
+  function menu(box) {
+    var det = box && box.parentNode, sum = det && det.querySelector("summary");
+    if (!MENU() || !sum || menuDone) return;
+    menuDone = true;
+    var top = QA.el("div", { class: "menu-list" }), end = QA.el("div", { class: "menu-list menu-end" });
+    box.insertBefore(top, box.firstChild);
+    box.appendChild(end);
+    document.body.classList.add("has-menu");
+    function row(href, text, cls) { return QA.el("a", { class: "menu-item" + (cls ? " " + cls : ""), href: href, text: text }); }
+    function paint(m) {
+      var inn = !!(m && m.signedIn && m.name);
+      sum.textContent = inn ? "Hi " + m.name : "Menu";
+      sum.setAttribute("aria-label", inn ? "Menu. Signed in as " + m.name : "Menu");
+      top.textContent = ""; end.textContent = "";
+      if (inn) top.appendChild(QA.el("p", { class: "menu-who", text: "Signed in as " + m.name }));
+      if (QA.isOn("paper")) {
+        top.appendChild(row("timeline.html?who=mine", "My timeline"));
+        top.appendChild(row("timeline.html?who=scrap", "My scrapbook"));
+        if (QA.isOn("bin")) top.appendChild(row("timeline.html?who=bin", "Recycle bin"));
+        if (!inn && QA.isOn("backup")) {
+          top.appendChild(row("timeline.html?who=mine&backup=get", "Download all my drawings"));
+          top.appendChild(row("timeline.html?who=mine&backup=open", "Open a drawing file"));
+        }
+      }
+      // On a narrow screen the header's own links move in here, so the header stays one short line.
+      Array.prototype.forEach.call(document.querySelectorAll(".site-head .navlink"), function (a) {
+        var sw = a.getAttribute("data-switch");
+        if (!sw || QA.isOn(sw)) top.appendChild(row(a.getAttribute("href"), a.textContent, "menu-nav"));
+      });
+      top.appendChild(QA.el("p", { class: "menu-head", text: "Settings" }));
+      if (!inn) return;
+      if (m.aj) end.appendChild(row("signin.html", "AJ's page"));
+      var out = QA.el("button", { class: "menu-item", type: "button", text: "Sign out" });
+      out.addEventListener("click", function () {
+        out.disabled = true;
+        (m.aj ? QA.aj.signOut() : QA.aj.locker.signOut()).then(function (r) {
+          if (!r || !r.ok) { out.disabled = false; QA.toast("That didn't work. Try again in a moment."); return; }
+          location.href = "index.html";
+        }, function () { out.disabled = false; QA.toast("That didn't work. Try again in a moment."); });
+      });
+      end.appendChild(out);
+    }
+    paint(null);
+    me().then(paint, function () {});
+  }
+
   QA.aj = {
     autoKeep: autoKeep,   // the studio calls this each time it saves (the locker kept up to date, above)
     hidden: hidden,
     published: published,
     state: state,
     me: me,
+    menu: menu,   // the header's menu (the switch `menu`), called by QA.mountSettings in js/core.js
     remembered: remembered,
     remember: remember,
     setup: function (pw) { return ask("setup", { password: pw }); },

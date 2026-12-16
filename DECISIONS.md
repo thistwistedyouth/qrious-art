@@ -203,3 +203,12 @@ The questions are `docs/artist-questions.html`. What she chose:
   - A visitor who is not signed in stays as before: everything on the device only. Only studio drawings go to the server.
   - Two checks in `tools/check.sh` were brought to the new shape and made stricter, with Clive's words beside them: the list of what reads a locker, and where a link to the sign-in page may be (AJ's page sending her on, and the one Sign in link in the not-signed-in notice).
   - On this computer PHP's own test server stalls on an answer over 64 KB on Windows, so the browser trials ran through `php-cgi` behind a small helper kept outside the project. The site's own code was not changed for this.
+- 16 Dec 2026 (decided by a session, the front page in one frame and the menu, on the side line `side/front-frame`):
+  - Built on top of one login, since the menu needs Sign out, My scrapbook and the bin. So it cannot go live before one login does.
+  - "AJ's gallery" is not shown while the frame is on (the side pictures show the same drawings). Carry on drawing moved below Draw along, so the frame is the first thing on the screen. The paper desk and My sketchbook stay where they were.
+  - "Today's prompt" is called "The daily challenge", Clive's words. The prompts themselves are unchanged.
+  - Draw along shows every drawing on the Main timeline, not only those with step cards. The egg stays first.
+  - Signed in, the menu button shows "Hi" and the name, so a shared device still says who is signed in. AJ's page is reached from the menu. A friend has no link to the sign-in page while signed in (Sign out is in the menu).
+  - "Download all my drawings" and "Open a drawing file" are shown only to a visitor who is not signed in, as Clive wrote. They open My timeline, where the backup already lives, in place of a second copy of that code on every page. The download starts by itself there; choosing a file needs one more tap, because a browser will not open its file chooser without one.
+  - On a narrow screen the header's page links move into the menu, to keep the header short enough for the frame to fit.
+  - The check that the backup download runs from one button only now allows one more place, the menu's row, held to exactly that line.

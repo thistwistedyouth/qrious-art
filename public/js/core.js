@@ -71,6 +71,9 @@
     names: true,    // AJ sees the sketchbook login names on her page and can set a new password for one (js/signin.js)
     backup: true,   // not signed in: a plain warning, one backup file of every drawing, opening it again, and a reminder (js/timeline.js)
     smooth: true,   // a replay's frame draws for a short while only, so its bar and buttons answer at once; the end card sits over the controls (16 Dec 2026)
+    frame: true,    // the front page in one frame that fits the screen: the drawing with the Main timeline's pictures down its side, then the daily challenge and the egg (16 Dec 2026)
+    along: true,    // the front page's Draw along is a carousel: the egg, then every drawing on the Main timeline (16 Dec 2026)
+    menu: true,     // the header's Settings button is a menu: My timeline, My scrapbook, Recycle bin, the settings, Sign out; signed in, the Sign in button is gone (16 Dec 2026)
     invites: true   // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
@@ -323,6 +326,8 @@
     if (b && !document.getElementById("qa-book")) {
       document.body.appendChild(QA.el("div", { id: "qa-book", text: "Dad's sketchbook" }));
     }
+    // The menu (the switch `menu`): js/aj.js fills in the rest, since it knows who is signed in.
+    if (QA.isOn("menu") && QA.aj && QA.aj.menu) QA.aj.menu(box);
   };
 
   // ---------- drawings saved on this device (IndexedDB) ----------

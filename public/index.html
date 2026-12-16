@@ -29,29 +29,24 @@
   </div>
 </header>
 
-<main class="wrap">
-  <section class="ribbon" id="ribbon" aria-labelledby="ribH" hidden>
-    <div class="section-head">
-      <h2 id="ribH">Carry on drawing</h2>
-      <span class="soft">Your latest drawings on this device. Tap one to keep working on it.</span>
-      <span class="spacer"></span>
-      <button class="btn small" id="ribBack" type="button" aria-label="Earlier drawings in the ribbon" hidden>&lsaquo;</button>
-      <button class="btn small" id="ribNext" type="button" aria-label="More drawings in the ribbon" hidden>&rsaquo;</button>
-    </div>
-    <div class="rib-strip" id="ribStrip"></div>
-  </section>
-
-  <section class="hero">
-    <div>
-      <h1>A sketchbook that remembers every stroke</h1>
-      <p class="lead">Draw with pencil, ink and watercolour. Then watch your picture draw itself again, from the first line to the last. No sign-up.</p>
-      <div class="book-wrap">
-        <div class="book"><div class="page" id="page"><canvas id="heroCanvas" width="1600" height="1200" aria-label="A drawing replaying"></canvas></div></div>
+<!-- The front page in one frame (the switch frame, 16 Dec 2026): the drawing, with the Main timeline's pictures
+     down its side, fits the screen. With the switch off, js/home.js puts the page back as it was. -->
+<main class="wrap fr" id="main">
+  <section class="hero" id="hero">
+    <div id="heroCol">
+      <div class="book-wrap" id="frame">
+        <h1>A sketchbook that remembers every stroke</h1>
+        <p class="lead">Draw with pencil, ink and watercolour. Then watch your picture draw itself again, from the first line to the last. No sign-up.</p>
+        <div class="fr-row" id="frRow">
+          <div class="book"><div class="page" id="page"><canvas id="heroCanvas" width="1600" height="1200" aria-label="A drawing replaying"></canvas></div></div>
+          <div class="fr-side" id="frSide" hidden><div class="fr-strip" id="frStrip" role="group" aria-label="AJ's pictures. Tap one to watch it being drawn."></div></div>
+        </div>
         <div class="caption">
           <strong id="heroTitle"></strong>
           <span class="soft" id="heroBy"></span>
           <span class="spacer"></span>
           <a id="heroLink" href="replay.html">Watch at real speed</a>
+          <a id="frAll" href="timeline.html" data-switch="paper">See the timeline</a>
         </div>
       </div>
     </div>
@@ -72,20 +67,34 @@
     </aside>
   </section>
 
-  <section class="section" aria-labelledby="galH">
+  <section class="section" id="alongSec" aria-labelledby="lessonH" data-switch="lessons">
+    <div class="section-head">
+      <h2 id="lessonH">Draw along</h2>
+      <span class="soft">A drawing cut into steps. Follow the ghost lines, one step at a time.</span>
+      <span class="spacer"></span>
+      <button class="btn small" id="alBack" type="button" aria-label="Earlier drawings to draw along with" hidden>&lsaquo;</button>
+      <button class="btn small" id="alNext" type="button" aria-label="More drawings to draw along with" hidden>&rsaquo;</button>
+    </div>
+    <div class="grid" id="lessons"></div>
+  </section>
+
+  <section class="ribbon" id="ribbon" aria-labelledby="ribH" hidden>
+    <div class="section-head">
+      <h2 id="ribH">Carry on drawing</h2>
+      <span class="soft">Your latest drawings on this device. Tap one to keep working on it.</span>
+      <span class="spacer"></span>
+      <button class="btn small" id="ribBack" type="button" aria-label="Earlier drawings in the ribbon" hidden>&lsaquo;</button>
+      <button class="btn small" id="ribNext" type="button" aria-label="More drawings in the ribbon" hidden>&rsaquo;</button>
+    </div>
+    <div class="rib-strip" id="ribStrip"></div>
+  </section>
+
+  <section class="section" id="galSec" aria-labelledby="galH" hidden>
     <div class="section-head">
       <h2 id="galH">AJ's gallery</h2>
       <span class="soft">Tap a picture to watch it being drawn.</span>
     </div>
     <div class="grid" id="gallery"></div>
-  </section>
-
-  <section class="section" aria-labelledby="lessonH" data-switch="lessons">
-    <div class="section-head">
-      <h2 id="lessonH">Draw along</h2>
-      <span class="soft">A drawing cut into steps. Follow the ghost lines, one step at a time.</span>
-    </div>
-    <div class="grid" id="lessons"></div>
   </section>
 
   <section class="section" aria-labelledby="paperH" data-switch="paper">

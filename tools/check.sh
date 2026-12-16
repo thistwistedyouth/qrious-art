@@ -323,14 +323,47 @@ grep -q 'if (ONE() && who && own && own !== who) return Promise.resolve({ ok: fa
   || say "public/js/signin.js must call LK.reset in one place, clear both boxes after, and keep nothing in the browser's storage."
 # The backups (the switch `backup`; Clive: "How do we stop people losing work?"): the file is made on a tap, in the
 # browser, and opening one never replaces a piece without first keeping what was there as an older version.
-[ "$(grep -c 'dl.addEventListener("click", download);' public/js/timeline.js)" = "1" ] && [ "$(grep -c 'download()' public/js/timeline.js)" = "1" ] \
+[ "$(grep -c 'dl.addEventListener("click", download);' public/js/timeline.js)" = "1" ] && [ "$(grep -c 'download()' public/js/timeline.js)" = "2" ] \
+  && [ "$(grep -c 'if (want === "get") download();' public/js/timeline.js)" = "1" ] \
+  && grep -q 'var wanted = QA.isOn("menu") ? new URLSearchParams(location.search).get("backup") || "" : "";' public/js/timeline.js \
+  && grep -q 'var want = wanted; wanted = "";' public/js/timeline.js \
   && grep -q 'return (have ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () {' public/js/timeline.js \
   && grep -q 'return (have ? PP.store.snapshot(p.id) : Promise.resolve()).then(function () { return PP.store.save(p); })' public/js/timeline.js \
   && grep -q "if (have && (d.updated || 0) <= (have.updated || 0)) { same++; return; }" public/js/timeline.js \
   && ok "A backup file is made only on a tap, and opening one keeps what was here before bringing in a newer piece." \
-  || say "The backups in public/js/timeline.js: download() runs from the one button only, and open() must keep an older version (snapshot) before it saves a newer piece, and leave a piece that is not newer."
+  || say "The backups in public/js/timeline.js: download() runs from the one button, and once from the menu's own row (switch menu), and nowhere else; and open() must keep an older version (snapshot) before it saves a newer piece, and leave a piece that is not newer."
 grep -q 'var FEED = QA.isOn("onelogin") && QA.isOn("lines") ? "line:main" : "feed";' public/js/home.js \
   && ok "The front page shows the Main timeline." || say "public/js/home.js must show the Main timeline (line:main) under the switches onelogin and lines."
+
+# The front page in one frame, and the menu (16 Dec 2026, Clive: "tidy the front page to have the timeline images
+# scroll vertically at the side of the drawing image, but have it that if someone clicks one of them it changes the
+# image being drawn", "all visible on the screen without scroll even on a mobile", "If signed in you should not see
+# sign in button any more and instead of settings could we have a drop down menu with settings sign out time line
+# and scap book and recycle bin.. and download all editable pics For signed out users.. and load a editable pic
+# file.."). Since then the backup's download() may also start from the menu's row "Download all my drawings", once
+# per arrival (the check above holds that to one place). Each part has its own switch.
+grep -q '^    frame: true,' public/js/core.js && grep -q '^    along: true,' public/js/core.js && grep -q '^    menu: true,' public/js/core.js \
+  && ok "The switches frame, along and menu are in QA.SWITCHES." || say "public/js/core.js must keep the switches frame, along and menu in QA.SWITCHES."
+grep -q '<main class="wrap fr" id="main">' public/index.html && grep -q 'id="frStrip"' public/index.html \
+  && grep -q 'var FRAME = QA.isOn("frame"), ALONG = FRAME && QA.isOn("along");' public/js/home.js \
+  && grep -q 'mainEl.classList.remove("fr");' public/js/home.js \
+  && grep -q 'b.addEventListener("click", function () { var at = pieces.indexOf(piece); if (at >= 0) playHero(at); });' public/js/home.js \
+  && grep -q 'box.style.setProperty("--fr-h", Math.max(130, Math.min(640, h)) + "px");' public/js/home.js \
+  && ok "The front page: the frame fits the screen, a tap on a side picture changes the drawing, and the old page comes back with the switch off." \
+  || say "public/index.html and public/js/home.js must keep the frame (switch frame): fitted to the screen, a tap on a side picture plays that drawing, and the old layout with the switch off."
+# The menu shows a name only to the person who is signed in, links only to this site's own pages, signs out through
+# the two sign-outs that already exist, and offers the two backup rows only to a visitor who is not signed in.
+grep -q 'function MENU() { return ONE() && QA.isOn("menu"); }' public/js/aj.js \
+  && grep -q 'if (!MENU() || !sum || menuDone) return;' public/js/aj.js \
+  && grep -q 'sum.textContent = inn ? "Hi " + m.name : "Menu";' public/js/aj.js \
+  && grep -q 'if (!inn && QA.isOn("backup")) {' public/js/aj.js \
+  && grep -q '(m.aj ? QA.aj.signOut() : QA.aj.locker.signOut()).then(function (r) {' public/js/aj.js \
+  && [ "$(grep -c 'ask("signout")' public/js/aj.js)" = "1" ] && [ "$(grep -c 'lockerAsk("signout")\|lockerAsk("out")\|"locker-out"' public/js/aj.js)" -le "1" ] \
+  && [ "$(grep -c 'row("http\|row("//' public/js/aj.js)" = "0" ] \
+  && ok "The menu (switch menu): a name only for who is signed in, this site's pages only, the same two sign-outs, backup rows only when not signed in." \
+  || say "public/js/aj.js: the menu must stay behind MENU(), show a name only when signed in, link only to this site's pages, sign out through QA.aj.signOut or QA.aj.locker.signOut, and offer the backup rows only when not signed in."
+grep -q 'if (ONE()) { button.hidden = !on || MENU(); if (lkBtn) lkBtn.hidden = on; }' public/js/aj.js && grep -q 'if (MENU()) b.hidden = true;' public/js/aj.js \
+  && ok "Signed in, the Sign in button is not shown (switch menu)." || say "public/js/aj.js: with the switch menu on, the Sign in button must not show for someone who is signed in."
 
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both

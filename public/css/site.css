@@ -534,3 +534,60 @@ dialog.slim input[type="range"] { width: 100%; }
 .tl-backup-acts { display: flex; flex-wrap: wrap; gap: 8px; }
 .tl-backup-last { font-size: 14px; color: var(--soft); }
 .tl-backup-last.warn { color: var(--accent); font-weight: 700; }
+/* ---------- the front page in one frame (the switch frame, 16 Dec 2026) ---------- */
+.fr .hero { grid-template-columns: 1fr; gap: 16px; padding: 14px 0 6px; }
+.fr .book-wrap { padding: 14px 16px; }
+.fr .hero h1 { font-size: clamp(20px, 3.2vw, 32px); margin-bottom: 2px; }
+.fr .hero .lead { margin: 0 0 10px; max-width: none; font-size: 16px; }
+.fr-row { display: flex; justify-content: center; align-items: stretch; gap: 12px; --fr-sw: 108px; }
+.fr-row .book { margin: 0; flex: none; max-width: 100%; }
+.fr-row.has-side .book { max-width: calc(100% - var(--fr-sw) - 12px); }
+.fr .page canvas { max-height: var(--fr-h, min(52vh, 620px)); }
+.fr-side { position: relative; flex: 0 0 var(--fr-sw); }
+.fr-strip { position: absolute; inset: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; padding: 3px; scrollbar-width: thin; }
+.fr-pick { flex: none; display: block; width: 100%; aspect-ratio: 4 / 3; padding: 0; border: 2px solid var(--line); border-radius: 10px; overflow: hidden; background: #fbfbf8; cursor: pointer; }
+.fr-pick img, .fr-pick canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fr-pick:hover { border-color: var(--accent); }
+.fr-pick[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
+.fr .caption { margin-top: 10px; }
+.fr .side { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.al-strip { display: flex; gap: 14px; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 2px 12px; scrollbar-width: thin; }
+.al-strip .piece { flex: 0 0 min(250px, 72vw); scroll-snap-align: start; }
+.al-strip .piece .thumb { position: relative; aspect-ratio: 4 / 3; }
+.al-strip .piece .thumb img, .al-strip .piece .thumb canvas { position: absolute; inset: 0; }
+@media (max-width: 560px) {
+  .fr .hero { padding-top: 10px; gap: 12px; }
+  .fr .book-wrap { padding: 10px; border-radius: 14px; }
+  .fr .hero .lead { display: none; }
+  .fr .hero h1 { margin-bottom: 8px; }
+  .fr-row { gap: 8px; --fr-sw: 70px; }
+  .fr-row.has-side .book { max-width: calc(100% - var(--fr-sw) - 8px); }
+  .fr-row .book { padding: 5px; border-radius: 6px; }
+  .fr-row .book::before { display: none; }
+  .fr-strip { gap: 6px; padding: 2px; }
+  .fr .caption { margin-top: 8px; gap: 2px 12px; }
+  .fr .caption strong { font-size: 16px; }
+  .fr .side { grid-template-columns: 1fr; gap: 12px; }
+}
+@media (max-height: 520px) { .fr .hero .lead { display: none; } }
+
+/* ---------- the menu in the header (the switch menu, 16 Dec 2026) ---------- */
+.has-menu details.settings summary { max-width: 11em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.has-menu details.settings summary::after { content: " \25BE"; }
+.has-menu .pop { gap: 8px; max-height: calc(100vh - 80px); overflow-y: auto; }
+.menu-list { display: flex; flex-direction: column; gap: 2px; }
+.menu-list:empty { display: none; }
+.menu-item { display: block; width: 100%; text-align: left; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.menu-item:hover, .menu-item:focus-visible { background: var(--bg2); }
+.menu-who { margin: 0; padding: 2px 10px 8px; color: var(--soft); font-size: 15px; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+.menu-head { margin: 4px 0 0; padding: 10px 10px 0; border-top: 1px solid var(--line); color: var(--soft); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; }
+.menu-end { border-top: 1px solid var(--line); padding-top: 6px; }
+.menu-nav { display: none; }
+@media (max-width: 700px) {
+  .has-menu .site-head .navlink, .has-menu .site-head .byline { display: none; }
+  .has-menu .menu-nav { display: block; }
+  .has-menu .site-head .wrap { gap: 8px; position: relative; }
+  .has-menu details.settings { position: static; margin-left: auto; }
+  .has-menu .site-head .pop { left: 12px; right: 12px; top: calc(100% - 4px); min-width: 0; }
+}
+.tl-backup.hi { outline: 3px solid var(--accent); outline-offset: 4px; }
