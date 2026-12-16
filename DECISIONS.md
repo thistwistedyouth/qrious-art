@@ -183,3 +183,4 @@ The questions are `docs/artist-questions.html`. What she chose:
 - 15 Dec 2026 (decided by a session): the page's hint now says to give the word "only to them, and never post it where others can see it", in place of "never write it in a chat", because the Copy button is there to paste it to the friend.
 - "Yes, go live" (Clive, 15 Dec 2026): AJ's invite words went onto qriousart.com (save `8e54c24`).
 - 15 Dec 2026 (decided by a session): the fixed dog drawing has a new id and the title "Dog (no zoom)", so opening it on the tablet cannot overwrite the copy already there (the front page's "Open a drawing file" replaces a drawing with the same id without keeping an older version). The old one stays on show until it is taken down by hand, which moves it to `shelf/retired/`, not wiped.
+- "raise weight to 800kb" (Clive, 16 Dec 2026): the quick round's limit on the site's own files is 800 KB, up from 500 KB. A check made looser, by his word only.

@@ -40,7 +40,7 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
 | `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
-| `docs/SCRIPT-NOTES.md` | Long notes moved out of the tops of `js/aj.js`, `js/timeline.js` and `js/slim.js`, word for word, to keep the site under its 500 KB weight |
+| `docs/SCRIPT-NOTES.md` | Long notes moved out of the tops of `js/aj.js`, `js/timeline.js` and `js/slim.js`, word for word, to keep the site under the 500 KB weight it had then (800 KB since 16 Dec 2026) |
 
 ## The artist's door (planned)
 

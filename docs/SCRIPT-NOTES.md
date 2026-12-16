@@ -1,7 +1,7 @@
 # Notes moved out of the scripts
 
 Moved here on 15 Dec 2026, word for word, from the top of three scripts, so that the site's own files stay under the
-500 KB weight the quick round holds them to (`tools/check.sh`, section 4). A visitor's browser downloads every
+500 KB weight the quick round held them to then (800 KB since 16 Dec 2026) (`tools/check.sh`, section 4). A visitor's browser downloads every
 script, but never this file. Each script's top comment points here. Nothing was changed but where it lives.
 
 ## js/aj.js
