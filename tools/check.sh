@@ -263,6 +263,15 @@ found="$(find public/art public/paper -type f -iname 'shelf_*' 2>/dev/null | tr 
 ' ' ')"
 [ -z "$found" ] && ok "No piece in the project has a name kept for the shelf." || say "A name that starts shelf_ is kept for the shelf on the server: $found"
 
+# Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
+# of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both
+# kinds of replay, a jump along the bar is drawn in short turns, and the end card sits in the controls, not on the picture.
+[ "$(grep -c 'due()' public/js/engine.js)" -ge 2 ] && [ "$(grep -c 'seek(.*, 24) === false' public/js/replay.js public/js/studio.js | awk -F: '{s+=$2} END {print s}')" = "2" ] \
+  && grep -q '^    smooth: true' public/js/core.js \
+  && awk '/<footer class="controls"/{f=1} /<\/footer>/{f=0} f && /id="endcard"/{ok=1} END{exit !ok}' public/replay.html \
+  && ok "A replay's frame has a time limit, a jump along the bar is drawn in short turns, and the end card sits in the controls." \
+  || say "A replay must stay smooth: due() in both ticks of public/js/engine.js, seek(..., 24) in replay.js and studio.js, the switch smooth, and the end card inside the controls of replay.html."
+
 # ---------------------------------------------------------------- 4. the weight
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
 # efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the

@@ -781,11 +781,17 @@
   Player.prototype._zero = function () { this.i = 0; this.clock = 0; this.inStroke = false; this.pi = 0; this.pt = 0; this.ended = false; };
   Player.prototype._key = function () { return this.skip ? "ts" : "tk"; };
   Player.prototype.duration = function () { return this.skip ? this.tl.totalSkip : this.tl.totalKeep; };
-  Player.prototype._advance = function (target, quiet) {
-    var S = this.tl.steps, key = this._key(), P = this.P;
+  // Smooth controls (16 Dec 2026, the switch `smooth`): a frame draws for about this long and no longer, so a
+  // tap or a drag is answered at once. A fast replay of a heavy drawing runs as fast as the device can draw.
+  var FRAME_MS = 20;
+  function due(ms) { return !QA.isOn || QA.isOn("smooth") ? performance.now() + (ms || FRAME_MS) : 0; }
+  // Draws up to a time. With a deadline it may stop early: it then answers true, and the clock says how far it got.
+  Player.prototype._advance = function (target, quiet, deadline) {
+    var S = this.tl.steps, key = this._key(), P = this.P, late = false, n = 0;
     while (this.i < S.length) {
       var e = S[this.i], op = e.op;
       if (e[key] > target) break;
+      if (deadline && performance.now() > deadline) { late = true; break; }
       if (op.k === "s") {
         if (!this.inStroke) {
           if (!P.beginStroke(op)) { this.i++; continue; }
@@ -802,6 +808,7 @@
           if (!first) moved += Math.abs(x - lx) + Math.abs(y - ly);
           lx = x; ly = y; first = false;
           this.pi += STRIDE;
+          if (deadline && !(++n & 15) && performance.now() > deadline) { late = true; break; }
         }
         if (!quiet && this.sound && this.speed <= 4 && moved > 0) QA.sound.move(moved / 14, 0.7);
         if (this.pi >= p.length) { P.endStroke(); this.inStroke = false; this.i++; this._keep(); }
@@ -810,13 +817,18 @@
         P.apply(op); this.i++; this._keep();
       }
     }
+    if (late && this.i < S.length) {
+      this.clock = Math.min(target, Math.max(this.clock, this.inStroke ? this.pt : S[this.i][key]));
+      return true;
+    }
     this.clock = target;
     if (this.i >= S.length) { this.clock = Math.min(target, this.duration()); this.ended = true; }
+    return false;
   };
   Player.prototype._tick = function (now) {
     if (!this.playing) return;
     var dt = Math.min(250, now - this._last); this._last = now;
-    this._advance(this.clock + dt * this.speed);
+    this._advance(this.clock + dt * this.speed, false, due());
     this._show();
     if (this.onframe) this.onframe(this);
     if (this.ended) {
@@ -837,13 +849,15 @@
   Player.prototype.pause = function () {
     this.playing = false; cancelAnimationFrame(this._raf); QA.sound.stop();
   };
-  Player.prototype.seek = function (time) {
+  // seek(time, ms): draws for about ms at most, and answers false if it has not got there yet (ask again).
+  Player.prototype.seek = function (time, ms) {
     time = Math.max(0, Math.min(time, this.duration()));
     if (time < this.clock || this.ended) this._back(time);
     else this._jump(time, this.i);          // a long way forward: a kept place further on is a shorter way
-    this._advance(time, true);
+    var late = this._advance(time, true, ms ? due(ms) : 0);
     this._show();
     if (this.onframe) this.onframe(this);
+    return !late;
   };
   Player.prototype.setSpeed = function (s) { this.speed = s; if (s > 4) QA.sound.stop(); };
   Player.prototype.setSkip = function (skip) {
@@ -922,12 +936,14 @@
     return this.pl;
   };
   // Moves a level's own replay to a time on its own clock.
-  Journey.prototype._to = function (pl, lt, quiet) {
+  Journey.prototype._to = function (pl, lt, quiet, deadline) {
+    var late = false;
     lt = Math.max(0, Math.min(lt, pl.duration()));
     if (lt < pl.clock) { pl._back(lt); quiet = true; }
     else if (quiet) pl._jump(lt, pl.i);
-    if (lt > pl.clock || !pl.ended) pl._advance(lt, quiet);
+    if (lt > pl.clock || !pl.ended) late = pl._advance(lt, quiet, deadline);
     if (quiet) QA.sound.stop();
+    return late;
   };
   Journey.prototype._small = function (i, from) {
     if (this.smalls[i]) return;
@@ -962,14 +978,15 @@
     }
   };
   // Draws the journey as it stands at this.clock.
-  Journey.prototype._draw = function (quiet) {
+  Journey.prototype._draw = function (quiet, deadline) {
     var s = this._seg(this.clock), lt = Math.max(0, Math.min(s.len, this.clock - s.t0));
-    var ctx = this.ctx, W = this.w, H = this.h, pl, v, b, i;
+    var ctx = this.ctx, W = this.w, H = this.h, pl, v, b, i, late = false;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
     if (s.kind === "draw") {
       if (s.i > 0 && lt < s.fade) this._still(s.i - 1);     // made before the level below takes the Painting's place
       pl = this._player(s.i);
-      this._to(pl, lt, quiet);
+      late = this._to(pl, lt, quiet, deadline);
+      if (late) { lt = Math.min(lt, pl.clock); this.clock = s.t0 + lt; }   // not there yet: the clock says how far
       pl.P.render(ctx);
       if (s.i > 0 && lt < s.fade && this.stillOf === s.i - 1) {
         b = QA.zoomBox(this.levels[s.i - 1]);
@@ -1004,6 +1021,7 @@
       ctx.fillStyle = (QA.PAPERS[this.doc.paper] || QA.PAPERS.white).color; ctx.fillRect(0, 0, W, H);
       this._nest(j, -v.x * k, -v.y * k, W * k, H * k);
     }
+    return late;
   };
   Journey.prototype._tick = function (now) {
     if (!this.playing) return;
@@ -1014,7 +1032,7 @@
     if (s.kind === "draw") to = Math.min(this.clock + dt * this.speed, s.t0 + s.len);
     else to = this.clock + dt * Math.min(this.speed, 4);
     this.clock = Math.min(this.total, to);
-    this._draw(false);
+    this._draw(false, due());
     if (this.onframe) this.onframe(this);
     if (this.clock >= this.total) {
       this.playing = false; this.ended = true; QA.sound.stop();
@@ -1032,11 +1050,12 @@
     this._raf = requestAnimationFrame(function (t) { self._tick(t); });
   };
   Journey.prototype.pause = function () { this.playing = false; cancelAnimationFrame(this._raf); QA.sound.stop(); };
-  Journey.prototype.seek = function (time) {
+  Journey.prototype.seek = function (time, ms) {
     this.clock = Math.max(0, Math.min(time, this.total));
     this.ended = false;
-    this._draw(true);
+    var late = this._draw(true, ms ? due(ms) : 0);
     if (this.onframe) this.onframe(this);
+    return !late;
   };
   Journey.prototype.setSpeed = function (sp) { this.speed = sp; if (this.pl) this.pl.speed = sp; if (sp > 4) QA.sound.stop(); };
   // Keeps the place in the journey when the lengths of its parts change.

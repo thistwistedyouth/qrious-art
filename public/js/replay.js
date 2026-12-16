@@ -90,33 +90,50 @@
       $("keepBtn").hidden = false; $("keepBtn").href = "studio.html?id=" + encodeURIComponent(localId);
       $("newBtn").textContent = "Draw another";
     }
-    $("endcard").hidden = false;
+    endShow(true);
   }
+  // The end card sits where the controls are, so the picture stays in full view; the picture is fitted again.
+  function endShow(on) {
+    if ($("endcard").hidden === !on) return;
+    $("endcard").hidden = !on;
+    $("controls").classList.toggle("ended", on);
+    fitCanvas();
+  }
+  $("endHide").addEventListener("click", function () { endShow(false); });
 
   $("playBtn").addEventListener("click", function () {
     if (!player) return;
     if (player.playing) { player.pause(); $("playBtn").textContent = "Play"; }
-    else { $("endcard").hidden = true; player.play(); $("playBtn").textContent = "Pause"; }
+    else { endShow(false); player.play(); $("playBtn").textContent = "Pause"; }
   });
   $("againBtn").addEventListener("click", function () {
-    $("endcard").hidden = true; player.seek(0); player.play(); $("playBtn").textContent = "Pause";
+    endShow(false); player.seek(0); player.play(); $("playBtn").textContent = "Pause";
   });
   // Dragging the bar: the picture is redrawn once for each frame the screen shows, at the bar's latest place,
   // not once for every small move of the finger (8 Dec 2026: that queued up more drawing than a tablet can do).
-  var scrubTo = -1, scrubRaf = 0;
+  // Since 16 Dec 2026 (the switch `smooth`) a long jump is drawn a little each frame, so the bar follows the
+  // finger at once and the picture catches up. The replay waits while the bar is held, then carries on.
+  var scrubTo = -1, scrubRaf = 0, held = false, resume = false;
+  function scrubEnd() {
+    if (held || scrubTo >= 0) return;
+    scrubbing = false;
+    if (resume) { resume = false; player.play(); }
+  }
   function scrubNow() {
     scrubRaf = 0;
     if (!player || scrubTo < 0) return;
-    var v = scrubTo; scrubTo = -1;
-    player.seek(player.duration() * v / 1000);
+    if (player.seek(player.duration() * scrubTo / 1000, 24) === false) { scrubRaf = requestAnimationFrame(scrubNow); return; }
+    scrubTo = -1;
+    scrubEnd();
   }
   $("scrub").addEventListener("input", function (e) {
     if (!player) return;
-    scrubbing = true; $("endcard").hidden = true;
+    if (!scrubbing) { resume = player.playing; if (resume) player.pause(); }
+    scrubbing = true; held = true; endShow(false);
     scrubTo = Number(e.target.value);
     if (!scrubRaf) scrubRaf = requestAnimationFrame(scrubNow);
   });
-  $("scrub").addEventListener("change", function () { scrubbing = false; if (scrubTo >= 0) { cancelAnimationFrame(scrubRaf); scrubNow(); } });
+  $("scrub").addEventListener("change", function () { held = false; scrubEnd(); });
   $("speed").addEventListener("input", function (e) {
     var sp = Math.pow(2, Number(e.target.value));
     $("speedOut").textContent = sp === 1 ? "Real speed" : sp + " times faster";

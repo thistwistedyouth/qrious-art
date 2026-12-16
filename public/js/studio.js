@@ -954,12 +954,27 @@
     });
     $("rrSpeed").addEventListener("change", function (e) { if (RR) RR.setSpeed(Number(e.target.value) || 1); });
     // The bar: redrawn once a frame at its latest place, as on the replay page.
+    // Since 16 Dec 2026 (the switch `smooth`) a long jump is drawn a little each frame, and the replay waits meanwhile.
+    var rrHeld = false, rrResume = false;
+    function rrEnd() {
+      if (rrHeld || rrTo >= 0) return;
+      rrScrub = false;
+      if (rrResume && RR) RR.play();
+      rrResume = false;
+    }
+    function rrGo() {
+      rrRaf = 0;
+      if (!RR || rrTo < 0) { rrTo = -1; return; }
+      if (RR.seek(RR.duration() * rrTo / 1000, 24) === false) { rrRaf = requestAnimationFrame(rrGo); return; }
+      rrTo = -1; rrEnd();
+    }
     $("rrScrub").addEventListener("input", function (e) {
       if (!RR) return;
-      rrScrub = true; rrTo = Number(e.target.value);
-      if (!rrRaf) rrRaf = requestAnimationFrame(function () { rrRaf = 0; if (RR && rrTo >= 0) RR.seek(RR.duration() * rrTo / 1000); rrTo = -1; });
+      if (!rrScrub) { rrResume = RR.playing; if (rrResume) RR.pause(); }
+      rrScrub = true; rrHeld = true; rrTo = Number(e.target.value);
+      if (!rrRaf) rrRaf = requestAnimationFrame(rrGo);
     });
-    $("rrScrub").addEventListener("change", function () { rrScrub = false; });
+    $("rrScrub").addEventListener("change", function () { rrHeld = false; rrEnd(); });
   }
 
   // ---------- drawing along with a lesson ----------

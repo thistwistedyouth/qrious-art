@@ -65,6 +65,7 @@
     packlimit: true, // the 10 MB limit counts a drawing packed, as it is sent; it may unpack to 40 MB (js/aj.js)
     friends: true,  // a Sign in button on every page; friends ask AJ to show a drawing, and AJ decides (js/aj.js, js/timeline.js)
     // 15 Dec 2026, Clive: "Can aj have a screen so she can see which words have been given with a note":
+    smooth: true,   // a replay's frame draws for a short while only, so its bar and buttons answer at once; the end card sits over the controls (16 Dec 2026)
     invites: true   // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
