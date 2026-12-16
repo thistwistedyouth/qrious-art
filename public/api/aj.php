@@ -501,7 +501,8 @@ function lockerOwner(): string
     if ($t === '') return '';
     $h = hash('sha256', $t);
     foreach (lockerSignins() as $s) {
-        if (hash_equals($s['h'], $h)) return (string) lockers()[$s['k']]['name'];
+        // The sketchbook "aj" opens with AJ's own sign-in only: an old sketchbook sign-in to that name no longer counts.
+        if (hash_equals($s['h'], $h)) return $s['k'] === AJ_KEY ? '' : (string) lockers()[$s['k']]['name'];
     }
     return '';
 }
@@ -1250,7 +1251,8 @@ switch ($a) {
         $wait = lockerPause($tries, $tk);
         if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
         $all = lockers();
-        $acct = $k !== '' && isset($all[$k]) ? $all[$k] : null;
+        // The name AJ is AJ's own sign-in (the question signin): here it is answered like a name that does not exist.
+        $acct = $k !== '' && $k !== AJ_KEY && isset($all[$k]) ? $all[$k] : null;
         $pw = passwordFrom($in);
         $good = false;
         if ($pw !== '' && length($pw) <= MAX_LEN) {
@@ -1373,7 +1375,7 @@ switch ($a) {
         $name = lockerName($in['name'] ?? '');
         $k = $name === '' ? '' : lockerKey($name);
         $all = lockers();
-        if ($k === '' || !isset($all[$k])) out(404, ['error' => 'gone']);
+        if ($k === '' || $k === AJ_KEY || !isset($all[$k])) out(404, ['error' => 'gone']);   // AJ's own password is not set here
         $pw = passwordFrom($in);
         if (length($pw) < MIN_LEN || length($pw) > MAX_LEN) out(400, ['error' => 'length', 'min' => MIN_LEN]);
         if (lockerWord($pw) === $k) out(400, ['error' => 'same']);

@@ -65,6 +65,11 @@
     packlimit: true, // the 10 MB limit counts a drawing packed, as it is sent; it may unpack to 40 MB (js/aj.js)
     friends: true,  // a Sign in button on every page; friends ask AJ to show a drawing, and AJ decides (js/aj.js, js/timeline.js)
     // 15 Dec 2026, Clive: "Can aj have a screen so she can see which words have been given with a note":
+    // 16 Dec 2026, the run one-login (docs/ideas/one-login.md), Clive: "Yes to both, start the relay":
+    onelogin: true, // one sign-in page for everybody; AJ's sign-in is her sketchbook too; My timeline is saved to the server; My scrapbook
+    lines: true,    // public timelines: Main, Community and ones AJ makes; AJ chooses which one a drawing shows on (js/timeline.js, js/signin.js)
+    names: true,    // AJ sees the sketchbook login names on her page and can set a new password for one (js/signin.js)
+    backup: true,   // not signed in: a plain warning, one backup file of every drawing, opening it again, and a reminder (js/timeline.js)
     smooth: true,   // a replay's frame draws for a short while only, so its bar and buttons answer at once; the end card sits over the controls (16 Dec 2026)
     invites: true   // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)
   };
@@ -118,15 +123,51 @@
   };
   // After AJ changes what is public, the next read asks the server for the shelf's list afresh.
   QA.shelfAgain = function () { shelfP = null; };
+  // ---------- the public timelines, "lines" (the switch `lines`, 16 Dec 2026) ----------
+  // The shelf's list names them: lines: [{id, name}], Main and Community always there and first. Each public
+  // drawing carries its line. One put up before there were any reads as Community if it is a friend's (it has
+  // "by"), otherwise Main: the same rule as the server's (api/aj.php, postIndex).
+  var LINE_ID = /^[a-z][a-z0-9]{1,15}$/;
+  QA.lines = function () {
+    return QA.shelf().then(function (j) {
+      var out = [{ id: "main", name: "Main timeline" }, { id: "community", name: "Community timeline" }];
+      (Array.isArray(j.lines) ? j.lines : []).forEach(function (l) {
+        if (!l || typeof l.id !== "string" || !LINE_ID.test(l.id) || typeof l.name !== "string" || !l.name.trim()) return;
+        var name = l.name.trim().slice(0, 30), had = null;
+        out.forEach(function (o) { if (o.id === l.id) had = o; });
+        if (had) had.name = name; else out.push({ id: l.id, name: name });
+      });
+      return out.slice(0, 10);
+    });
+  };
+  QA.lineOf = function (p, lines) {
+    var ok = p && typeof p.line === "string" && LINE_ID.test(p.line) && (!lines || lines.some(function (l) { return l.id === p.line; }));
+    return ok ? p.line : p && typeof p.by === "string" && p.by ? "community" : "main";
+  };
+  // ---------- My scrapbook, for a piece that is not in a sketchbook on the server (the switch `onelogin`) ----------
+  // A piece moved off My timeline but kept. For a drawing in a signed-in sketchbook the server remembers this
+  // (its `where`); for everything else (paper pieces, a visitor who is not signed in) this browser does, here.
+  QA.scrap = {
+    read: function () { try { var m = JSON.parse(localStorage.getItem(QA.bookKey("qa-scrap"))); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } },
+    has: function (kind, id) { return QA.scrap.read()[kind + ":" + id] === 1; },
+    set: function (kind, id, on) {
+      var m = QA.scrap.read();
+      if (on) m[kind + ":" + id] = 1; else delete m[kind + ":" + id];
+      try { localStorage.setItem(QA.bookKey("qa-scrap"), JSON.stringify(m)); } catch (e) {}
+    }
+  };
   // AJ's published pieces in one folder ("art" or "paper"): the shelf's first, then the project's.
   // where is "timeline" (AJ's timeline) or "feed" (the front page): a shelf piece AJ has not switched on for
   // that place is left out. With no where, every public piece is given. The project's pieces show everywhere.
   QA.published = function (folder, where) {
     var own = getList(folder + "/index.json").then(function (j) { return j && Array.isArray(j.pieces) ? j.pieces : []; }, function () { return []; });
-    return Promise.all([own, QA.shelf()]).then(function (r) {
-      var mine = r[0].filter(function (p) { return p && typeof p.file === "string" && !QA.onShelf(p.file); });
+    // where can also be "line:main": the drawings on that public timeline. The project's own pieces count as Main's.
+    var line = typeof where === "string" && where.slice(0, 5) === "line:" ? where.slice(5) : "";
+    return Promise.all([own, QA.shelf(), line ? QA.lines() : null]).then(function (r) {
+      var mine = r[0].filter(function (p) { return p && typeof p.file === "string" && !QA.onShelf(p.file) && (!line || line === "main"); });
       var up = (Array.isArray(r[1][folder]) ? r[1][folder] : []).filter(function (p) {
         if (!(p && typeof p === "object" && typeof p.file === "string" && SHELF_PIECE.test(p.file))) return false;
+        if (line) return QA.lineOf(p, r[2]) === line;   // one public timeline (the switch `lines`)
         return !where || !p.on || typeof p.on !== "object" || p.on[where] === true;
       }).slice(0, 2000).map(function (p) {
         var q = {}, k;

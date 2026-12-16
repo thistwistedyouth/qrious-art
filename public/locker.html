@@ -38,9 +38,9 @@
     </div>
 
     <form id="paneIn" hidden novalidate>
-      <h1>Sketchbook login</h1>
-      <p class="soft">Sign in with your sketchbook name and your password.</p>
-      <label class="aj-field" for="inName">Sketchbook name
+      <h1 id="inTitle">Sketchbook login</h1>
+      <p class="soft" id="inLead">Sign in with your sketchbook name and your password.</p>
+      <label class="aj-field" for="inName"><span id="inNameWord">Sketchbook name</span>
         <span class="aj-pw"><input id="inName" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="24" required></span>
       </label>
       <label class="aj-field" for="inPw">Password
@@ -79,7 +79,15 @@
 
     <div id="paneDone" hidden>
       <h1 id="doneHi">Hello</h1>
-      <p class="soft">You're signed in to your sketchbook on this device.</p>
+      <p class="soft" id="doneLead">You're signed in to your sketchbook on this device.</p>
+      <div class="aj-newword" id="resetNote" hidden>
+        <p class="soft" id="resetWords"></p>
+        <p class="aj-acts lk-left"><button class="btn primary small" id="resetSeen" type="button">OK, I've seen this</button></p>
+      </div>
+      <div id="oneOn" hidden>
+        <p class="soft">Every drawing you make in the studio is saved to your sketchbook on the server, a little after the studio saves it. Sign in on another phone, tablet or computer and your drawings are there too, on <strong>My timeline</strong>.</p>
+        <p class="soft" id="oneWho"></p>
+      </div>
       <p class="soft" id="keepOff">For now your drawings still live on each device, as before. Soon this login will carry your sketchbook from one device to another.</p>
       <div id="keepOn" hidden>
         <p class="soft">Your drawings live on this device, as before. On <strong>My timeline</strong>, a copy of each studio drawing goes to your locker by itself a little after the studio saves it, or when you press <strong>Keep a copy in my locker</strong>. Only this login can reach it. To show a drawing to everyone, press <strong>Ask AJ to show this</strong> under it: AJ decides. <span id="backOff">Getting a copy back on another device comes next.</span><span id="backOn" hidden>To get a drawing onto another device, sign in here on that device and press <strong>Bring to this device</strong>. The copy stays in your locker too.</span></p>
@@ -89,6 +97,7 @@
       <p class="aj-acts">
         <a class="btn primary" href="studio.html">Open the studio</a>
         <a class="btn" id="mineLink" href="timeline.html?who=mine" hidden>My timeline</a>
+        <a class="btn" id="ajLink" href="signin.html" hidden>AJ's page</a>
         <button class="btn" id="outBtn" type="button">Sign out</button>
       </p>
     </div>

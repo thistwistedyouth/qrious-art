@@ -523,6 +523,18 @@ check "and still how many logins exist" 'echo "$RES" | grep -q "\"count\":"'
 get locker-list "$JA";                                  want "AJ's sign-in is told what is in her own sketchbook" 200 '"id":"daj1"'
 check "and nothing from anybody else's" '! echo "$RES" | grep -q "dtest1"'
 
+echo "-- an old sketchbook login called AJ (made by hand here, as one made before 16 Dec 2026 would be) is AJ's sketchbook, and opens with AJ's sign-in only"
+OLDPW="t-$(openssl rand -hex 9)"; JO="$HERE/jar-old.txt"
+php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $j=json_decode(substr($raw,$at+1),true); $j["aj"]=["name"=>"Aj","hash"=>password_hash($argv[2],PASSWORD_DEFAULT),"made"=>1700000000]; file_put_contents($f, substr($raw,0,$at+1).json_encode($j));' "$PRIV/lockers.php" "$OLDPW"
+mkdir -p "$PRIV/locker-book-aj-1700000000"
+ask locker-in "{\"name\":\"AJ\",\"password\":\"$OLDPW\"}" "$JO";        want "The old sketchbook password for the name AJ no longer signs in" 401 '"error":"wrong"'
+get locker "$JA";                                       want "AJ's sign-in is that sketchbook now, under its own name" 200 '"signedIn":true,"name":"Aj"'
+put "$(doc dold1 'Old book' 5)" "$JA"
+check "AJ's drawings now go to the old sketchbook's own folder" '[ -f "$PRIV/locker-book-aj-1700000000/dold1.php" ]'
+ask locker-reset "{\"name\":\"AJ\",\"password\":\"$OLDPW\"}" "$JA";     want "AJ's own password cannot be set through the friends' reset" 404 '"error":"gone"'
+php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $j=json_decode(substr($raw,$at+1),true); unset($j["aj"]); file_put_contents($f, substr($raw,0,$at+1).json_encode($j));' "$PRIV/lockers.php"
+get locker "$JA";                                       want "(the made-by-hand login is taken away again for the tests that follow)" 200 '"signedIn":true,"name":"AJ"'
+
 echo "-- the scrapbook and the bin"
 put "$(doc done1 'One' 5)" "$JA";                       want "A new drawing starts on its owner's timeline" 200 '"id":"done1"'
 check "its place is the timeline" 'echo "$RES" | grep -qE "\"id\":\"done1\"[^}]*\"where\":\"\""'

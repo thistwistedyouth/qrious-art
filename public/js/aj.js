@@ -144,7 +144,10 @@
   // A second, separate sign-in: a sketchbook name and a password, by invite word only. This leg signs up,
   // in and out and nothing more: no drawing is sent. Only locker.html and AJ's sign-in page ask these.
   var lockerP = null, LKEY = "qa-locker-key", LOCKER_ONE = 10485760;   // one drawing: 10 MB at most
-  function lockerRemembered() { try { return localStorage.getItem(LKEY) === "1"; } catch (e) { return false; } }
+  // One login (16 Dec 2026, the switch `onelogin`): AJ's own sign-in is her sketchbook too, so a device that has
+  // signed in as AJ counts as one that has signed in to a sketchbook.
+  function ONE() { return !!QA.isOn && QA.isOn("onelogin") && QA.isOn("locker") && QA.isOn("lockerkeep"); }
+  function lockerRemembered() { try { return localStorage.getItem(LKEY) === "1" || (ONE() && remembered()); } catch (e) { return false; } }
   function lockerNorm(l) {
     l = l || {};
     // Only a device that has signed in to a sketchbook ever asks what is in a locker.
@@ -158,8 +161,19 @@
     return {
       ok: true, signedIn: !!l.signedIn, open: !!l.open,
       name: typeof l.name === "string" ? l.name : "",
-      count: typeof l.count === "number" ? l.count : null
+      count: typeof l.count === "number" ? l.count : null,
+      reset: Number(l.reset) || 0   // AJ set a new password for this sketchbook, and its owner has not said "seen" yet
     };
+  }
+  // Who is signed in on this device, AJ or a sketchbook, in one answer: {ok, signedIn, aj, name, reset}.
+  // The server is asked only on a device that has signed in before.
+  function me(fresh) {
+    var a = remembered() ? state(fresh) : Promise.resolve({ ok: true, signedIn: false });
+    var l = lockerRemembered() ? lockerState(fresh) : Promise.resolve({ ok: true, signedIn: false, name: "", reset: 0 });
+    return Promise.all([a, l]).then(function (r) {
+      var aj = !!(r[0].ok && r[0].signedIn);
+      return { ok: r[0].ok && r[1].ok, aj: aj, signedIn: aj || !!r[1].signedIn, name: aj ? "AJ" : r[1].name || "", reset: aj ? 0 : r[1].reset || 0 };
+    });
   }
   function lockerState(fresh) {
     if (!lockerP || fresh) {
@@ -182,7 +196,10 @@
       name: String(b.name || ""),
       items: b.items.filter(function (it) { return it && typeof it.id === "string"; }).map(function (it) {
         return { id: it.id, title: String(it.title || "Untitled"), updated: Number(it.updated) || 0,
-          strokes: Number(it.strokes) || 0, bytes: Number(it.bytes) || 0, sent: Number(it.sent) || 0 };
+          strokes: Number(it.strokes) || 0, bytes: Number(it.bytes) || 0, sent: Number(it.sent) || 0,
+          // one login: where it sits ("" on the timeline, "scrap", "bin"), when its small picture was sent, and its shape
+          where: it.where === "scrap" || it.where === "bin" ? it.where : "", pic: Number(it.pic) || 0,
+          created: Number(it.created) || 0, w: Number(it.w) || 0, h: Number(it.h) || 0 };
       }),
       bytes: Number(b.bytes) || 0,
       max: { one: Number(b.max.one) || LOCKER_ONE, count: Number(b.max.count) || 0, total: Number(b.max.total) || 0 }
@@ -202,7 +219,46 @@
         var m = akRead(), a = m[doc.id];
         if (a && a.want) { a.sent = a.want; delete a.err; a.tries = 0; a.next = 0; a.at = Date.now(); akWrite(m); }
       }
+      // One login: its small picture follows, so a timeline on another device can show it without the drawing.
+      if (j.ok && ONE() && doc && typeof doc.id === "string") return lockerPic(doc.id).then(function (p) { return p && p.ok ? p : j; });
       return j;
+    });
+  }
+  // The small picture of a drawing on this device (the one its card already has), sent to sit beside it in the
+  // locker: a JPEG, 480 across and 128 KB at most. If there is none, or it will not go, nothing is lost.
+  function lockerPic(id) {
+    if (!QA.store) return Promise.resolve(null);
+    return QA.store.list(true).then(function (l) {
+      var m = null;
+      l.forEach(function (c) { if (c.id === id) m = c; });
+      if (!m || !/^data:image\/(png|jpeg|webp);/.test(m.thumb || "")) return null;
+      return new Promise(function (res, rej) { var im = new Image(); im.onload = function () { res(im); }; im.onerror = rej; im.src = m.thumb; })
+        .then(function (im) { return jpeg(im, 480, 131072); })
+        .then(function (b) { return b ? ask("locker-pic&id=" + encodeURIComponent(id), b, "image/jpeg").then(boxNorm) : null; });
+    }).catch(function () { return null; });
+  }
+  // Puts a drawing into this device's sketchbook, as it came. If the device has one under the same id already,
+  // that one is kept first as an "Older version", so nothing is lost. (As js/locker.js did, leg 3.)
+  function keepHere(d, had) {
+    var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h }), strokes = 0;
+    P.render(full.getContext("2d")); P.free();
+    var t = QA.el("canvas", { width: 360, height: Math.round(360 * d.h / d.w) });
+    t.getContext("2d").drawImage(full, 0, 0, t.width, t.height);
+    full.width = 0;
+    d.log.forEach(function (op) { if (op.k === "s") strokes++; });
+    var card = { id: d.id, title: String(d.title || ""), created: d.created, updated: d.updated, w: d.w, h: d.h,
+      strokes: strokes, thumb: t.toDataURL("image/jpeg", 0.82), finished: QA.finished.ids().indexOf(d.id) !== -1 };
+    return (had ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () { return QA.store.save(d, card); });
+  }
+  // One login: a drawing comes down from the signed-in sketchbook to this device when it is opened here.
+  function lockerBring(id) {
+    return ask("locker-get", { id: id }).then(function (r) {
+      var d = r && r.doc;
+      if (!r.ok || !QA.isDoc(d) || d.id !== id || d.kind || !d.log.length) { r.ok = false; return r; }
+      return QA.store.get(id).then(function (x) { return !!x; }, function () { return false; }).then(function (had) {
+        return keepHere(d, had).then(function () { return { ok: true, status: 200, doc: d }; },
+          function () { return { ok: false, status: 0, error: "device" }; });
+      });
     });
   }
 
@@ -258,6 +314,25 @@
       if (r.ok || r.gone) akSoon(1500);
     });
   }
+  // One login: the drawings on this device that are not in the sketchbook yet go up one at a time, by one tap
+  // on My timeline ("Save them to my sketchbook"). The same line as the studio's copies, so each is tried again.
+  function keepMany(ids) {
+    if (!akOn() || !Array.isArray(ids)) return 0;
+    var m = akRead(), t = Date.now(), n = 0;
+    ids.forEach(function (id) {
+      if (typeof id !== "string") return;
+      var a = m[id] || (m[id] = {});
+      a.want = t; a.next = 0; a.tries = 0; delete a.err; n++;
+    });
+    akWrite(m); akSoon(1000);
+    return n;
+  }
+  // How many copies are still on their way.
+  function akWaiting() {
+    var m = akRead(), n = 0, k;
+    for (k in m) if (m[k] && m[k].want && m[k].sent !== m[k].want && m[k].next !== -1) n++;
+    return n;
+  }
   // What happened to a drawing's copy, for "My timeline": null, or {ok} or {err, tries}.
   function akState(id) {
     var a = akRead()[id];
@@ -279,10 +354,15 @@
         var on = it.on || {};
         return { id: it.id, file: it.file, title: String(it.title || "Untitled"), day: String(it.day || ""),
           on: { timeline: on.timeline === true, feed: on.feed === true },
-          updated: Number(it.updated) || 0, up: Number(it.up) || 0, by: typeof it.by === "string" ? it.by : "" };
+          updated: Number(it.updated) || 0, up: Number(it.up) || 0, by: typeof it.by === "string" ? it.by : "",
+          line: typeof it.line === "string" ? it.line : (typeof it.by === "string" && it.by ? "community" : "main") };
       }),
-      max: { one: Number(max.one) || POST_ONE, count: Number(max.count) || 0 }
+      // the public timelines (the switch `lines`): Main and Community first, then any AJ made
+      lines: (Array.isArray(b.lines) ? b.lines : []).filter(function (l) { return l && typeof l.id === "string" && typeof l.name === "string"; })
+        .map(function (l) { return { id: l.id, name: l.name }; }),
+      max: { one: Number(max.one) || POST_ONE, count: Number(max.count) || 0, lines: Number(max.lines) || 10, name: Number(max.name) || 30 }
     };
+    if (!j.post.lines.length) j.post.lines = [{ id: "main", name: "Main timeline" }, { id: "community", name: "Community timeline" }];
     return j;
   }
   function postList() {
@@ -300,6 +380,8 @@
   }
   function postPut(doc, on, day) {
     var where = [], q = factsQ(doc);
+    // on can be the id of a public timeline (the switch `lines`), instead of the old two places
+    if (typeof on === "string") return sendDoc("post-put&line=" + encodeURIComponent(on) + (/^\d{4}-\d{2}-\d{2}$/.test(day || "") ? "&day=" + day : "") + q, doc, POST_ONE).then(postNorm);
     if (on && on.timeline) where.push("timeline");
     if (on && on.feed) where.push("feed");
     if (!where.length) return Promise.resolve({ ok: false, status: 400, error: "on" });
@@ -374,12 +456,14 @@
   }
 
   // ---------- the button in the header ----------
-  var button = null;
+  var button = null, lkBtn = null;
   function paintButton() {
     if (!button) return;
     state().then(function (s) {
       var on = s.ok && s.signedIn;
       button.classList.toggle("in", on);
+      // One login: AJ's button shows only while she is signed in, and then the plain Sign in button steps aside.
+      if (ONE()) { button.hidden = !on; if (lkBtn) lkBtn.hidden = on; }
       button.querySelector(".aj-word").textContent = on ? "Hi AJ" : QA.isOn("friends") ? "AJ" : "Sign in";
       button.setAttribute("aria-label", on ? "Signed in as AJ. Open your sign-in page" : "AJ, sign in");
     });
@@ -405,8 +489,9 @@
     var head = document.querySelector(".site-head .wrap");
     if (!head || head.querySelector(".lk-btn")) return;
     var word = QA.el("span", { class: "aj-word", text: "Sign in" });
-    var b = QA.el("a", { class: "aj-btn lk-btn", href: "locker.html", "aria-label": "Sign in to your sketchbook" }, [word]);
+    var b = lkBtn = QA.el("a", { class: "aj-btn lk-btn", href: "locker.html", "aria-label": "Sign in to your sketchbook" }, [word]);
     head.insertBefore(b, head.querySelector(".aj-btn") || head.querySelector("details.settings"));
+    if (ONE() && button && !button.hidden && button.classList.contains("in")) b.hidden = true;
     if (lockerRemembered()) lockerState().then(function (s) {
       if (!s.ok || !s.signedIn) return;
       word.textContent = s.name;
@@ -421,6 +506,7 @@
     hidden: hidden,
     published: published,
     state: state,
+    me: me,
     remembered: remembered,
     remember: remember,
     setup: function (pw) { return ask("setup", { password: pw }); },
@@ -439,6 +525,22 @@
       put: lockerPut,
       autoOn: akOn,
       autoState: akState,
+      // One login (the switch `onelogin`). mark: a drawing moves to "" (My timeline), "scrap" or "bin"; the server
+      // takes it off every public timeline when it leaves My timeline. bring: it comes down to this device.
+      mark: function (id, where) { return ask("locker-mark", { id: id, where: where }).then(boxNorm).then(function (j) { return j.ok ? friendNorm(j) : j; }); },
+      bring: lockerBring,
+      keepHere: keepHere,
+      keepMany: keepMany,
+      waiting: akWaiting,
+      thumbUrl: function (id, pic) { return API + "?a=locker-thumb&id=" + encodeURIComponent(id) + "&v=" + (Number(pic) || 0); },
+      seen: function () { return ask("locker-seen"); },
+      // AJ's sign-in only (the switch `names`): the sketchbook logins by name, and a new password for one.
+      names: function () {
+        return fetch(API + "?a=locker-names", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+          return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return j; });
+        }, function () { return { status: 0 }; });
+      },
+      reset: function (name, pw) { return ask("locker-reset", { name: name, password: pw }); },
       // Leg 3: one drawing back from this sketchbook's own locker. The answer carries it as `doc`.
       get: function (id) { return ask("locker-get", { id: id }); },
       take: function (id) { return ask("locker-take", { id: id }).then(boxNorm); },
@@ -460,6 +562,13 @@
       publish: postPublish,
       mark: function (id, timeline, feed) { return ask("post-mark", { id: id, timeline: !!timeline, feed: !!feed }).then(postNorm); },
       take: function (id) { return ask("post-take", { id: id }).then(postNorm); },
+      // The public timelines (the switch `lines`), AJ's sign-in only: move a drawing, change its name and day as
+      // the lists show them, and make, name or drop a timeline.
+      line: function (id, line) { return ask("post-line", { id: id, line: line }).then(postNorm); },
+      facts: function (id, title, day) { return ask("post-facts", { id: id, title: title, day: day }).then(postNorm); },
+      lineMake: function (name) { return ask("line-make", { name: name }).then(postNorm); },
+      lineName: function (id, name) { return ask("line-name", { id: id, name: name }).then(postNorm); },
+      lineDrop: function (id) { return ask("line-drop", { id: id }).then(postNorm); },
       pics: postPics   // a friend's drawing AJ said yes to gets its pictures this way (js/timeline.js only)
     },
     sizeOf: sizeOf,    // a drawing measured as the server measures it (js/slim.js, js/studio.js)
@@ -469,7 +578,7 @@
       ask: function (doc) { return sendDoc("friend-ask" + factsQ(doc), doc, POST_ONE).then(friendNorm); },
       take: function (id) { return ask("friend-take", { id: id }).then(friendNorm); },
       get: function (key) { return ask("friend-get", { key: key }); },
-      yes: function (key) { return ask("friend-yes", { key: key }).then(friendNorm); },
+      yes: function (key, line) { return ask("friend-yes", line ? { key: key, line: line } : { key: key }).then(friendNorm); },
       no: function (key) { return ask("friend-no", { key: key }).then(friendNorm); }
     }
   };

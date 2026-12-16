@@ -13,6 +13,16 @@
 
   QA.mountSettings($("settingsBox"));
 
+  // One login (16 Dec 2026, the switch `onelogin`): this is the sign-in page for everybody. The name AJ is AJ's
+  // own sign-in; any other name is a sketchbook login. Signed in, drawings are saved to the server by themselves
+  // and open on any device, so the locker's list and its buttons below are retired (kept for the switch off).
+  var ONE = QA.isOn("onelogin") && QA.isOn("lockerkeep"), asAJ = false;
+  if (ONE) {
+    $("inTitle").textContent = "Sign in";
+    $("inLead").textContent = "Type your name and your password. AJ: your name is AJ.";
+    $("inNameWord").textContent = "Name";
+    document.title = "Sign in \u00b7 QriousArt";
+  }
   var PANES = ["paneWait", "paneIn", "paneJoin", "paneDone", "paneOff"];
   function show(name) {
     PANES.forEach(function (p) { $(p).hidden = p !== name; });
@@ -56,12 +66,24 @@
   $("paneIn").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var name = tidy($("inName").value), pw = $("inPw").value, form = this;
-    if (!name) { say("inMsg", "Type your sketchbook name first."); $("inName").focus(); return; }
+    if (!name) { say("inMsg", ONE ? "Type your name first." : "Type your sketchbook name first."); $("inName").focus(); return; }
     if (!pw) { say("inMsg", "Type your password first."); $("inPw").focus(); return; }
     say("inMsg", "Checking."); busy(form, true);
+    if (ONE && name.toLowerCase() === "aj") {   // AJ's own sign-in, with AJ's own password
+      QA.aj.signIn(pw).then(function (r) {
+        busy(form, false);
+        if (r.ok) { $("inPw").value = ""; say("inMsg", ""); done("AJ", true, true); return; }
+        $("inPw").select();
+        if (r.error === "wrong") say("inMsg", "That name and password don't go together. " + tries(r.left) + " before a short pause.");
+        else if (r.error === "paused") say("inMsg", "Lots of tries, so the login is having a rest. Try again in " + minutes(r.wait || 900) + ".");
+        else if (r.error === "not-ready") say("inMsg", "AJ's password hasn't been chosen yet. That is done once, on AJ's own page: qriousart.com/signin.html");
+        else say("inMsg", trouble(r));
+      });
+      return;
+    }
     QA.aj.locker.signIn(name, pw).then(function (r) {
       busy(form, false);
-      if (r.ok) { $("inPw").value = ""; say("inMsg", ""); done(r.locker.name, true); return; }
+      if (r.ok) { $("inPw").value = ""; say("inMsg", ""); done(r.locker.name, true, false, r.locker.reset); return; }
       $("inPw").select();
       if (r.error === "wrong") {
         say("inMsg", "That name and password don't go together. " + tries(r.left) + " before a short pause.");
@@ -115,12 +137,24 @@
   });
 
   // ---------- signed in ----------
-  function done(name, fresh) {
+  function done(name, fresh, aj, reset) {
+    asAJ = !!aj;
     $("doneHi").textContent = "Hi " + name;
     show("paneDone");
     if (fresh) cheer();
     var keep = QA.isOn("lockerkeep");
     $("keepOff").hidden = keep; $("keepOn").hidden = !keep; $("mineLink").hidden = !keep || !QA.isOn("paper");
+    if (ONE) {
+      $("keepOn").hidden = true; $("oneOn").hidden = false; $("ajLink").hidden = !asAJ;
+      $("doneLead").textContent = "You're signed in on this device.";
+      $("oneWho").textContent = asAJ
+        ? "Only you can see your timeline. On it, you choose which drawings everyone can see, and on which public timeline."
+        : "Only you can see your timeline. To show a drawing to everyone, press Ask AJ to show this on it: AJ decides.";
+      // AJ set a new password for this sketchbook: its owner is told, until they press OK.
+      $("resetNote").hidden = !reset;
+      if (reset) $("resetWords").textContent = "AJ set a new password for this sketchbook on " + QA.fmtDate(reset * 1000) + ". If you didn't ask her to, tell her.";
+      return;
+    }
     $("backOff").hidden = BACK; $("backOn").hidden = !BACK;
     if (keep) { $("boxCount").textContent = ""; $("boxList").textContent = ""; QA.aj.locker.box().then(showBox); }
   }
@@ -228,10 +262,11 @@
 
   $("outBtn").addEventListener("click", function () {
     var b = this; b.disabled = true;
-    QA.aj.locker.signOut().then(function (r) {
+    (asAJ ? QA.aj.signOut() : QA.aj.locker.signOut()).then(function (r) {
       b.disabled = false;
       if (!r.ok) { QA.toast("That didn't work. Try again in a moment."); return; }
       QA.toast("Signed out. See you soon.");
+      if (asAJ) { asAJ = false; start(); return; }
       offer(!!(r.locker && r.locker.open));
       show("paneIn");
     });
@@ -240,13 +275,18 @@
   // ---------- where to start ----------
   function start() {
     show("paneWait");
-    QA.aj.locker.state(true).then(function (s) {
+    Promise.all([QA.aj.locker.state(true), ONE ? QA.aj.state(true) : null]).then(function (r) {
+      var s = r[0], aj = !!(r[1] && r[1].ok && r[1].signedIn);
       if (!s.ok) { show("paneOff"); return; }
       offer(s.open);
-      if (s.signedIn) { done(s.name, false); return; }
+      if (aj) { done("AJ", false, true); return; }
+      if (s.signedIn) { done(s.name, false, false, s.reset); return; }
       show("paneIn");
     });
   }
   $("againBtn").addEventListener("click", start);
+  $("resetSeen").addEventListener("click", function () {
+    QA.aj.locker.seen().then(function (r) { if (r.ok) $("resetNote").hidden = true; else QA.toast("That didn't work. Try again in a moment."); });
+  });
   start();
 })();
