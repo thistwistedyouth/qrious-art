@@ -175,9 +175,11 @@
     return dbp;
   }
   function tx(names, mode, fn) {
-    return open().then(function (db) {
+    // A dropped connection is opened afresh and the question asked once more (js/core.js, the switch `calm`).
+    return window.QA.idbAgain(open, function () { dbp = null; }, function (db, gone) {
       return new Promise(function (res, rej) {
-        var t = db.transaction(names, mode), out;
+        var t, out;
+        try { t = db.transaction(names, mode); } catch (e) { gone(); rej(e); return; }
         t.oncomplete = function () { res(out); };
         t.onerror = t.onabort = function () { rej(t.error); };
         out = fn(t);

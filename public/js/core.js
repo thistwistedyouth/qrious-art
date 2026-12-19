@@ -83,7 +83,8 @@
     keeptool: true, // the studio: picking a colour while on the rubber or a blend tool goes back to the last colour tool used, not always the pencil (19 Dec 2026)
     gentle: true,   // the studio: a drawing that must be drawn again opens in short turns with a note, never frozen; layer pictures are kept one at a time (19 Dec 2026)
     minefirst: true, // the timeline page opens on My timeline on a device signed in to a sketchbook (19 Dec 2026)
-    layernames: true // the studio: a layer can be given a name, kept in the drawing as names:{id: text} (19 Dec 2026)
+    layernames: true, // the studio: a layer can be given a name, kept in the drawing as names:{id: text} (19 Dec 2026)
+    calm: true // My timeline stays still: the list is no longer rebuilt every 5 seconds while a copy waits, its buttons say what they are doing and never stay stuck, and a dropped device store is opened afresh (19 Dec 2026)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 
@@ -340,6 +341,24 @@
   };
 
   // ---------- drawings saved on this device (IndexedDB) ----------
+  // A store on this device is opened once and kept. Safari on an iPad can drop that connection when the page
+  // has been left in the background, and every question after that failed until the page was loaded again.
+  // Since 19 Dec 2026 (the switch `calm`): a question that finds the connection dropped opens the store afresh
+  // and is asked once more. open() gives the store, forget() lets the kept one go, and ask(db, gone) answers a
+  // promise, calling gone() first if the store would not take the question at all.
+  QA.idbAgain = function (open, forget, ask) {
+    function go(last) {
+      var lost = false;
+      return open().then(function (db) {
+        return ask(db, function () { lost = true; });
+      }, function (e) { lost = true; throw e; }).catch(function (e) {
+        if (last || !lost || !QA.isOn("calm")) throw e;
+        forget();
+        return go(true);
+      });
+    }
+    return go(false);
+  };
   var dbp = null;
   function open() {
     if (dbp) return dbp;
@@ -357,9 +376,10 @@
     return dbp;
   }
   function tx(names, mode, fn) {
-    return open().then(function (db) {
+    return QA.idbAgain(open, function () { dbp = null; }, function (db, gone) {
       return new Promise(function (res, rej) {
-        var t = db.transaction(names, mode), out;
+        var t, out;
+        try { t = db.transaction(names, mode); } catch (e) { gone(); rej(e); return; }
         t.oncomplete = function () { res(out); };
         t.onerror = t.onabort = function () { rej(t.error); };
         out = fn(t);
@@ -444,9 +464,10 @@
     return binDb;
   }
   function binTx(mode, fn) {
-    return binOpen().then(function (db) {
+    return QA.idbAgain(binOpen, function () { binDb = null; }, function (db, gone) {
       return new Promise(function (res, rej) {
-        var t = db.transaction("items", mode), out;
+        var t, out;
+        try { t = db.transaction("items", mode); } catch (e) { gone(); rej(e); return; }
         t.oncomplete = function () { res(out); };
         t.onerror = t.onabort = function () { rej(t.error); };
         out = fn(t.objectStore("items"));
@@ -505,7 +526,7 @@
   // inside the drawing, so the drawing file is as it always was. One line per drawing (its first level):
   // {id, n: steps in the log, sig, w, h, layers: [{id, n, blob}], snaps: [{id, n, blob}]}. Nothing is sent anywhere.
   var lpp = null;
-  function lpTx(mode, fn) {
+  function lpOpen() {
     if (!lpp) lpp = new Promise(function (res, rej) {
       var rq;
       try { rq = indexedDB.open(QA.bookKey("qriousart-layers"), 1); } catch (e) { rej(e); return; }
@@ -513,9 +534,14 @@
       rq.onsuccess = function () { res(rq.result); };
       rq.onerror = function () { rej(rq.error); };
     });
-    return lpp.then(function (db) {
+    return lpp;
+  }
+  function lpTx(mode, fn) {
+    return QA.idbAgain(lpOpen, function () { lpp = null; }, function (db, gone) {
       return new Promise(function (res, rej) {
-        var t = db.transaction("levels", mode), r = fn(t.objectStore("levels"));
+        var t, r;
+        try { t = db.transaction("levels", mode); } catch (e) { gone(); rej(e); return; }
+        r = fn(t.objectStore("levels"));
         t.oncomplete = function () { res(r && r.result); };
         t.onerror = t.onabort = function () { rej(t.error); };
       });

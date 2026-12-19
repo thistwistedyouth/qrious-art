@@ -280,25 +280,64 @@
   }
   // Puts a drawing into this device's sketchbook, as it came. If the device has one under the same id already,
   // that one is kept first as an "Older version", so nothing is lost. (As js/locker.js did, leg 3.)
-  function keepHere(d, had) {
-    var P = QA.renderFinal(d), full = QA.el("canvas", { width: d.w, height: d.h }), strokes = 0;
-    P.render(full.getContext("2d")); P.free();
-    var t = QA.el("canvas", { width: 360, height: Math.round(360 * d.h / d.w) });
-    t.getContext("2d").drawImage(full, 0, 0, t.width, t.height);
-    full.width = 0;
+  // Its card needs a small picture. Until 19 Dec 2026 the whole drawing was drawn again for it in one go, which
+  // froze the page for as long as that took (most of a minute for a big watercolour on an iPad). Now (the switch
+  // `calm`): pic, the small picture the server already holds, is used when it is as new as the drawing; without
+  // one the drawing is drawn a few strokes at a time, so the page stays awake.
+  function keepHere(d, had, pic) {
+    var strokes = 0, calm = QA.isOn("calm");
     d.log.forEach(function (op) { if (op.k === "s") strokes++; });
-    var card = { id: d.id, title: String(d.title || ""), created: d.created, updated: d.updated, w: d.w, h: d.h,
-      strokes: strokes, thumb: t.toDataURL("image/jpeg", 0.82), finished: QA.finished.ids().indexOf(d.id) !== -1 };
-    if (ONE() && whoKey() !== "-") ownSet(d.id, whoKey());
-    return (had ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () { return QA.store.save(d, card); });
+    function small(P) {
+      var full = QA.el("canvas", { width: d.w, height: d.h });
+      P.render(full.getContext("2d")); P.free();
+      var t = QA.el("canvas", { width: 360, height: Math.round(360 * d.h / d.w) });
+      t.getContext("2d").drawImage(full, 0, 0, t.width, t.height);
+      full.width = 0;
+      return t.toDataURL("image/jpeg", 0.82);
+    }
+    function inTurns() {
+      return new Promise(function (res, rej) {
+        var P = new QA.Painting(d), i = 0;
+        (function turn() {
+          var t0 = Date.now();
+          try { while (i < d.log.length && Date.now() - t0 < 40) P.apply(d.log[i++]); } catch (e) { rej(e); return; }
+          if (i < d.log.length) setTimeout(turn, 0); else res(small(P));
+        })();
+      });
+    }
+    var thumb = calm && pic ? Promise.resolve(pic) : calm && QA.Painting ? inTurns() : Promise.resolve().then(function () { return small(QA.renderFinal(d)); });
+    return thumb.then(function (url) {
+      var card = { id: d.id, title: String(d.title || ""), created: d.created, updated: d.updated, w: d.w, h: d.h,
+        strokes: strokes, thumb: url, finished: QA.finished.ids().indexOf(d.id) !== -1 };
+      if (ONE() && whoKey() !== "-") ownSet(d.id, whoKey());
+      return (had ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () { return QA.store.save(d, card); });
+    });
+  }
+  // The small picture the server holds of a drawing in this sketchbook's own locker, as the card keeps it: the
+  // same address the timeline already shows it from, so it is usually to hand. "" if it will not come.
+  function lockerSmall(id, pic) {
+    if (!QA.isOn("calm") || !pic || !window.FileReader) return Promise.resolve("");
+    return fetch(API + "?a=locker-thumb&id=" + encodeURIComponent(id) + "&v=" + (Number(pic) || 0), { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok || !/^image\/jpeg/.test(r.headers.get("Content-Type") || "")) return "";
+      return r.blob().then(function (b) {
+        if (!b || !b.size || b.size > 200000) return "";
+        return new Promise(function (res) {
+          var fr = new FileReader();
+          fr.onload = function () { res(/^data:image\/jpeg;base64,/.test(fr.result || "") ? fr.result : ""); };
+          fr.onerror = function () { res(""); };
+          fr.readAsDataURL(b);
+        });
+      });
+    }).catch(function () { return ""; });
   }
   // One login: a drawing comes down from the signed-in sketchbook to this device when it is opened here.
-  function lockerBring(id) {
+  // pic: when the server's small picture of it was sent, if that picture is as new as the drawing (or 0).
+  function lockerBring(id, pic) {
     return ask("locker-get", { id: id }).then(function (r) {
       var d = r && r.doc;
       if (!r.ok || !QA.isDoc(d) || d.id !== id || d.kind || !d.log.length) { r.ok = false; return r; }
       return QA.store.get(id).then(function (x) { return !!x; }, function () { return false; }).then(function (had) {
-        return keepHere(d, had).then(function () { return { ok: true, status: 200, doc: d }; },
+        return lockerSmall(id, pic).then(function (url) { return keepHere(d, had, url); }).then(function () { return { ok: true, status: 200, doc: d }; },
           function () { return { ok: false, status: 0, error: "device" }; });
       });
     });
@@ -310,7 +349,7 @@
   // fails is tried again later by itself (1, 5, 15, then 60 minutes on), and "My timeline" says in words why.
   // Studio drawings only, in the first sketchbook only, never an older version. Kept in qa-autokeep:
   // {id: {want, sent, err, tries, next}}, nothing else.
-  var AK = "qa-autokeep", akTimer = 0, akFirst = 0, akBusy = false, AK_WAIT = [60e3, 300e3, 900e3, 3600e3];
+  var AK = "qa-autokeep", akTimer = 0, akFirst = 0, akBusy = false, akNow = "", AK_WAIT = [60e3, 300e3, 900e3, 3600e3];
   function akOn() { return QA.isOn("lockerkeep") && QA.isOn("lockerauto") && !(QA.book && QA.book()) && lockerRemembered(); }
   function akRead() { try { var m = JSON.parse(localStorage.getItem(AK)); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } }
   function akWrite(m) { try { localStorage.setItem(AK, JSON.stringify(m)); } catch (e) {} }
@@ -334,14 +373,15 @@
     })[0];
     akFirst = 0;
     if (!id) return;
-    akBusy = true;
+    akBusy = true; akNow = id;
     QA.store.get(id).then(function (doc) {
       // Gone from the device, an older version, or nothing drawn yet: nothing to copy.
       if (!QA.isDoc(doc) || doc.snapOf || !doc.log.some(function (o) { return o.k === "s"; })) return { gone: true };
       return lockerPut(doc);
     }, function () { return { gone: true }; }).then(function (r) {
       var m2 = akRead(), a = m2[id];
-      if (!a) return;
+      akNow = "";
+      if (!a) { akBusy = false; akSoon(1500); return; }   // it was let go meanwhile (akDrop): on to the next
       if (r.gone) delete m2[id];
       else if (r.ok) { a.sent = a.want; delete a.err; a.tries = 0; a.at = Date.now(); }
       else {
@@ -368,6 +408,15 @@
     });
     akWrite(m); akSoon(1000);
     return n;
+  }
+  // The drawing whose copy is going up at this moment, or "". And akDrop: a copy still waiting its turn is let
+  // go, because its drawing has been moved to the recycle bin on this device (My timeline's Delete, the switch
+  // `calm`): before, a copy already on its way brought the deleted drawing back. Neither sends anything.
+  function akGoing() { return akNow; }
+  function akDrop(id) {
+    var m = akRead();
+    if (typeof id !== "string" || !m[id] || akNow === id) return;
+    delete m[id]; akWrite(m);
   }
   // How many copies are still on their way.
   function akWaiting() {
@@ -637,6 +686,7 @@
       keepHere: keepHere,
       keepMany: keepMany,
       waiting: akWaiting,
+      going: akGoing, drop: akDrop,
       thumbUrl: function (id, pic) { return API + "?a=locker-thumb&id=" + encodeURIComponent(id) + "&v=" + (Number(pic) || 0); },
       seen: function () { return ask("locker-seen"); },
       // AJ's sign-in only (the switch `names`): the sketchbook logins by name, and a new password for one.

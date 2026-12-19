@@ -188,7 +188,10 @@
   // The drawing behind a card, on this device: brought down first if the server's is the only one, or the newer one.
   function need(e) {
     if (!e || !(e.remote || e.newer) || !LK) return Promise.resolve(true);
-    return LK.bring(e.local).then(function (r) {
+    // (the switch `calm`) Its card on this device takes the small picture the server already holds, when that
+    // is as new as the drawing, so the whole drawing is not drawn again just for its card (js/aj.js).
+    var k = CALM ? inBox[e.local] : null;
+    return LK.bring(e.local, k && k.pic && k.pic >= k.sent ? k.pic : 0).then(function (r) {
       if (r.ok) { e.remote = e.newer = false; return true; }
       QA.toast(r.status === 401 ? "You've been signed out. Sign in again with the Sign in button at the top."
         : r.status === 404 ? "That drawing is no longer saved on the server."
@@ -199,7 +202,7 @@
     });
   }
   function getDoc(e) {
-    return need(e).then(function (ok) { if (!ok) throw new Error("none"); return QA.store.get(e.local); });
+    return need(e).then(function (ok) { if (!ok) throw new Error("told"); return QA.store.get(e.local); });   // "told": need() has said why
   }
   // A link that opens a card's drawing (its replay): the drawing is brought down first if it needs to be.
   function bringFirst(a, e) {
@@ -317,6 +320,7 @@
       shownNow.forEach(function (e) { here[keyOf(e)] = true; });
       Object.keys(ticked).forEach(function (k) { if (!here[k]) delete ticked[k]; });
     }
+    lastEntries = entries; shownSig = sigNow();
     saveBar(entries);
     if (BK) BK.paint(entries);
     if (FR && ajIn && who === "mine" && !picking && place === "") friendsBox(list);
@@ -485,6 +489,83 @@
     });
   });
 
+  // ---------- buttons that stay honest, a list that stays still (19 Dec 2026, the switch `calm`) ----------
+  // Clive: "when we go to delete something it does not always seem to delete it. It just highlights the button
+  // and sits there ... This can be the same for duplicate". What was found, each tried in a test browser:
+  // while a copy was waiting to go to the server the whole list was rebuilt every 5 seconds, which swallowed a
+  // tap that landed just then and wiped a "Really?" before its second tap; a button at work said nothing and,
+  // if its job failed in an unforeseen way, stayed greyed for good; and a drawing brought down from the server
+  // was drawn again in one go, freezing the page (js/aj.js).
+  // work(): a button at work says so in its own words, cannot be pressed twice, and never stays stuck. If its
+  // job fails it says so and can be pressed again; if the site has not answered in a long while it stops
+  // waiting, says so, and the list is read afresh (the job may still finish, and then says so itself).
+  var CALM = QA.isOn("calm");
+  function work(b, words, job, limit, slowWords) {
+    var was = b.textContent, done = false, note = 0, stop = 0, p;
+    b.disabled = true;
+    if (CALM) { b.textContent = words; b.setAttribute("data-hold", "1"); }
+    function free() {
+      done = true; clearTimeout(note); clearTimeout(stop);
+      b.disabled = false; b.removeAttribute("data-hold"); b.textContent = was;
+    }
+    if (CALM) {
+      note = setTimeout(function () { if (!done) QA.toast(slowWords || "Still working. The site is slow to answer."); }, 8000);
+      stop = setTimeout(function () {
+        if (done) return;
+        free();
+        QA.toast("The site hasn't answered. Check the internet. It may still have worked: look again in a moment.");
+        refresh();
+      }, limit || 45000);
+    }
+    try { p = Promise.resolve(job()); } catch (err) { p = Promise.reject(err); }
+    return p.then(function (v) {
+      if (done) return v;
+      // true: the job worked and the list is being read afresh, so the button stays as it is until the list
+      // is rebuilt (15 seconds at most), and cannot be pressed a second time meanwhile.
+      if (v === true && CALM) { done = true; clearTimeout(note); clearTimeout(stop); setTimeout(function () { if (b.isConnected) free(); }, 15000); return v; }
+      free();
+      return v;
+    }, function () {
+      if (done) return;
+      free();
+      QA.toast("That didn't work. Try again in a moment.");
+    });
+  }
+  // The list is not rebuilt in the background while a finger is down, a button is at work or one is asking
+  // "Really?": a rebuild replaces every button, so the tap would land on nothing. Never for more than a minute.
+  var fingers = 0, fingerAt = 0, heldAt = 0, quietT = 0;
+  document.addEventListener("pointerdown", function () { fingers++; fingerAt = Date.now(); }, true);
+  ["pointerup", "pointercancel"].forEach(function (n) { document.addEventListener(n, function () { fingers = Math.max(0, fingers - 1); }, true); });
+  function holding() {
+    if (fingers > 0 && Date.now() - fingerAt < 8000) return true;
+    return !!$("timeline").querySelector("[data-hold], .btn.danger, button:disabled, select:disabled");
+  }
+  function quietRefresh() {
+    clearTimeout(quietT);
+    if (who !== "mine" || inBin) { heldAt = 0; return; }
+    if (holding() && Date.now() - (heldAt || (heldAt = Date.now())) < 60000) { quietT = setTimeout(quietRefresh, 1000); return; }
+    heldAt = 0;
+    refresh();
+  }
+  // What the list shows that can change behind it: what the server holds, and how each waiting copy is doing.
+  var shownSig = "", lastEntries = [];
+  function sigNow() {
+    var a = box ? box.items.map(function (it) { return [it.id, it.updated, it.where, it.pic, it.sent, it.title].join(","); }).join(";") : "-";
+    var w = LK && LK.waiting ? LK.waiting() : 0, st = "";
+    if (LK && LK.autoState) lastEntries.forEach(function (e) { if (e.kind === "studio" && e.local && !e.snap) { var x = LK.autoState(e.local); if (x) st += e.local + (x.ok ? "+" : "-" + x.err + x.tries) + ";"; } });
+    return a + "|" + w + "|" + st;
+  }
+  // A copy of this drawing is going up at this very moment: wait for it to land (a minute at most).
+  function copyLanded(id) {
+    return new Promise(function (res) {
+      var t0 = Date.now();
+      (function look() {
+        if (!LK || !LK.going || LK.going() !== id || Date.now() - t0 > 60000) { res(); return; }
+        setTimeout(look, 300);
+      })();
+    });
+  }
+
   // ---------- Duplicate: a second copy of a piece on this device ----------
   function copyName(t) { return (String(t || "Untitled").slice(0, 100) + " (copy)"); }
   function duplicate(e) {
@@ -512,9 +593,11 @@
   function dupBtn(e) {
     var b = QA.el("button", { class: "btn small", type: "button", text: "Duplicate" });
     b.addEventListener("click", function () {
-      b.disabled = true;
-      duplicate(e).then(function () { QA.toast("A copy is on this device, called \"" + copyName(e.title) + "\"."); refresh(); },
-        function () { b.disabled = false; QA.toast("The copy couldn't be made. Make some room on this device and try again."); });
+      // A drawing that is only on the server (or newer there) comes down first, which can take a while.
+      work(b, e.remote || e.newer ? "Bringing it here" : "Making a copy", function () {
+        return duplicate(e).then(function () { QA.toast("A copy is on this device, called \"" + copyName(e.title) + "\"."); refresh(); return true; },
+          function (err) { if (!(CALM && err && err.message === "told")) QA.toast("The copy couldn't be made. Make some room on this device and try again."); });
+      }, 180000, e.remote || e.newer ? "Still bringing it here. A big drawing takes a while." : "");
     });
     return b;
   }
@@ -548,8 +631,19 @@
     return "That didn't work (the site answered " + r.status + "). Try again in a moment.";
   }
   // Moves a piece to "" (My timeline), "scrap" (My scrapbook) or "bin". True if it moved.
-  function moveTo(e, where, quiet) {
+  function moveTo(e, where, quiet, waited) {
     var kept = e.kind === "studio" && !e.snap && LK ? inBox[e.local] : null;
+    // (the switch `calm`) Not in the sketchbook on the server yet, but its copy is going up at this very moment:
+    // the move waits for the copy to land and is then made on the server. Before, the drawing went to the bin
+    // on this device, its copy landed a moment later, and it was back on My timeline.
+    if (CALM && !kept && where && !waited && box && LK && LK.going && e.kind === "studio" && !e.snap && LK.going() === e.local) {
+      return copyLanded(e.local).then(function () { return LK.box(); }).then(function (r) {
+        if (r.ok) setBox(r.box);
+        return moveTo(e, where, quiet, true);
+      });
+    }
+    // A copy still waiting its turn is let go: the drawing is on its way to the bin on this device.
+    if (CALM && !kept && where === "bin" && LK && LK.drop && e.kind === "studio" && !e.snap) LK.drop(e.local);
     if (kept) {
       // In the sketchbook on the server: the server moves it, and takes it off every public timeline itself.
       return LK.mark(e.local, where).then(function (r) {
@@ -570,8 +664,9 @@
   function moveBtn(e, where, word, good) {
     var warn = where ? pubWord(e) : "";
     function go(b) {
-      b.disabled = true;
-      moveTo(e, where).then(function (ok) { if (ok) QA.toast(good + (warn ? " Nobody else can see it now." : "")); refresh(); });
+      work(b, where === "bin" ? "Moving it to the bin" : where === "scrap" ? "Moving it to my scrapbook" : "Moving it back", function () {
+        return moveTo(e, where).then(function (ok) { if (ok) QA.toast(good + (warn ? " Nobody else can see it now." : "")); refresh(); return true; });
+      });
     }
     if (warn) return twice(word, warn, go);
     var b = QA.el("button", { class: "btn small", type: "button", text: word });
@@ -599,7 +694,15 @@
       clearTimeout(saveTimer);
       saveTimer = setTimeout(function () {
         if (!LK || !box) return;
-        LK.box().then(function (r) { if (r.ok) setBox(r.box); if (who === "mine" && !inBin) refresh(); });
+        LK.box().then(function (r) {
+          if (!CALM) { if (r.ok) setBox(r.box); if (who === "mine" && !inBin) refresh(); return; }
+          // (the switch `calm`) The list is rebuilt only when something it shows has changed, and not under a
+          // finger or a button at work. Before, it was rebuilt every 5 seconds for as long as a copy waited.
+          if (r.ok) setBox(r.box);
+          if (who !== "mine" || inBin) return;
+          if (sigNow() !== shownSig) { quietRefresh(); return; }
+          saveBar(lastEntries);   // nothing has changed: the bar's words and this timer carry on
+        });
       }, 5000);
     }
   }
@@ -807,6 +910,7 @@
     opening = true;
     if (e.remote || e.newer) {   // one login: the server's copy comes down first (what was here is kept as an older version)
       if (b) { b.disabled = true; b.textContent = "Bringing it here"; }
+      else if (CALM) QA.toast("Bringing it here from the server.");   // a tap on the picture has no button to say so
       need(e).then(function (ok) {
         opening = false;
         if (ok) { e.remote = false; e.newer = false; goEdit(e, b); return; }   // and then the old one is kept, as for any Edit

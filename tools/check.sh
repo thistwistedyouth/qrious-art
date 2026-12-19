@@ -383,6 +383,20 @@ grep -q '^    ghostfade: true,' public/js/core.js && grep -q '^    heroslow: tru
   && ok "The ghost's strength has a slider that can never hide it altogether, and the front page draws 40% slower." \
   || say "The ghost slider (public/studio.html, 10 to 100, switch ghostfade) or the front page's slower drawing (public/js/home.js, switch heroslow) has changed."
 
+# My timeline stays still (19 Dec 2026, Clive: "when we go to delete something it does not always seem to delete it.
+# It just highlights the button and sits there"). The list is rebuilt in the background only when something it shows
+# has changed, never under a finger or a button at work; Delete, Move and Duplicate go through work(), which says
+# what it is doing and cannot stay stuck; and a drawing brought down from the server is not drawn again in one go.
+grep -q '^    calm: true' public/js/core.js \
+  && grep -q 'if (sigNow() !== shownSig) { quietRefresh(); return; }' public/js/timeline.js \
+  && [ "$(grep -c '      work(b, ' public/js/timeline.js)" = "2" ] \
+  && grep -q 'return !!\$("timeline").querySelector("\[data-hold\], .btn.danger, button:disabled, select:disabled");' public/js/timeline.js \
+  && grep -q 'var thumb = calm && pic ? Promise.resolve(pic) : calm && QA.Painting ? inTurns()' public/js/aj.js \
+  && grep -q 'going: akGoing, drop: akDrop,' public/js/aj.js \
+  && [ "$(grep -c 'QA.idbAgain(' public/js/core.js public/js/paper.js | awk -F: '{s+=$2} END {print s}')" = "4" ] \
+  && ok "My timeline stays still: no rebuild every 5 seconds, buttons that say what they are doing and never stay stuck, a drawing brought down without freezing the page (switch calm)." \
+  || say "My timeline's steadiness has changed (public/js/timeline.js: work, holding, sigNow; public/js/aj.js: keepHere, akGoing, akDrop; public/js/core.js: QA.idbAgain; the switch calm)."
+
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both
 # kinds of replay, a jump along the bar is drawn in short turns, and the end card sits in the controls, not on the picture.

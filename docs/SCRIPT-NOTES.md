@@ -6,6 +6,12 @@ script, but never this file. Each script's top comment points here. Nothing was 
 
 ## js/aj.js
 
+Added 19 Dec 2026 (the switch `calm`): `keepHere(d, had, pic)` no longer draws the whole drawing in one go for its
+card. `lockerBring(id, pic)` fetches the small picture the server already holds (`lockerSmall`, the question
+`locker-thumb`, the same address the timeline shows it from) when the timeline says it is as new as the drawing;
+without one the drawing is drawn in 40 ms turns. `akGoing()` names the drawing whose copy is going up now and
+`akDrop(id)` lets a waiting copy go (My timeline's Delete uses both). Neither sends anything.
+
 For a sketchbook login (the locker, further down): signing up with the invite word, signing in and out.
 Leg 2 (8 Dec 2026, behind the switch `lockerkeep`): a signed-in sketchbook can put a copy of a studio drawing
 in its locker, see what is there and take one out. A drawing is sent only by QA.aj.locker.put, and only
@@ -45,6 +51,16 @@ checked on the server.
 - A DEVICE TWO PEOPLE USE: `qa-who` (the sketchbook this device last signed in to, "-" after Sign out) and `qa-owner` (which sketchbook each drawing was saved to or brought from), both in this browser only. `lockerPut` refuses a drawing that belongs to another sketchbook; `QA.store.list` in `js/core.js` leaves those out on every page.
 
 ## js/timeline.js
+
+Added 19 Dec 2026, My timeline stays still (the switch `calm`). `work(b, words, job, limit, slowWords)` runs a
+button's job: its words show on the button, it cannot be pressed twice, a failure frees it with a note, and after
+`limit` (45 seconds, 3 minutes for Duplicate) it stops waiting and reads the list afresh. Delete, Move and Duplicate
+use it. `holding()` is true while a finger is down, a button is at work or one asks "Really?"; `quietRefresh()` is
+the only rebuild the background may ask for and waits while `holding()` (a minute at most). The save bar's 5 second
+timer rebuilds only when `sigNow()` (what the server holds, how each waiting copy is doing) differs from `shownSig`.
+`moveTo` waits (`copyLanded`) for a copy of the same drawing that is going up at that moment and then moves it on the
+server; a copy still waiting its turn is let go (`LK.drop`). `need` hands `LK.bring` the time of the server's small
+picture when it is as new as the drawing, so the card takes that picture instead of the drawing being drawn again.
 
 Added 16 Dec 2026, one login (the switches `onelogin`, `lines`, `backup`): a tab for each public timeline, then
 My timeline and My scrapbook. Signed in, My timeline also lists what is in the sketchbook on the server and not on
