@@ -80,7 +80,10 @@
     invites: true,  // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)
     fingers: true,  // the studio on a touch screen: a resting hand or a lost finger no longer zooms the paper, Lock paper, and what one finger does (19 Dec 2026)
     swift: true,    // speed, no picture changes: a stroke is laid down and shown inside the patch it touched, and a layer's kept picture is made again only when it changed (19 Dec 2026, js/engine.js)
-    keeptool: true  // the studio: picking a colour while on the rubber or a blend tool goes back to the last colour tool used, not always the pencil (19 Dec 2026)
+    keeptool: true, // the studio: picking a colour while on the rubber or a blend tool goes back to the last colour tool used, not always the pencil (19 Dec 2026)
+    gentle: true,   // the studio: a drawing that must be drawn again opens in short turns with a note, never frozen; layer pictures are kept one at a time (19 Dec 2026)
+    minefirst: true, // the timeline page opens on My timeline on a device signed in to a sketchbook (19 Dec 2026)
+    layernames: true // the studio: a layer can be given a name, kept in the drawing as names:{id: text} (19 Dec 2026)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 

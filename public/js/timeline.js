@@ -1327,6 +1327,15 @@
   $("orderBtn").addEventListener("click", function () { newestFirst = !newestFirst; refresh(); });
 
   if (new URLSearchParams(location.search).get("who") === "mine") who = "mine";
+  // My timeline first (19 Dec 2026, the switch `minefirst`; Clive: "default to my timeline rather than the main
+  // timeline"). On a device signed in to a sketchbook, the plain link to this page opens My timeline. A link
+  // that names a public timeline (?line=main) still opens that one, and signed out it is the Main timeline as before.
+  (function () {
+    var q = new URLSearchParams(location.search), w = "";
+    if (!ONE || !QA.isOn("minefirst") || q.get("who") || q.get("line") || !LK) return;
+    try { w = LK.remembered() ? LK.who() : ""; } catch (e) {}
+    if (w && w !== "-") who = "mine";
+  })();
   if (ONE) {
     if (/^[a-z][a-z0-9]{1,15}$/.test(new URLSearchParams(location.search).get("line") || "")) lineNow = new URLSearchParams(location.search).get("line");
     if (new URLSearchParams(location.search).get("who") === "scrap") { who = "mine"; place = "scrap"; }

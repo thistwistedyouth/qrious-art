@@ -114,35 +114,80 @@
     try { history.replaceState(null, "", "studio.html?id=" + encodeURIComponent(d.id) + alongQuery(d.along)); } catch (e) {}
   }
   // Puts one level of the drawing on the paper. Each level is a drawing of its own, with its own undo.
+  // Opening in short turns (19 Dec 2026, the switch `gentle`). Clive: "the image is not loading straight away at
+  // all. It's just freezing." A drawing with no kept layer pictures (the first time on a device, or when they do
+  // not match) is drawn again from its first stroke. That used to happen in one go with the page frozen, for as
+  // long as it took, and closing the browser started it again from nothing. Now it is drawn a little each turn:
+  // the picture grows on the paper, a note counts the strokes, and nothing can be tapped until it is whole.
+  // `opening` is set while that goes on: no drawing, no undo, no save and no layer pictures are made meanwhile.
+  var opening = null, showRun = 0;
+  function curtain(on, text) {
+    var c = $("openingCurtain");
+    if (!c) return;
+    c.hidden = !on;
+    if (text) $("openingNote").textContent = text;
+  }
   function showLevel(k, pics) {
-    var d = chain[k];
+    var d = chain[k], run = ++showRun;
+    opening = null; curtain(false);
     lv = k; doc = d;
     if (!doc.nextLayer) doc.nextLayer = 2;
     view.width = guides.width = d.w; view.height = guides.height = d.h;
     sheet.style.width = d.w + "px"; sheet.style.height = d.h + "px";
     if (P) P.free();
     P = new QA.Painting(d);
-    var end = 0, quick = !!(k === 0 && pics && pics.n === d.log.length && pics.sig === logSig(d) && P.adopt(d.log, pics));
+    var end = 0, strokes = 0, t0 = performance.now();
+    var quick = !!(k === 0 && pics && pics.n === d.log.length && pics.sig === logSig(d) && P.adopt(d.log, pics));
     if (pics) [].concat(pics.layers || [], pics.snaps || []).forEach(function (l) { if (l.img && l.img.close) l.img.close(); });
     d.log.forEach(function (op) {
-      if (!quick) P.apply(op);
       var dur = 0;
-      if (op.k === "s") for (var j = 3; j < op.p.length; j += QA.STRIDE) dur += op.p[j];
+      if (op.k === "s") { strokes++; for (var j = 3; j < op.p.length; j += QA.STRIDE) dur += op.p[j]; }
       end = Math.max(end, (op.t || 0) + dur);
     });
     clockBase = d.log.length ? end + 1500 : 0; sessionStart = performance.now();
-    S.layer = P.layers[P.layers.length - 1].id;
     $("title").value = root.title || "";
     var tag = $("promptTag");
     tag.hidden = !root.prompt; tag.textContent = root.prompt ? "Today's prompt: " + root.prompt : "";
-    buildLevels();
-    fit(); drawGuides(); buildLayers(); updateButtons();
-    dirty = true;
-    setAlong();
-    setZoomGuide();
-    // Drawn the long way: keep its pictures now, so it opens quickly next time.
-    if (k === 0 && !quick && d.log.length) keepSoon();
-    QA.lastOpen = { quick: quick, at: Math.round(performance.now()) };   // for the test browser: was it quick, and when it was ready
+    // The drawing is whole: the rest of the studio is set up around it.
+    function done() {
+      S.layer = P.layers[P.layers.length - 1].id;
+      buildLevels();
+      fit(); drawGuides(); buildLayers(); updateButtons();
+      dirty = true;
+      setAlong();
+      setZoomGuide();
+      // Drawn the long way: keep its pictures now, so it opens quickly next time.
+      if (k === 0 && !quick && d.log.length) keepSoon();
+      // for the test browser, and for a note: was it quick, when it was ready, and how long the drawing took
+      QA.lastOpen = { quick: quick, at: Math.round(performance.now()), ms: Math.round(performance.now() - t0), strokes: strokes };
+    }
+    if (quick) { done(); return; }
+    if (!QA.isOn("gentle")) { d.log.forEach(function (op) { P.apply(op); }); done(); return; }
+    var o = { i: 0, n: 0, shown: 0, save: false };
+    function turn(first) {
+      if (run !== showRun) return;                       // another drawing or level was opened meanwhile
+      var until = performance.now() + (first === true ? 80 : 50);
+      while (o.i < d.log.length && performance.now() < until) { if (d.log[o.i].k === "s") o.n++; P.apply(d.log[o.i++]); }
+      if (o.i < d.log.length) {
+        var t = performance.now();
+        if (!opening) { opening = o; fit(); }
+        if (t - o.shown > 300) {
+          o.shown = t; dirty = true;
+          curtain(true, "Opening your drawing: " + o.n + " of " + strokes + " strokes drawn. It opens faster next time.");
+        }
+        setTimeout(turn, 0);
+        return;
+      }
+      var was = opening;
+      opening = null; curtain(false);
+      done();
+      if (was) {
+        var secs = Math.round((performance.now() - t0) / 1000);
+        if (secs >= 3) QA.toast("Opened: " + strokes + " strokes drawn again in " + secs + " seconds. Leave the studio open a few seconds and it opens at once next time.");
+        if (was.save) save();
+      }
+    }
+    turn(true);
   }
 
   // The strokes of every level.
@@ -163,6 +208,7 @@
   function save() {
     clearTimeout(saveTimer);
     if (!root || (!root.log.length && chain.length < 2)) return Promise.resolve();
+    if (opening) { opening.save = true; return Promise.resolve(); }   // the paper is not whole yet: saved when it is
     // The small picture of a drawing is its first level, whichever level is on the paper.
     var t = thumb();
     if (lv === 0) rootThumb = t;
@@ -196,33 +242,59 @@
     return s;
   }
   var lpTimer = 0, lpSeq = 0, lpSnaps = new Map();   // the snapshots' pictures already made: a snapshot never changes
-  var lpLayers = new Map();                           // and each layer's, kept until the layer changes (its rev, js/engine.js)
+  // One at a time (19 Dec 2026, the switch `gentle`): each layer's picture, kept until the layer changes (its
+  // rev, js/engine.js), and each snapshot's. {id, n, blob}.
+  var lpL = new Map(), lpS = new Map();
   function keepSoon() { clearTimeout(lpTimer); lpTimer = setTimeout(keepLayers, 2500); }
   function pngOf(c) {
     return new Promise(function (res) { c.toBlob(function (b) { c.width = 0; res(b); }, "image/png"); });
   }
   function keepLayers() {
     clearTimeout(lpTimer);
-    if (!QA.isOn("quickopen") || !window.createImageBitmap || lv !== 0 || !P || P.live || drawing || !root.log.length) return;
+    if (!QA.isOn("quickopen") || !window.createImageBitmap || lv !== 0 || !P || P.live || drawing || opening || !root.log.length) return;
     var d = doc, seq = ++lpSeq;
     function copy(src) { var c = QA.el("canvas", { width: d.w, height: d.h }); c.getContext("2d").drawImage(src, 0, 0); return c; }
+    var rec = { id: root.id, n: d.log.length, sig: logSig(d), w: d.w, h: d.h };
+    if (QA.isOn("gentle")) {
+      // The pictures used to be copied all at one moment: with six layers that is twelve more page-sized
+      // pictures at once, which a tablet may not have room for, and then none was kept and every opening drew
+      // the whole drawing again. Now one is copied and made into a file at a time, and only for a layer that
+      // changed. They still match the log exactly: a layer is copied only while its rev is the one it had when
+      // this began, and the lot is thrown away if anything was drawn meanwhile (the ones made stay for next time).
+      var Pn = P, L = P.layers.map(function (l) { return { l: l, id: l.id, n: l.n, rev: l.rev }; }), Sn = P.snaps.slice();
+      var hl = new Map(), hs = new Map(), todo = [];
+      L.forEach(function (x) { if (lpL.has(x.rev)) hl.set(x.rev, lpL.get(x.rev)); else todo.push({ layer: x }); });
+      Sn.forEach(function (x) { if (lpS.has(x)) hs.set(x, lpS.get(x)); else todo.push({ snap: x }); });
+      lpL = hl; lpS = hs;
+      var next = function () {
+        if (seq !== lpSeq || P !== Pn || doc !== d || d.log.length !== rec.n || P.live || drawing || opening) return;
+        var job = todo.shift(), src;
+        if (!job) {
+          rec.layers = L.map(function (x) { return lpL.get(x.rev); });
+          rec.snaps = Sn.map(function (x) { return lpS.get(x); });
+          if (rec.layers.concat(rec.snaps).every(function (x) { return x && x.blob; })) QA.layerPics.put(rec);
+          return;
+        }
+        if (job.layer) { if (!job.layer.rev || job.layer.l.rev !== job.layer.rev) return; src = job.layer.l.canvas; }
+        else { if (P.snaps.indexOf(job.snap) < 0) return; src = job.snap.canvas; }
+        pngOf(copy(src)).then(function (b) {
+          if (!b) return;                                // no room for it just now: tried again after the next save
+          if (job.layer) lpL.set(job.layer.rev, { id: job.layer.id, n: job.layer.n, blob: b });
+          else lpS.set(job.snap, { id: job.snap.id, n: job.snap.n, blob: b });
+          next();
+        });
+      };
+      next();
+      return;
+    }
     // Copied now, all at one moment, so the pictures match the log exactly; turned into files afterwards.
-    var held = new Map();
-    var layers = P.layers.map(function (l) {
-      var was = swiftOn && l.rev ? lpLayers.get(l.rev) : null;
-      var x = was && was.id === l.id && was.n === l.n ? was : { id: l.id, n: l.n, b: pngOf(copy(l.canvas)) };
-      if (l.rev) held.set(l.rev, x);
-      return x;
-    });
-    lpLayers = held;
+    var layers = P.layers.map(function (l) { return { id: l.id, n: l.n, b: pngOf(copy(l.canvas)) }; });
     var keep = new Map();
     P.snaps.forEach(function (s) { keep.set(s, lpSnaps.get(s) || { id: s.id, n: s.n, b: pngOf(copy(s.canvas)) }); });
     lpSnaps = keep;
-    var rec = { id: root.id, n: d.log.length, sig: logSig(d), w: d.w, h: d.h };
     var all = layers.concat(Array.from(keep.values()));
     Promise.all(all.map(function (x) { return x.b; })).then(function (blobs) {
-      if (blobs.some(function (b) { return !b; })) { lpLayers = new Map(); return; }   // a picture that failed is made again next time
-      if (seq !== lpSeq) return;
+      if (seq !== lpSeq || blobs.some(function (b) { return !b; })) return;
       function line(x, i) { return { id: x.id, n: x.n, blob: blobs[i] }; }
       rec.layers = layers.map(line);
       rec.snaps = all.slice(layers.length).map(function (x, i) { return line(x, i + layers.length); });
@@ -249,7 +321,7 @@
     ensureLayer(); updateButtons(); scheduleSave();
     if (pubs) putPaint();
   }
-  function record(op) { if (RR) return; doc.log.push(op); P.apply(op); afterChange(); }
+  function record(op) { if (RR || opening) return; doc.log.push(op); P.apply(op); afterChange(); }
 
   function updateButtons() {
     $("undoBtn").disabled = !P.active.length;
@@ -293,7 +365,7 @@
   // The small picture of a level on the strip. The level on the paper is copied from the paper itself.
   function paintChip(k) {
     var c = Z.chips[k];
-    if (!c || k !== lv || !P || drawing) return;
+    if (!c || k !== lv || !P || drawing || opening) return;
     P.render(vctx); dirty = false;
     c.getContext("2d").drawImage(view, 0, 0, c.width, c.height);
   }
@@ -538,19 +610,57 @@
     if (!P.layer(S.layer)) { S.layer = P.layers[P.layers.length - 1].id; }
     buildLayers();
   }
+  // Layer names (19 Dec 2026, the switch `layernames`; Clive: "We would also like the ability to label layers").
+  // A level may carry names:{layer id: text}, 24 letters at most. A name is only a label in this list: it is
+  // not a step, it is not replayed, and no page shows it to anyone else. No name means "Layer 3" as before.
+  var namesOn = QA.isOn("layernames"), NAME_MAX = 24, naming = 0;
+  function layerName(id) {
+    var n = namesOn && doc.names && typeof doc.names[id] === "string" ? doc.names[id] : "";
+    return n || "Layer " + id;
+  }
+  function nameLayer(id, text) {
+    text = String(text || "").replace(/\s+/g, " ").trim().slice(0, NAME_MAX);
+    var was = (doc.names && doc.names[id]) || "";
+    naming = 0;
+    if (text === "Layer " + id) text = "";
+    if (text !== was) {
+      if (text) { if (!doc.names || typeof doc.names !== "object") doc.names = {}; doc.names[id] = text; }
+      else if (doc.names) { delete doc.names[id]; if (!Object.keys(doc.names).length) delete doc.names; }
+      doc.updated = root.updated = Date.now();
+      scheduleSave();
+    }
+    buildLayers();
+  }
   function buildLayers() {
     var list = $("layerList");
+    if (naming && list.querySelector(".lname-edit")) return;   // a name is being typed: the list is left alone
     list.textContent = "";
     P.layers.slice().reverse().forEach(function (l) {
-      var shown = P.isVisible(l.id);
-      var row = QA.el("div", { class: "layer-row" + (l.id === S.layer ? " on" : "") }, [
-        QA.el("button", { class: "lname", type: "button", text: "Layer " + l.id, "aria-pressed": l.id === S.layer ? "true" : "false",
-          onclick: function () { S.layer = l.id; buildLayers(); } }),
-        QA.el("button", { class: "eye", type: "button", text: shown ? "Shown" : "Hidden", "aria-label": "Layer " + l.id + (shown ? " is shown. Hide it." : " is hidden. Show it."),
-          onclick: function () { record({ k: "vis", id: l.id, on: !shown, t: now() }); } })
-      ]);
-      list.appendChild(row);
+      var shown = P.isVisible(l.id), name = layerName(l.id), kids;
+      if (naming === l.id) {
+        var box = QA.el("input", { class: "lname-edit", type: "text", maxlength: String(NAME_MAX), value: doc.names && doc.names[l.id] ? doc.names[l.id] : "",
+          placeholder: "Layer " + l.id, "aria-label": "Name for layer " + l.id, enterkeyhint: "done" });
+        var settle = function () { if (naming === l.id) nameLayer(l.id, box.value); };
+        box.addEventListener("keydown", function (e) {
+          e.stopPropagation();                               // letters typed here are not the studio's shortcuts
+          if (e.key === "Enter") settle();
+          else if (e.key === "Escape") { naming = 0; buildLayers(); }
+        });
+        box.addEventListener("blur", settle);
+        kids = [box];
+      } else {
+        kids = [QA.el("button", { class: "lname", type: "button", text: name, "aria-pressed": l.id === S.layer ? "true" : "false",
+          onclick: function () { S.layer = l.id; buildLayers(); } })];
+        if (namesOn) kids.push(QA.el("button", { class: "eye", type: "button", text: "Name", "aria-label": "Give " + name + " a name",
+          onclick: function () { naming = l.id; buildLayers(); } }));
+        kids.push(QA.el("button", { class: "eye", type: "button", text: shown ? "Shown" : "Hidden", "aria-label": name + (shown ? " is shown. Hide it." : " is hidden. Show it."),
+          onclick: function () { record({ k: "vis", id: l.id, on: !shown, t: now() }); } }));
+      }
+      list.appendChild(QA.el("div", { class: "layer-row" + (namesOn ? " named" : "") + (l.id === S.layer ? " on" : "") }, kids));
     });
+    // Straight away, inside the tap itself: a tablet only brings its keyboard up that way.
+    var eb = list.querySelector(".lname-edit");
+    if (eb) { try { eb.focus(); eb.select(); } catch (e) {} }
   }
   $("addLayer").addEventListener("click", function () {
     if (P.layers.length >= 6) return;
@@ -723,7 +833,9 @@
   }
 
   stage.addEventListener("pointerdown", function (e) {
-    if (!doc) return;
+    // A layer's name being typed is settled by a tap on the paper (the paper keeps taps to itself, so the box would not notice).
+    if (naming && document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    if (!doc || opening) return;
     if (RR) { e.preventDefault(); return; }   // a replay is playing over the paper: no drawing until "Back to drawing"
     if (A && A.show) { stopShow(); e.preventDefault(); return; }   // a tap on the paper ends "Show me"
     if (Z.pick) { if (!Z.drag) pickDown(e); e.preventDefault(); return; }   // choosing the zoom box: no drawing

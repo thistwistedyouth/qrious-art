@@ -24,6 +24,9 @@
  *   No "deeper" means no zoom, so nothing made before changes. A copy of the site that does not know "deeper"
  *   shows the first level.
  * The same code draws a step in the studio and in a replay, so a replay is always exact.
+ * Added 19 Dec 2026, layer names: a drawing (each level) may carry names:{layer id: text}, 24 letters at most.
+ *   A name is a label in the studio's list of layers and nothing else: it changes nothing about how a drawing
+ *   replays, and no page shows it. No "names" means none were given.
  * Added 19 Dec 2026, the switch `swift` (speed only, the drawing file and every picture are unchanged): a stroke
  *   remembers the patch of the page it touched. It is laid onto its layer inside that patch only, and the
  *   studio shows only the patches that changed (Painting.paint). Outside its patch a stroke has laid nothing,
