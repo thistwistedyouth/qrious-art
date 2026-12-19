@@ -46,8 +46,11 @@
     var r = stage.getBoundingClientRect();
     return { x: (e.clientX - r.left - V.x) / V.s, y: (e.clientY - r.top - V.y) / V.s };
   }
+  // dirty is true when the whole paper must be shown again, and 1 when only a stroke's dabs are new (the
+  // switch `swift`, 19 Dec 2026): then only the patches that changed are gone over (Painting.paint, js/engine.js).
+  var swiftOn = QA.isOn("swift");
   function frame() {
-    if (dirty && P) { P.render(vctx); dirty = false; }
+    if (dirty && P) { if (dirty === 1) P.paint(vctx); else P.render(vctx); dirty = false; }
     requestAnimationFrame(frame);
   }
 
@@ -149,7 +152,9 @@
     return n;
   }
   function thumb() {
-    P.render(vctx); dirty = false;
+    // The paper already shows the picture unless something is waiting to be shown (the switch `swift`).
+    if (!swiftOn || dirty === true) P.render(vctx); else if (dirty) P.paint(vctx);
+    dirty = false;
     var tw = 360, th = Math.round(tw * doc.h / doc.w), c = document.createElement("canvas");
     c.width = tw; c.height = th;
     c.getContext("2d").drawImage(view, 0, 0, tw, th);
@@ -191,6 +196,7 @@
     return s;
   }
   var lpTimer = 0, lpSeq = 0, lpSnaps = new Map();   // the snapshots' pictures already made: a snapshot never changes
+  var lpLayers = new Map();                           // and each layer's, kept until the layer changes (its rev, js/engine.js)
   function keepSoon() { clearTimeout(lpTimer); lpTimer = setTimeout(keepLayers, 2500); }
   function pngOf(c) {
     return new Promise(function (res) { c.toBlob(function (b) { c.width = 0; res(b); }, "image/png"); });
@@ -201,14 +207,22 @@
     var d = doc, seq = ++lpSeq;
     function copy(src) { var c = QA.el("canvas", { width: d.w, height: d.h }); c.getContext("2d").drawImage(src, 0, 0); return c; }
     // Copied now, all at one moment, so the pictures match the log exactly; turned into files afterwards.
-    var layers = P.layers.map(function (l) { return { id: l.id, n: l.n, b: pngOf(copy(l.canvas)) }; });
+    var held = new Map();
+    var layers = P.layers.map(function (l) {
+      var was = swiftOn && l.rev ? lpLayers.get(l.rev) : null;
+      var x = was && was.id === l.id && was.n === l.n ? was : { id: l.id, n: l.n, b: pngOf(copy(l.canvas)) };
+      if (l.rev) held.set(l.rev, x);
+      return x;
+    });
+    lpLayers = held;
     var keep = new Map();
     P.snaps.forEach(function (s) { keep.set(s, lpSnaps.get(s) || { id: s.id, n: s.n, b: pngOf(copy(s.canvas)) }); });
     lpSnaps = keep;
     var rec = { id: root.id, n: d.log.length, sig: logSig(d), w: d.w, h: d.h };
     var all = layers.concat(Array.from(keep.values()));
     Promise.all(all.map(function (x) { return x.b; })).then(function (blobs) {
-      if (seq !== lpSeq || blobs.some(function (b) { return !b; })) return;
+      if (blobs.some(function (b) { return !b; })) { lpLayers = new Map(); return; }   // a picture that failed is made again next time
+      if (seq !== lpSeq) return;
       function line(x, i) { return { id: x.id, n: x.n, blob: blobs[i] }; }
       rec.layers = layers.map(line);
       rec.snaps = all.slice(layers.length).map(function (x, i) { return line(x, i + layers.length); });
@@ -228,8 +242,10 @@
   }
   function scheduleSave() { clearTimeout(saveTimer); saveTimer = setTimeout(save, 900); }
 
-  function afterChange() {
-    dirty = true; doc.updated = root.updated = Date.now();
+  // part: only a stroke was laid down, so only its patch needs showing again.
+  function afterChange(part) {
+    if (!part || !swiftOn) dirty = true; else if (!dirty) dirty = 1;
+    doc.updated = root.updated = Date.now();
     ensureLayer(); updateButtons(); scheduleSave();
     if (pubs) putPaint();
   }
@@ -608,7 +624,7 @@
     var xr = Math.round(x * 10), yr = Math.round(y * 10), pb = Math.max(1, Math.min(255, Math.round(pr * 255)));
     d.op.p.push(xr, yr, pb, dt, tilt);
     P.strokePoint(xr / 10, yr / 10, pb / 255, tilt);   // drawn from the rounded numbers, so a replay matches exactly
-    dirty = true;
+    if (!swiftOn) dirty = true; else if (!dirty) dirty = 1;
   }
   function penPressure(e) { return Math.pow(Math.max(0.03, e.pressure || 0.03), 0.75); }
 
@@ -669,7 +685,7 @@
     P.endStroke();
     doc.log.push(d.op);
     drawing = null; QA.sound.stop();
-    afterChange();
+    afterChange(true);
   }
   function cancelDraw() {
     if (!drawing) return;

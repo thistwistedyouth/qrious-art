@@ -78,7 +78,8 @@
     stepquick: true, // the step cards page draws its pictures a little at a time and keeps them on the device, so the next visit shows them at once (16 Dec 2026)
     menu: true,     // the header's Settings button is a menu: My timeline, My scrapbook, Recycle bin, the settings, Sign out; signed in, the Sign in button is gone (16 Dec 2026)
     invites: true,  // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)
-    fingers: true   // the studio on a touch screen: a resting hand or a lost finger no longer zooms the paper, Lock paper, and what one finger does (19 Dec 2026)
+    fingers: true,  // the studio on a touch screen: a resting hand or a lost finger no longer zooms the paper, Lock paper, and what one finger does (19 Dec 2026)
+    swift: true     // speed, no picture changes: a stroke is laid down and shown inside the patch it touched, and a layer's kept picture is made again only when it changed (19 Dec 2026, js/engine.js)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 

@@ -24,6 +24,10 @@
  *   No "deeper" means no zoom, so nothing made before changes. A copy of the site that does not know "deeper"
  *   shows the first level.
  * The same code draws a step in the studio and in a replay, so a replay is always exact.
+ * Added 19 Dec 2026, the switch `swift` (speed only, the drawing file and every picture are unchanged): a stroke
+ *   remembers the patch of the page it touched. It is laid onto its layer inside that patch only, and the
+ *   studio shows only the patches that changed (Painting.paint). Outside its patch a stroke has laid nothing,
+ *   so the picture is the same to the dot as when the whole page was gone over every time.
  */
 (function () {
   "use strict";
@@ -149,10 +153,47 @@
     return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [40, 40, 50];
   }
 
+  // ---------- the patch a stroke touches (19 Dec 2026, the switch `swift`) ----------
+  // A box is [left, top, right, bottom] in dots; an empty one has right less than left. A stroke keeps one for
+  // its own side and one for the mirror side, so a mirrored stroke far from the middle is two small patches.
+  var SWIFT = !QA.isOn || QA.isOn("swift"), PAD = 3, REV = 0;
+  function emptyBox() { return [1e9, 1e9, -1e9, -1e9]; }
+  function grow(b, x, y, e) {
+    if (x - e < b[0]) b[0] = x - e;
+    if (y - e < b[1]) b[1] = y - e;
+    if (x + e > b[2]) b[2] = x + e;
+    if (y + e > b[3]) b[3] = y + e;
+  }
+  // Turns one or two boxes into patches [x, y, w, h] in whole dots, inside the page, a little wider than the
+  // boxes (soft edges), and never overlapping: two that meet become one. whole: the whole page, if anything.
+  function patches(a, b, W, H, whole) {
+    var out = [];
+    [a, b].forEach(function (q) {
+      if (!q || q[2] < q[0]) return;
+      if (whole) { if (!out.length) out.push([0, 0, W, H]); return; }
+      var x0 = Math.max(0, Math.floor(q[0]) - PAD), y0 = Math.max(0, Math.floor(q[1]) - PAD);
+      var x1 = Math.min(W, Math.ceil(q[2]) + PAD), y1 = Math.min(H, Math.ceil(q[3]) + PAD);
+      if (x1 > x0 && y1 > y0) out.push([x0, y0, x1 - x0, y1 - y0]);
+    });
+    if (out.length === 2) {
+      var m = out[0], n = out[1];
+      if (m[0] < n[0] + n[2] && n[0] < m[0] + m[2] && m[1] < n[1] + n[3] && n[1] < m[1] + m[3]) {
+        var l = Math.min(m[0], n[0]), t = Math.min(m[1], n[1]);
+        out = [[l, t, Math.max(m[0] + m[2], n[0] + n[2]) - l, Math.max(m[1] + m[3], n[1] + n[3]) - t]];
+      }
+    }
+    return out;
+  }
+  function clipTo(ctx, r) { ctx.beginPath(); ctx.rect(r[0], r[1], r[2], r[3]); ctx.clip(); }
+
   // ---------- one stroke being drawn ----------
   function Stroker(P, op, layer) {
-    this.tool = op.tool; this.size = op.size; this.W = P.w; this.mirror = !!op.mirror;
+    this.tool = op.tool; this.size = op.size; this.W = P.w; this.H = P.h; this.mirror = !!op.mirror;
     this.rand = rng(op.seed || 1); this.n = 0; this.carry = 0;
+    // box: everything this stroke has touched. now: what it has touched since the picture was last shown.
+    // The doodle trail is not measured: its patch is the whole page, as it always was.
+    this.box = emptyBox(); this.boxM = emptyBox(); this.now = emptyBox(); this.nowM = emptyBox();
+    this.whole = !SWIFT || op.tool === "trail";
     if (op.tool === "eraser") {
       this.ctx = layer.ctx;
       this.ctx.save();
@@ -189,6 +230,18 @@
       }
     }
   }
+  // One dab at x, y reaches e dots each way.
+  Stroker.prototype.touch = function (x, y, e) {
+    grow(this.box, x, y, e); grow(this.now, x, y, e);
+    if (this.mirror) { var mx = this.W - x; grow(this.boxM, mx, y, e); grow(this.nowM, mx, y, e); }
+  };
+  // The patches of the whole stroke, and of what is new since this was last asked.
+  Stroker.prototype.rects = function () { return patches(this.box, this.mirror ? this.boxM : null, this.W, this.H, this.whole); };
+  Stroker.prototype.fresh = function () {
+    var r = patches(this.now, this.mirror ? this.nowM : null, this.W, this.H, this.whole);
+    this.now = emptyBox(); this.nowM = emptyBox();
+    return r;
+  };
   Stroker.prototype.add = function (x, y, pr, tilt) {
     if (this.n === 0) {
       this.carry = this.stamp(x, y, pr, tilt);
@@ -252,6 +305,7 @@
         var dens = (0.22 + 0.78 * pr) / Math.sqrt(lean);
         var n = Math.min(140, Math.max(1, Math.round(r * r * 0.5 + r)));
         var dot = r < 8 ? 1.2 : 1.2 + (r - 8) * 0.07, h = dot / 2;
+        this.touch(x, y, r + dot);
         for (i = 0; i < n; i++) {
           var a = this.rand() * 6.2832, q = Math.sqrt(this.rand()) * r;
           var ox = Math.cos(a) * q, oy = Math.sin(a) * q;
@@ -263,6 +317,7 @@
       }
       case "ink": {
         r = Math.max(0.4, this.size * 0.5 * (0.3 + 0.95 * pr));
+        this.touch(x, y, r);
         ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
         if (this.mirror) { ctx.moveTo(mx + r, y); ctx.arc(mx, y, r, 0, 6.2832); }
         ctx.fill();
@@ -270,6 +325,7 @@
       }
       case "water": {
         r = this.size * 0.5 * (0.6 + 0.6 * pr) * (0.9 + 0.2 * this.rand());
+        this.touch(x, y, r);
         ctx.globalAlpha = 0.6;
         ctx.drawImage(this.sprite, x - r, y - r, r * 2, r * 2);
         if (this.mirror) ctx.drawImage(this.sprite, mx - r, y - r, r * 2, r * 2);
@@ -279,24 +335,28 @@
         // One doodle after another along the line, each a little turned, never overlapping.
         if (!this.dood.length) return 1e9;
         var s = this.size * (0.75 + 0.5 * pr), turn = (this.rand() - 0.5) * 0.5, dd = this.dood[this.k++ % this.dood.length];
+        this.touch(x, y, s);
         QA.drawDoodle(ctx, dd, x, y, s, turn, false);
         if (this.mirror) QA.drawDoodle(ctx, dd, mx, y, s, -turn, true);
         return Math.max(6, s * 1.08);
       }
       case "soften": {
         r = Math.max(2, this.size * 0.5 * (0.7 + 0.4 * pr));
+        this.touch(x, y, r);
         this.rub(x, y, r, 0.3 + 0.5 * pr, 0);
         if (this.mirror) this.rub(mx, y, r, 0.3 + 0.5 * pr, 1);
         return Math.max(1, r * 0.3);
       }
       case "smudge": {
         r = Math.max(2, this.size * 0.5);
+        this.touch(x, y, r);
         this.rub(x, y, r, 0.62 + 0.33 * pr, 0);
         if (this.mirror) this.rub(mx, y, r, 0.62 + 0.33 * pr, 1);
         return Math.max(1, r * 0.1);
       }
       default: { // rubber
         r = Math.max(1, this.size * 0.5 * (0.6 + 0.5 * pr));
+        this.touch(x, y, r);
         ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
         if (this.mirror) { ctx.moveTo(mx + r, y); ctx.arc(mx, y, r, 0, 6.2832); }
         ctx.fill();
@@ -325,11 +385,13 @@
     this.layers.forEach(function (l) { freeCanvas(l.canvas); });
     this.snaps.forEach(function (s) { freeCanvas(s.canvas); });
     this.layers = []; this.snaps = []; this.active = []; this.redo = []; this.vis = {}; this.live = null;
+    this._chg = "all";
     this._addLayer(1);
   };
   Painting.prototype._addLayer = function (id) {
     var c = makeCanvas(this.w, this.h);
-    this.layers.push({ id: id, canvas: c, ctx: c.getContext("2d"), n: 0 });
+    // rev: a number that changes every time the layer's picture does (the studio keeps a picture only of a layer that changed).
+    this.layers.push({ id: id, canvas: c, ctx: c.getContext("2d"), n: 0, rev: ++REV });
   };
   Painting.prototype.layer = function (id) {
     for (var i = 0; i < this.layers.length; i++) if (this.layers[i].id === id) return this.layers[i];
@@ -343,7 +405,16 @@
     var c = makeCanvas(this.w, this.h);
     c.getContext("2d").drawImage(layer.canvas, 0, 0);
     this.snaps.push({ id: layer.id, n: layer.n, canvas: c });
-    while (this.snaps.length > (this.lite ? 2 : SNAP_MAX)) freeCanvas(this.snaps.shift().canvas);
+    var max = this.lite ? 2 : SNAP_MAX;
+    while (this.snaps.length > max) {
+      if (!SWIFT) { freeCanvas(this.snaps.shift().canvas); continue; }
+      // The oldest picture of the layer that has the most goes, so every layer keeps one of its own and an
+      // undo on a layer not drawn on lately does not draw all of it again.
+      var count = {}, most = 0, i;
+      for (i = 0; i < this.snaps.length; i++) { count[this.snaps[i].id] = (count[this.snaps[i].id] || 0) + 1; most = Math.max(most, count[this.snaps[i].id]); }
+      for (i = 0; i < this.snaps.length; i++) if (count[this.snaps[i].id] === most) break;
+      freeCanvas(this.snaps.splice(i, 1)[0].canvas);
+    }
   };
   Painting.prototype._dropSnaps = function (id, above) {
     this.snaps = this.snaps.filter(function (s) {
@@ -352,19 +423,29 @@
     });
   };
 
-  Painting.prototype._commit = function (op, layer) {
+  // Lays a finished stroke onto its layer. The very same steps as ever, each held to the patches the stroke
+  // touched (st.rects()): the spare sheet is empty outside them, so nothing outside them could change.
+  Painting.prototype._commit = function (op, layer, st) {
     var T = QA.TOOLS[op.tool] || QA.TOOLS.pencil;
+    layer.rev = ++REV;
     if (isDirect(op.tool)) { layer.ctx.restore(); return; }
-    var b = this.bctx;
-    b.globalAlpha = 1;
-    if (op.tool === "water") {
-      b.globalCompositeOperation = "destination-in";
-      b.drawImage(this.grain, 0, 0);
-      b.globalCompositeOperation = "source-over";
+    var b = this.bctx, R = st.rects(), i, x = layer.ctx;
+    for (i = 0; i < R.length; i++) {
+      b.save(); clipTo(b, R[i]);
+      b.globalAlpha = 1;
+      if (op.tool === "water") {
+        b.globalCompositeOperation = "destination-in";
+        b.drawImage(this.grain, 0, 0);
+        b.globalCompositeOperation = "source-over";
+      }
+      b.restore();
+      x.save(); clipTo(x, R[i]);
+      x.globalAlpha = T.alpha; x.globalCompositeOperation = T.blend;
+      x.drawImage(this.buffer, 0, 0);
+      x.restore();
     }
-    layer.ctx.globalAlpha = T.alpha; layer.ctx.globalCompositeOperation = T.blend;
-    layer.ctx.drawImage(this.buffer, 0, 0);
-    layer.ctx.globalAlpha = 1; layer.ctx.globalCompositeOperation = "source-over";
+    b.globalAlpha = 1; b.globalCompositeOperation = "source-over";
+    x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
   };
 
   // Does what a step says, without touching the undo lists.
@@ -376,13 +457,14 @@
         if (!layer) return;
         var st = new Stroker(this, op, layer), p = op.p;
         for (i = 0; i + STRIDE <= p.length; i += STRIDE) st.add(p[i] / 10, p[i + 1] / 10, p[i + 2] / 255, p[i + 4]);
-        this._commit(op, layer); st.done();
+        this._commit(op, layer, st); st.done();
         layer.n++; this._snap(layer);
         break;
       case "clear":
         layer = this.layer(op.layer);
         if (!layer) return;
         layer.ctx.clearRect(0, 0, this.w, this.h);
+        layer.rev = ++REV;
         layer.n++; this._snap(layer);
         break;
       case "layer+":
@@ -407,7 +489,7 @@
     layer.ctx.setTransform(1, 0, 0, 1, 0, 0);
     layer.ctx.globalAlpha = 1; layer.ctx.globalCompositeOperation = "source-over";
     layer.ctx.clearRect(0, 0, this.w, this.h);
-    layer.n = 0;
+    layer.n = 0; layer.rev = ++REV; this._chg = "all";
     if (best) { layer.ctx.drawImage(best.canvas, 0, 0); layer.n = best.n; }
     for (var i = layer.n; i < ops.length; i++) this._do(ops[i]);
   };
@@ -451,7 +533,7 @@
     this.reset();
     ids.forEach(function (id) {
       var l = self.layer(id) || (self._addLayer(id), self.layer(id));
-      l.ctx.drawImage(byId[id], 0, 0); l.n = n[id] || 0;
+      l.ctx.drawImage(byId[id], 0, 0); l.n = n[id] || 0; l.rev = ++REV;
     });
     (pics.snaps || []).forEach(function (s) {
       if (!s.img || s.img.width !== self.w || s.img.height !== self.h || !(s.n > 0 && s.n <= (n[s.id] || 0)) || ids.indexOf(s.id) < 0) return;
@@ -466,6 +548,7 @@
   // Applies a finished step and keeps the undo lists right.
   Painting.prototype.apply = function (op) {
     var o;
+    this._chg = "all";
     switch (op.k) {
       case "undo":
         if (!this.active.length) return;
@@ -497,15 +580,17 @@
   Painting.prototype.endStroke = function () {
     var L = this.live;
     if (!L) return;
-    this._commit(L.op, L.layer); L.st.done();
+    this._commit(L.op, L.layer, L.st); L.st.done();
     this.live = null;
+    // The stroke's patches are shown again: laid on the layer, watercolour has its grain.
+    if (this._chg !== "all") { this._chg = this._chg.concat(L.st.rects()); if (this._chg.length > 12) this._chg = "all"; }
     L.layer.n++; this._snap(L.layer);
     this.active.push(L.op); this.redo.length = 0;
   };
   Painting.prototype.cancelStroke = function () {
     var L = this.live;
     if (!L) return;
-    this.live = null; L.st.done();
+    this.live = null; L.st.done(); this._chg = "all";
     if (isDirect(L.op.tool)) { L.layer.ctx.restore(); this._rebuildLayer(L.layer.id); }
     else this.bctx.clearRect(0, 0, this.w, this.h);
   };
@@ -514,6 +599,12 @@
   Painting.prototype.render = function (ctx) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    this._lay(ctx, null);
+    if (ctx === this._seen) { this._chg = []; if (this.live) this.live.st.fresh(); }
+  };
+  // The paper, then each layer that shows. r: one patch [x, y, w, h], and then ctx is already held to it; the
+  // spare sheet for a stroke still being drawn is made up inside the patch only, in the same way as for the whole page.
+  Painting.prototype._lay = function (ctx, r) {
     ctx.drawImage(this.paper, 0, 0);
     var L = this.live;
     for (var i = 0; i < this.layers.length; i++) {
@@ -521,14 +612,41 @@
       if (!this.isVisible(layer.id)) continue;
       if (L && L.layer === layer && !isDirect(L.op.tool)) {
         var T = QA.TOOLS[L.op.tool], t = this.tctx;
-        t.globalAlpha = 1; t.globalCompositeOperation = "copy";
+        if (r) {
+          t.save(); clipTo(t, r);
+          t.globalAlpha = 1; t.globalCompositeOperation = "source-over";
+          t.clearRect(r[0], r[1], r[2], r[3]);
+        } else {
+          t.globalAlpha = 1; t.globalCompositeOperation = "copy";
+        }
         t.drawImage(layer.canvas, 0, 0);
         t.globalAlpha = T.alpha; t.globalCompositeOperation = T.blend;
         t.drawImage(this.buffer, 0, 0);
+        if (r) t.restore();
         ctx.drawImage(this.tmp, 0, 0);
       } else {
         ctx.drawImage(layer.canvas, 0, 0);
       }
+    }
+  };
+  // Brings a canvas that this Painting keeps up to date (the studio's paper) up to date again, going over only
+  // the patches that changed since the last time: the dabs of a stroke being drawn, and a stroke just laid
+  // down. Anything else (an undo, a layer shown or hidden, a first time, another canvas) is the whole page.
+  // Only for a canvas nothing else paints on. What it shows is exactly what render() would show.
+  Painting.prototype.paint = function (ctx) {
+    var R = null, i;
+    if (SWIFT && this._seen === ctx && this._chg !== "all") {
+      R = this._chg;
+      if (this.live) R = R.concat(this.live.st.fresh());
+    }
+    if (!R) { this._seen = ctx; this.render(ctx); return; }
+    this._chg = [];
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+    for (i = 0; i < R.length; i++) {
+      ctx.save(); clipTo(ctx, R[i]);
+      this._lay(ctx, R[i]);
+      ctx.restore();
     }
   };
 
