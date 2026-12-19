@@ -77,7 +77,8 @@
     heroslow: true,  // the front page's drawing draws itself 40% slower (16 Dec 2026)
     stepquick: true, // the step cards page draws its pictures a little at a time and keeps them on the device, so the next visit shows them at once (16 Dec 2026)
     menu: true,     // the header's Settings button is a menu: My timeline, My scrapbook, Recycle bin, the settings, Sign out; signed in, the Sign in button is gone (16 Dec 2026)
-    invites: true   // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)
+    invites: true,  // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)
+    fingers: true   // the studio on a touch screen: a resting hand or a lost finger no longer zooms the paper, Lock paper, and what one finger does (19 Dec 2026)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 

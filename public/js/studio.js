@@ -562,6 +562,43 @@
   // ---------- drawing input ----------
   var pointers = new Map(), drawing = null, gesture = null, penSeen = false, spaceDown = false;
 
+  // ---------- fingers on a touch screen (19 Dec 2026, the switch `fingers`) ----------
+  // Clive: "one finger drawing on the ipad zooms in". Three causes were found and mended here:
+  // 1. A hand resting on the glass counted as a second finger, which threw the line away and zoomed the paper.
+  //    Now two fingers move the paper only when they land together (the line is younger than PINCH_MS and has
+  //    not moved). A touch that lands while a line is being drawn is left alone, and if the first touch has
+  //    been lying still (a resting hand) the newcomer draws instead.
+  // 2. A finger the tablet never said had lifted stayed in the list, so the next single finger was a pinch.
+  //    Now the first finger down (isPrimary) clears every touch the list still holds, and so does the last
+  //    finger up and the page going out of sight.
+  // 3. Two quick taps on a button zoomed the whole page. The page's own zoom is off in the studio (css/site.css).
+  // TOUCH is kept on the device (qa-fingers): lock (fingers never move or zoom the paper) and one (what one
+  // finger does: "auto" draws until a pencil is used, as before; "draw" always draws; "pan" moves the paper).
+  var fingersOn = QA.isOn("fingers"), TOUCH = { lock: false, one: "auto" }, PINCH_MS = 220, FAR = 14;
+  if (fingersOn) {
+    try {
+      var tf = JSON.parse(localStorage.getItem("qa-fingers")) || {};
+      TOUCH.lock = tf.lock === true;
+      if (tf.one === "draw" || tf.one === "pan") TOUCH.one = tf.one;
+    } catch (e) {}
+    document.documentElement.classList.add("nozoom");
+    // Safari's own pinch, where it still offers one.
+    ["gesturestart", "gesturechange"].forEach(function (n) { document.addEventListener(n, function (e) { e.preventDefault(); }); });
+  }
+  function keepTouch() { try { localStorage.setItem("qa-fingers", JSON.stringify(TOUCH)); } catch (e) {} }
+  function fingerDraws() { return fingersOn ? TOUCH.one === "draw" || (TOUCH.one === "auto" && !penSeen) : !penSeen; }
+  // Forgets every touch in the list but keep. A line one of them was drawing is kept as it stands.
+  function dropTouches(keep) {
+    var gone = [];
+    pointers.forEach(function (p, id) { if (p.type === "touch" && id !== keep) gone.push(id); });
+    if (!gone.length) return;
+    gone.forEach(function (id) {
+      pointers.delete(id);
+      if (drawing && drawing.id === id) endDraw();
+    });
+    startGesture();
+  }
+
   function tiltOf(e) {
     if (e.pointerType !== "pen") return 0;
     if (typeof e.altitudeAngle === "number" && e.altitudeAngle > 0) return Math.round(Math.max(0, 90 - e.altitudeAngle * 57.2958));
@@ -595,6 +632,7 @@
     var pen = e.pointerType === "pen";
     drawing = { id: e.pointerId, op: op, pen: pen, type: e.pointerType, sx: pt.x, sy: pt.y, rx: pt.x, ry: pt.y, lx: pt.x, ly: pt.y, lt: e.timeStamp || performance.now(), vp: 0.6, lp: 0.6 };
     drawing.lp = pen ? penPressure(e) : 0.6;
+    drawing.cx = e.clientX; drawing.cy = e.clientY; drawing.at = performance.now(); drawing.far = false;
     QA.sound.start(tool);
     push(drawing, pt.x, pt.y, drawing.lp, tiltOf(e), 0);
     return true;
@@ -676,15 +714,25 @@
     var role = "ignore";
     if (e.pointerType === "pen") { penSeen = true; role = drawing ? "ignore" : "draw"; }
     else if (e.pointerType === "touch") {
+      if (fingersOn && e.isPrimary) dropTouches(e.pointerId);     // the first finger down: any other the list holds has gone
       if (drawing && drawing.pen) role = "ignore";               // palm resting while the pencil draws
-      else if (penSeen) role = "pan";                             // with a pencil, fingers move the paper
+      else if (!fingerDraws()) role = fingersOn && TOUCH.lock ? "ignore" : "pan";   // with a pencil, fingers move the paper
       else {
         var touches = 0;
-        pointers.forEach(function (p) { if (p.type === "touch") touches++; });
+        pointers.forEach(function (p) { if (p.type === "touch" && !(fingersOn && p.role === "ignore")) touches++; });
         if (touches === 0 && !drawing) role = "draw";
+        else if (fingersOn && drawing && drawing.type === "touch" && drawing.far) role = "ignore";   // a hand brushing the glass mid-line
+        else if (fingersOn && drawing && drawing.type === "touch" && (TOUCH.lock || performance.now() - drawing.at > PINCH_MS)) {
+          // The first touch has been lying still: a resting hand. The newcomer is the finger that draws.
+          var still = pointers.get(drawing.id);
+          cancelDraw();
+          if (still) still.role = "ignore";
+          role = "draw";
+        }
+        else if (fingersOn && TOUCH.lock) role = "ignore";
         else {                                                    // a second finger: stop drawing, move the paper
           if (drawing && drawing.type === "touch") cancelDraw();
-          pointers.forEach(function (p) { if (p.type === "touch") p.role = "pan"; });
+          pointers.forEach(function (p) { if (p.type === "touch" && !(fingersOn && p.role === "ignore")) p.role = "pan"; });
           role = "pan";
         }
       }
@@ -704,7 +752,10 @@
     if (e.pointerType !== "touch") showCursor(e);
     if (!p) return;
     p.x = e.clientX; p.y = e.clientY;
-    if (p.role === "draw" && drawing && drawing.id === e.pointerId) moveDraw(e);
+    if (p.role === "draw" && drawing && drawing.id === e.pointerId) {
+      if (!drawing.far && Math.abs(e.clientX - drawing.cx) + Math.abs(e.clientY - drawing.cy) > FAR) drawing.far = true;
+      moveDraw(e);
+    }
     else if (p.role === "pan") moveGesture();
   });
   function release(e, cancelled) {
@@ -718,6 +769,16 @@
   stage.addEventListener("pointerup", function (e) { release(e, false); });
   stage.addEventListener("pointercancel", function (e) { release(e, true); });
   stage.addEventListener("pointerleave", function () { cursor.style.display = "none"; });
+  if (fingersOn) {
+    // The tablet's own count of fingers is the truth: when it says none are down, none are.
+    ["touchend", "touchcancel"].forEach(function (n) {
+      window.addEventListener(n, function (e) {
+        if (e.touches && e.touches.length === 0) setTimeout(function () { dropTouches(-1); }, 0);
+      }, { capture: true, passive: true });
+    });
+    window.addEventListener("blur", function () { dropTouches(-1); });
+    window.addEventListener("pagehide", function () { dropTouches(-1); });
+  }
   stage.addEventListener("contextmenu", function (e) { e.preventDefault(); });
   stage.addEventListener("wheel", function (e) {
     e.preventDefault();
@@ -824,6 +885,25 @@
   $("zoomIn").addEventListener("click", function () { var r = stage.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, 1.3); });
   $("zoomOut").addEventListener("click", function () { var r = stage.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, 1 / 1.3); });
   $("zoomFit").addEventListener("click", fit);
+  if (fingersOn) {
+    var lockBtn = $("lockBtn"), fingerMode = $("fingerMode");
+    var showLock = function () {
+      lockBtn.setAttribute("aria-pressed", TOUCH.lock ? "true" : "false");
+      lockBtn.textContent = TOUCH.lock ? "Locked" : "Lock";
+    };
+    lockBtn.addEventListener("click", function () {
+      TOUCH.lock = !TOUCH.lock; keepTouch(); showLock();
+      pointers.forEach(function (p) { if (p.type === "touch" && p.role === "pan") p.role = "ignore"; });
+      startGesture();
+      QA.toast(TOUCH.lock ? "The paper is locked. Fingers cannot move or zoom it. Use \u2212, Fit and + to move it." : "The paper is free. Two fingers together move and zoom it.");
+    });
+    fingerMode.value = TOUCH.one;
+    fingerMode.addEventListener("change", function () {
+      TOUCH.one = fingerMode.value === "draw" || fingerMode.value === "pan" ? fingerMode.value : "auto";
+      keepTouch();
+    });
+    showLock();
+  }
   window.addEventListener("resize", fit);
 
   document.addEventListener("keydown", function (e) {
@@ -878,7 +958,7 @@
     e.preventDefault();
     save().then(function () { location.href = "index.html"; });
   });
-  document.addEventListener("visibilitychange", function () { if (document.hidden) { save(); keepLayers(); } });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { if (fingersOn) dropTouches(-1); save(); keepLayers(); } });
 
   // ---------- "Put on my timeline" (15 Dec 2026, the switch `puton`): one tap, for AJ signed in ----------
   // The same as switching "On AJ's timeline" on, on My timeline. Only offered on a device signed in as AJ,

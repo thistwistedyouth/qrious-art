@@ -169,6 +169,12 @@ body.studio { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overf
 .layer-acts { display: flex; flex-direction: column; gap: 6px; }
 .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 12px; background: var(--panel); border-top: 1px solid var(--line); font-size: 15px; }
 .strip label { display: inline-flex; align-items: center; gap: 8px; }
+/* The studio on a touch screen (the switch `fingers`): the page itself never zooms, by a pinch or by two quick taps. */
+html.nozoom, html.nozoom body { touch-action: pan-x pan-y; }
+.btn.lock[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.strip .zoomset { display: inline-flex; align-items: center; gap: 6px; }
+html.nozoom .strip input[type="range"] { width: 104px; }
+.finger-mode { display: flex; flex-direction: column; gap: 4px; font-weight: 600; font-size: 14px; }
 .strip input[type="range"] { width: 130px; }
 .strip output { min-width: 2.2em; font-variant-numeric: tabular-nums; color: var(--soft); }
 .menu { position: absolute; right: 10px; top: 54px; z-index: 30; }

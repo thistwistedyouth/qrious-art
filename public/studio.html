@@ -131,6 +131,13 @@
     <button class="btn" id="newBtn" type="button">New drawing</button>
     <button class="btn" id="pngBtn" type="button">Download picture</button>
     <button class="btn" id="fileBtn" type="button">Download drawing file</button>
+    <label for="fingerMode" class="finger-mode" data-switch="fingers">One finger
+      <select id="fingerMode">
+        <option value="auto">Draws, until a pencil is used</option>
+        <option value="draw">Always draws</option>
+        <option value="pan">Moves the paper</option>
+      </select>
+    </label>
     <div id="settingsBox" style="display:flex;flex-direction:column;gap:10px"></div>
   </div>
 </div>
@@ -150,9 +157,12 @@
   </label>
   <button class="btn small" id="trailBtn" type="button" hidden>Choose doodles</button>
   <span class="spacer"></span>
-  <button class="btn small" id="zoomOut" type="button" aria-label="Zoom out">−</button>
-  <button class="btn small" id="zoomFit" type="button">Fit</button>
-  <button class="btn small" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+  <span class="zoomset">
+    <button class="btn small lock" id="lockBtn" type="button" aria-pressed="false" aria-label="Lock the paper, so fingers cannot move or zoom it" data-switch="fingers">Lock</button>
+    <button class="btn small" id="zoomOut" type="button" aria-label="Zoom out">−</button>
+    <button class="btn small" id="zoomFit" type="button">Fit</button>
+    <button class="btn small" id="zoomIn" type="button" aria-label="Zoom in">+</button>
+  </span>
 </footer>
 
 <dialog id="newDlg" aria-labelledby="newH">
