@@ -12,7 +12,13 @@ Clive: "We are also having an issue sometimes that one finger drawing on the ipa
 - NOT TRIED: a real iPad. A test browser cannot be Safari, and every browser on an iPad (Firefox too) is Safari underneath. AJ or Clive to say whether it still happens.
 - STILL POSSIBLE: a hand and a finger landing in the same fifth of a second look like a pinch. Lock stops that.
 
-## A big watercolour drawing lags on the iPad: MENDED, NOT LIVE (19 Dec 2026, switch `swift`, side line `claude/wizardly-goldberg-ukwq7i`; waiting for Clive's "go live")
+## A colour pick keeps the last colour tool: LIVE since 19 Dec 2026 (switch `keeptool`; Clive asked, with "put the lag mend live")
+Clive: "can we fix it that after changing colours it does not default back to pencil".
+- WHY: the rubber, the Blender and Smudge lay no colour, so picking a colour while on one of them switched to the pencil, always (`setColour`, `js/studio.js`). On watercolour, a rub with the rubber and then a new colour left her on the pencil.
+- THE FIX: the studio remembers the last tool that lays colour (pencil, ink pen, watercolour or doodle trail) and a colour pick goes back to that one. On a colour tool nothing changes, as before.
+- TRIED in a test browser: watercolour then a colour; watercolour, rubber, a colour; ink, Smudge, a colour; Blender, a colour from the colour box. All stayed on the right tool. Not remembered after the page is closed: a newly opened studio starts on the pencil, as before.
+
+## A big watercolour drawing lags on the iPad: MENDED, LIVE since 19 Dec 2026 (switch `swift`; Clive: "can we put the lag mend live")
 Clive: "why with six layers and several hundred strokes using watercolours that the page may be lagging on an iPad", then "mend the lag".
 - WHY: every frame while drawing, the whole page was put together again from the paper and every layer, and the watercolour mix was done over the whole page, though the brush touched a patch the size of a coin. The number of layers mattered, the number of strokes did not. A finished stroke was laid down over the whole page too, an undo drew up to 15 strokes again that way, and each save made a picture of all six layers though one had changed.
 - THE MEND (`js/engine.js`, `js/studio.js`): a stroke remembers the patch of the page it touched. It is laid onto its layer inside that patch only (`_commit`), and the studio shows only the patches that changed (`Painting.paint`). A layer's kept picture is made again only when the layer changed (its `rev`). Each layer keeps at least one undo picture of its own. The save no longer shows the whole paper again when it is already right. The drawing file did not change, and no picture changes.

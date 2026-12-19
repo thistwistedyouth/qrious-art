@@ -810,8 +810,12 @@
   }
 
   // ---------- tools, colours, sliders ----------
+  // The last tool that lays colour (the switch `keeptool`, 19 Dec 2026): picking a colour while on the rubber or
+  // a blend tool goes back to it, not always to the pencil.
+  var lastPaint = "pencil";
   function setTool(tool) {
     S.tool = tool;
+    if (!QA.TOOLS[tool].direct) lastPaint = tool;
     Array.prototype.forEach.call(document.querySelectorAll(".tool"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-tool") === tool ? "true" : "false");
     });
@@ -885,7 +889,7 @@
     Array.prototype.forEach.call(document.querySelectorAll(".swatch"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-c") === c ? "true" : "false");
     });
-    if (QA.TOOLS[S.tool].direct) setTool("pencil");   // the rubber and the blend tools have no colour
+    if (QA.TOOLS[S.tool].direct) setTool(QA.isOn("keeptool") ? lastPaint : "pencil");   // the rubber and the blend tools have no colour
   }
   COLOURS.forEach(function (c) {
     $("swatches").appendChild(QA.el("button", {
