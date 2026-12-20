@@ -921,13 +921,9 @@
     for (var i = 0; i < act.length; i++) this._do(act[i]);
   };
 
-  // Opening a drawing without drawing it (15 Dec 2026, the switch `quickopen`). The undo lists come from the log
-  // with no stroke drawn; each layer is laid down from a picture kept when the studio last saved it, and the
-  // pictures of its snapshots come back too, so an undo redraws from strokes only what lies past them.
-  // pics: {layers: [{id, img}], snaps: [{id, n, img}]}. Answers false, and changes nothing, unless every
-  // picture fits the log exactly. The result is the very same Painting that drawing every step would make.
-  Painting.prototype.adopt = function (log, pics) {
-    var act = [], redo = [], vis = {}, fade = {}, ids = [1], copy = {}, n = {}, i, op, at, self = this;
+  // The undo lists a log leaves behind, worked out with nothing drawn: the very rules of Painting.apply.
+  function listsOf(log) {
+    var act = [], redo = [], vis = {}, fade = {}, i, op;
     for (i = 0; i < log.length; i++) {
       op = log[i];
       if (op.k === "undo") { if (act.length) redo.push(act.pop()); }
@@ -936,9 +932,40 @@
       else if (op.k === "fade") fade[op.id] = Number(op.a);
       else { act.push(op); redo.length = 0; }
     }
+    return { act: act, redo: redo, vis: vis, fade: fade };
+  }
+  // Drawing a whole drawing again, the short way (20 Dec 2026, the switch `standing`). Doing every step of the
+  // log in turn draws each stroke that was later undone, and each Undo then draws part of its layer again (and
+  // an Undo of a layer step draws the whole drawing again). The picture at the end is made by the steps left
+  // standing and nothing else, so only those need drawing. standing() sets the undo lists the log leaves and
+  // answers the standing steps; lay() draws one of them. When all are laid, the Painting is the very same as
+  // after apply() of every step (it is what an Undo of a layer step has always done: _rebuildAll).
+  Painting.prototype.standing = function (log) {
+    var L = listsOf(log);
+    this.reset();
+    this.active = L.act; this.redo = L.redo; this.vis = L.vis; this.fade = L.fade;
+    return L.act;
+  };
+  Painting.prototype.lay = function (op) { this._do(op); this._chg = "all"; };
+
+  // Opening a drawing without drawing it (15 Dec 2026, the switch `quickopen`). The undo lists come from the log
+  // with no stroke drawn; each layer is laid down from a picture kept when the studio last saved it, and the
+  // pictures of its snapshots come back too, so an undo redraws from strokes only what lies past them.
+  // pics: {layers: [{id, img}], snaps: [{id, n, img}]}. Answers false, and changes nothing, unless every
+  // picture fits the log exactly. The result is the very same Painting that drawing every step would make.
+  Painting.prototype.adopt = function (log, pics) {
+    var L0 = listsOf(log), act = L0.act, redo = L0.redo, vis = L0.vis, fade = L0.fade;
+    var ids = [1], copy = {}, gone = {}, n = {}, i, op, at, self = this;
     for (i = 0; i < act.length; i++) {
       op = act[i];
-      if (op.k === "layer-") return false;   // rare: such a drawing is simply drawn
+      if (op.k === "layer-") {
+        // A deleted layer (20 Dec 2026): it leaves the list, and its number is never used again by the studio.
+        // (Until today any drawing with a deleted layer was refused here, and so was drawn again every time.)
+        at = ids.indexOf(op.id);
+        if (at >= 0) { ids.splice(at, 1); gone[op.id] = true; delete n[op.id]; delete copy[op.id]; }
+        continue;
+      }
+      if (op.k === "layer+" && gone[op.id]) return false;   // a number used twice: not the studio's doing, so it is simply drawn
       if (op.k === "layer+" && ids.indexOf(op.id) < 0) {
         // A copy of a layer sits just above it; its picture of how it began (n: 0) may come back too.
         at = typeof op.from === "number" ? ids.indexOf(op.from) : -1;
@@ -955,10 +982,12 @@
       if (!L[i].img || L[i].img.width !== this.w || L[i].img.height !== this.h || L[i].n !== (n[L[i].id] || 0)) return false;
       byId[L[i].id] = L[i].img;
     }
-    if (!ids.every(function (id) { return byId[id]; })) return false;
+    if (!ids.length || !ids.every(function (id) { return byId[id]; })) return false;
     this.reset();
+    freeCanvas(this.layers[0].canvas); this.layers = [];        // the layers that are left, in their order
     ids.forEach(function (id) {
-      var l = self.layer(id) || (self._addLayer(id), self.layer(id));
+      self._addLayer(id);
+      var l = self.layer(id);
       l.ctx.drawImage(byId[id], 0, 0); l.n = n[id] || 0; l.rev = ++REV;
     });
     (pics.snaps || []).forEach(function (s) {
@@ -1238,8 +1267,14 @@
 
   // Draws the whole thing at once and hands back the Painting.
   QA.renderFinal = function (doc) {
-    var P = new Painting(doc);
-    for (var i = 0; i < doc.log.length; i++) P.apply(doc.log[i]);
+    var P = new Painting(doc), i;
+    if (!QA.isOn || QA.isOn("standing")) {
+      // Only the steps left standing are drawn (above): the same picture, without the undone strokes.
+      var todo = P.standing(doc.log);
+      for (i = 0; i < todo.length; i++) P.lay(todo[i]);
+      return P;
+    }
+    for (i = 0; i < doc.log.length; i++) P.apply(doc.log[i]);
     return P;
   };
 

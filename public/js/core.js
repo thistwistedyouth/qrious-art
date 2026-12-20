@@ -93,7 +93,9 @@
     layerplus: true, // the studio: a layer has a Strength slider (the step fade) and "Copy this layer" (layer+ with from) (20 Dec 2026). Off, both are gone; drawings that have them still draw
     inside: true, // the studio: "Colour inside only" for a layer, kept as locks:{id: 1} and in each stroke as in:1 (20 Dec 2026). Off, the tick box is gone and colour goes everywhere
     pick: true, // the studio: pick up a colour from the picture, by the Pick up button or by holding a finger still on the paper (20 Dec 2026). Off, both are gone
-    taps: true // the studio: two fingers tapped on the paper is Undo, three is Redo (20 Dec 2026). Off, taps do nothing
+    taps: true, // the studio: two fingers tapped on the paper is Undo, three is Redo (20 Dec 2026). Off, taps do nothing
+    catchup: true, // the studio: kept layer pictures of an earlier moment of the same drawing are used, and only the steps since are done (20 Dec 2026). Off, pictures that are even one step behind are not used
+    standing: true // a drawing drawn again whole (the studio's long way, and every small picture made from strokes) draws only the steps left standing, not the undone ones (20 Dec 2026). Off, every step is done in turn
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 
@@ -308,12 +310,13 @@
   };
 
   var toastTimer = null;
-  QA.toast = function (msg) {
+  // ms: how long the note stays (a long note that is meant to be read out needs longer than the usual 2.6 seconds).
+  QA.toast = function (msg, ms) {
     var t = document.getElementById("qa-toast");
     if (!t) { t = QA.el("div", { id: "qa-toast", role: "status" }); document.body.appendChild(t); }
     t.textContent = msg; t.classList.add("show");
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.remove("show"); }, 2600);
+    toastTimer = setTimeout(function () { t.classList.remove("show"); }, ms > 0 ? ms : 2600);
   };
 
   // Theme picker and sound switch, used on every page.

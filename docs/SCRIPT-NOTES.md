@@ -191,3 +191,22 @@ Added 20 Dec 2026 (the switches `strength`, `drip`, `layerplus`, `inside`, `pick
   the list the drawing code keeps, so they work whatever fingers are set to do. `release` cancels (not ends) a
   line a finger drew while a tap was still possible, and `tapUp` puts the view back before it calls `undo` or
   `redo`. A pencil coming down, a finger landing late, moving or staying too long makes it not a tap.
+
+## js/engine.js and js/studio.js: quicker opening
+Added 20 Dec 2026 (the switches `catchup` and `standing`). Three ways a drawing reaches the paper in the studio
+(`showLevel`), tried in this order:
+- QUICK: the kept layer pictures are of this very log (`pics.n` and `pics.sig`): `Painting.adopt`, nothing drawn.
+- CATCH UP (`catchup`): the kept pictures are of an earlier moment of the same drawing (`logSig(d, pics.n)` is the
+  sum of the first `pics.n` steps). `adopt` takes the log cut to that length, then the steps since are done with
+  `apply`, as they were made. This is the usual case after leaving the studio straight after a stroke: the
+  pictures are only made a few seconds after a save (`keepSoon`), and stop if anything is drawn meanwhile.
+- THE LONG WAY (`standing`): `Painting.standing(log)` works out the undo lists the log leaves (`listsOf`, the
+  rules of `apply`, shared with `adopt`) and answers the steps left standing; `Painting.lay(op)` draws one. A
+  stroke that was undone is never drawn, and no Undo redraws anything. The result is the same Painting as after
+  `apply` of every step: it is what `_rebuildAll` has always made. `QA.renderFinal` goes the same way, so every
+  small picture made from strokes on any page is quicker too. A replay still plays every step.
+- `adopt` now takes a drawing with a deleted layer (`layer-`): the layer leaves the list of layers. It still
+  answers false for a layer number used twice, which the studio never makes.
+- `QA.lastOpen` says how it went: `quick`, `from` (how many steps old the pictures were), `why` (why none could
+  be used), `drawn`, and `slow` (the one step that took over a second, if any). After a slow opening the note on
+  screen says the same in words and stays 12 seconds (`QA.toast(msg, ms)`).

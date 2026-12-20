@@ -455,6 +455,22 @@ grep -q '^    strength: true' public/js/core.js \
   && ok "The studio has the handy tools (brush Strength, the Drip brush, a layer's Strength and Copy, Colour inside only, Pick up, finger taps for Undo and Redo), each behind its switch; strokes and steps without them are done as they always were." \
   || say "The handy tools have changed (public/js/engine.js: laidAlpha, _commit, _addLayer, _derive, the step fade; public/js/studio.js; public/studio.html; public/js/slim.js; the switches strength, drip, layerplus, inside, pick, taps). A stroke with no a and no in must still be laid exactly as before."
 
+# Quicker opening (20 Dec 2026, Clive: "it always seems to load with the stroke count ... I think we need to do the
+# small fixes"; switches catchup and standing). Kept layer pictures of an earlier moment of the same drawing are
+# used and the steps since are done; a drawing with a deleted layer can use its kept pictures; and when a drawing
+# must be drawn again, only the steps left standing are drawn. The picture is the same to the dot each way, and
+# with the switches off every step is done in turn as before.
+grep -q '^    catchup: true' public/js/core.js \
+  && grep -q '^    standing: true' public/js/core.js \
+  && grep -qF 'Painting.prototype.standing = function (log) {' public/js/engine.js \
+  && grep -qF 'Painting.prototype.lay = function (op) { this._do(op); this._chg = "all"; };' public/js/engine.js \
+  && grep -qF 'for (i = 0; i < doc.log.length; i++) P.apply(doc.log[i]);' public/js/engine.js \
+  && grep -qF 'if (op.k === "layer+" && gone[op.id]) return false;' public/js/engine.js \
+  && grep -qF 'else if (QA.isOn("catchup") && pics.n > 0 && pics.n < d.log.length && pics.sig === logSig(d, pics.n) && P.adopt(d.log.slice(0, pics.n), pics)) from = pics.n;' public/js/studio.js \
+  && grep -qF 'var todo = from ? d.log.slice(from) : QA.isOn("standing") ? P.standing(d.log) : d.log;' public/js/studio.js \
+  && ok "Opening is quicker (switches catchup, standing): older kept pictures are used and caught up, a deleted layer no longer stops quick open, and a drawing drawn again draws only the steps left standing; switched off, every step is done in turn as before." \
+  || say "Quicker opening has changed (public/js/engine.js: standing, lay, adopt, QA.renderFinal; public/js/studio.js: showLevel; the switches catchup and standing). The picture must be the same to the dot whichever way a drawing is opened."
+
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both
 # kinds of replay, a jump along the bar is drawn in short turns, and the end card sits in the controls, not on the picture.

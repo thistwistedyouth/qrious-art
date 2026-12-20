@@ -138,6 +138,20 @@
     P = new QA.Painting(d);
     var end = 0, strokes = 0, t0 = performance.now();
     var quick = !!(k === 0 && pics && pics.n === d.log.length && pics.sig === logSig(d) && P.adopt(d.log, pics));
+    // Quicker opening (20 Dec 2026, the switches `catchup` and `standing`; Clive: "it always seems to load with
+    // the stroke count"). The kept pictures are made a few seconds after a save, so leaving the studio straight
+    // after a stroke left them one stroke behind, and then they were not used at all. Now pictures of an
+    // earlier moment of this same drawing are laid down, and only the steps since then are done (from > 0).
+    // With no pictures to use, only the steps left standing are drawn (Painting.standing, js/engine.js), not
+    // every stroke that was later undone. why: the reason the pictures could not be used, said in the note.
+    var from = 0, why = "";
+    if (k !== 0) why = "pictures are kept of the first level only";
+    else if (!pics) why = "no pictures of it are kept on this device yet";
+    else if (!quick) {
+      if (pics.n === d.log.length && pics.sig === logSig(d)) why = "the pictures kept of it did not fit";
+      else if (QA.isOn("catchup") && pics.n > 0 && pics.n < d.log.length && pics.sig === logSig(d, pics.n) && P.adopt(d.log.slice(0, pics.n), pics)) from = pics.n;
+      else why = "the pictures kept of it are of another version";
+    }
     if (pics) [].concat(pics.layers || [], pics.snaps || []).forEach(function (l) { if (l.img && l.img.close) l.img.close(); });
     d.log.forEach(function (op) {
       var dur = 0;
@@ -157,23 +171,38 @@
       setAlong();
       setZoomGuide();
       // Drawn the long way: keep its pictures now, so it opens quickly next time.
-      if (k === 0 && !quick && d.log.length) keepSoon();
+      if (k === 0 && !quick && d.log.length) keepSoon();   // (after catching up as well: the pictures are brought up to date)
       // for the test browser, and for a note: was it quick, when it was ready, and how long the drawing took
-      QA.lastOpen = { quick: quick, at: Math.round(performance.now()), ms: Math.round(performance.now() - t0), strokes: strokes };
+      // from: the kept pictures were this many steps old and the rest were done. why: why none could be used.
+      // slow: the one step that took longest, if it took over a second (which step, what it was, how long).
+      QA.lastOpen = { quick: quick, at: Math.round(performance.now()), ms: Math.round(performance.now() - t0), strokes: strokes, from: from, why: why, drawn: o ? o.n : 0, slow: o && o.slow ? o.slow : null };
     }
+    var o = null;
     if (quick) { done(); return; }
-    if (!QA.isOn("gentle")) { d.log.forEach(function (op) { P.apply(op); }); done(); return; }
-    var o = { i: 0, n: 0, shown: 0, save: false };
+    // todo: what is left to do. After kept pictures of an earlier moment: the steps since, done as they were
+    // made. With nothing kept: the steps left standing, laid one by one.
+    var todo = from ? d.log.slice(from) : QA.isOn("standing") ? P.standing(d.log) : d.log;
+    var step = from || !QA.isOn("standing") ? function (op) { P.apply(op); } : function (op) { P.lay(op); };
+    var total = 0;
+    todo.forEach(function (op) { if (op.k === "s") total++; });
+    if (!QA.isOn("gentle")) { todo.forEach(step); done(); return; }
+    o = { i: 0, n: 0, shown: 0, save: false, slow: null };
     function turn(first) {
       if (run !== showRun) return;                       // another drawing or level was opened meanwhile
-      var until = performance.now() + (first === true ? 80 : 50);
-      while (o.i < d.log.length && performance.now() < until) { if (d.log[o.i].k === "s") o.n++; P.apply(d.log[o.i++]); }
-      if (o.i < d.log.length) {
+      var until = performance.now() + (first === true ? 80 : 50), t1, op, took;
+      while (o.i < todo.length && (t1 = performance.now()) < until) {
+        op = todo[o.i++];
+        if (op.k === "s") o.n++;
+        step(op);
+        took = performance.now() - t1;
+        if (took > 1000 && (!o.slow || took > o.slow.ms)) o.slow = { ms: Math.round(took), k: op.k, tool: op.tool || "", pts: op.p ? op.p.length / QA.STRIDE : 0, size: op.size || 0, stroke: o.n };
+      }
+      if (o.i < todo.length) {
         var t = performance.now();
         if (!opening) { opening = o; fit(); }
         if (t - o.shown > 300) {
           o.shown = t; dirty = true;
-          curtain(true, "Opening your drawing: " + o.n + " of " + strokes + " strokes drawn. It opens faster next time.");
+          curtain(true, from ? "Opening your drawing: catching up, " + o.n + " of " + total + " strokes." : "Opening your drawing: " + o.n + " of " + total + " strokes drawn. It opens faster next time.");
         }
         setTimeout(turn, 0);
         return;
@@ -183,7 +212,12 @@
       done();
       if (was) {
         var secs = Math.round((performance.now() - t0) / 1000);
-        if (secs >= 3) QA.toast("Opened: " + strokes + " strokes drawn again in " + secs + " seconds. Leave the studio open a few seconds and it opens at once next time.");
+        if (secs >= 3) {
+          // In plain words, what took the time: something to read out when it is slow.
+          var slow = o.slow ? " One step alone took " + Math.round(o.slow.ms / 100) / 10 + " seconds (" + (o.slow.k === "s" ? "stroke " + o.slow.stroke + ", " + ((QA.TOOLS[o.slow.tool] || {}).name || o.slow.tool) + ", size " + o.slow.size + ", " + o.slow.pts + " points" : o.slow.k === "undo" ? "an Undo after stroke " + o.slow.stroke : "a step after stroke " + o.slow.stroke) + ")." : "";
+          QA.toast(from ? "Opened: " + total + " strokes done since its pictures were kept, in " + secs + " seconds." + slow
+            : "Opened the long way: " + total + " strokes drawn again in " + secs + " seconds, because " + why + "." + slow + " Next time it should open at once.", 12000);
+        }
         if (was.save) save();
       }
     }
@@ -236,9 +270,10 @@
   // with the undo's snapshots. Opening the drawing again lays those down instead of drawing every stroke,
   // and an undo redraws from strokes only what lies past them (QA.Painting.adopt, js/engine.js).
   // A sum of the log, so pictures kept for another version of the drawing are never used.
-  function logSig(d) {
-    var s = 0, i, o;
-    for (i = 0; i < d.log.length; i++) { o = d.log[i]; s = (s * 31 + (o.t || 0) + (o.p ? o.p.length : 0) + o.k.length) % 2147483647; }
+  // upto: only the first so many steps (for pictures kept at an earlier moment of the same drawing).
+  function logSig(d, upto) {
+    var s = 0, i, o, n = upto === undefined ? d.log.length : Math.min(upto, d.log.length);
+    for (i = 0; i < n; i++) { o = d.log[i]; s = (s * 31 + (o.t || 0) + (o.p ? o.p.length : 0) + o.k.length) % 2147483647; }
     return s;
   }
   var lpTimer = 0, lpSeq = 0, lpSnaps = new Map();   // the snapshots' pictures already made: a snapshot never changes
