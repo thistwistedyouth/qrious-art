@@ -238,3 +238,4 @@ The questions are `docs/artist-questions.html`. What she chose:
 
 ## The front page made light for phones (Clive, 20 Dec 2026)
 - "On my daughter's phone it is just locking on the homepage", "please do the phone fix first if we have to find a way to make the front page light we do not want it to be a heavy loading page", "it should load the finish image whenever the timeline is clicked", "can you start the phone fix now". Built behind the switch `herolite`. A session chose: a phone with 2 GB or less, with Data Saver, or found struggling gets still pictures with "Watch it draw"; every other device still sees the drawing draw itself, resting between frames; a tap on a picture down the side shows the finished picture first, then it draws.
+- "Live please." (20 Dec 2026): the light front page went live.
