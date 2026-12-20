@@ -510,6 +510,22 @@ grep -qF 'sharp: true,' public/js/core.js && grep -qF 'tlbox: true,' public/js/c
   && ok "The timeline has the lightbox (switch tlbox), which only shows; sharp pictures (switch sharp) go up only through AJ's sign-in, by her taps." \
   || say "public/js/lightbox.js must not talk to the server, and a sharp picture may go up only from public/js/timeline.js (Make sharp pictures) and the existing put-on-show taps."
 
+# The simple front page (20 Dec 2026, switch simple; Clive: "Can we just simplify it? ... I think we need a
+# redesign"). One drawing is drawn, once; the small pictures of the others link to the timeline's lightbox; nothing
+# else on the page is drawn from a drawing's strokes; the timeline opens its lightbox from ?see= only for a public
+# drawing's file name.
+PICS_FN="$(sed -n '/^  function buildPics() {/,/^  }/p' public/js/home.js)"
+grep -qF 'simple: true,' public/js/core.js \
+  && grep -qF 'var SIMPLE = FRAME && QA.isOn("simple");' public/js/home.js \
+  && grep -qF 'var SEEPIC = !SIMPLE && QA.isOn("seepic") && !!$("picDlg");' public/js/home.js \
+  && grep -qF 'if (!FRAME || SIMPLE) return;' public/js/home.js \
+  && grep -qF 'if (!box || !QA.steps || !QA.isOn("lessons") || SIMPLE) return;' public/js/home.js \
+  && grep -qF 'if (SIMPLE) { heroDrawn = true; setTimeout(function () { if (asked === heroAsk) letGo(piece); }, 0); stillBar(); return; }' public/js/home.js \
+  && [ -n "$PICS_FN" ] && ! echo "$PICS_FN" | grep -qE 'renderFinal|getDoc|QA\.piece\(|fetch\(|canvas' \
+  && grep -qF 'if (!/^[a-z0-9][a-z0-9._-]*\.json$/i.test(seeFirst)) seeFirst = "";' public/js/timeline.js \
+  && ok "The simple front page (switch simple): one drawing drawn once, the others as small pictures that open the timeline's lightbox, nothing else drawn from strokes." \
+  || say "public/js/home.js: with the switch simple, buildPics must only show pictures the server keeps (no drawing from strokes), and the strip, Draw along and the front page lightbox stay off. public/js/timeline.js must check the ?see= name."
+
 # The front page is light on phones (20 Dec 2026, switch herolite; Clive: "we do not want it to be a heavy loading
 # page"): the replay keeps 2 pictures, shows only what changed and rests after each frame; it waits when it cannot
 # be seen; a phone with little memory, or one found struggling, is shown the finished pictures. Nothing is drawn

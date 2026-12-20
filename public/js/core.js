@@ -82,6 +82,7 @@
     hero30: true,   // the front page's drawing draws itself in 30 seconds at most (20 Dec 2026)
     sharp: true,    // a public drawing also carries a sharp picture (1600 across) for the lightbox; AJ can make them for older ones (20 Dec 2026)
     tlbox: true,    // the timeline page has the lightbox: a tap on a public drawing's picture, or See the picture on My timeline (20 Dec 2026)
+    simple: true,   // the simple front page: one drawing drawn once, the small pictures of the others below it opening the timeline's lightbox; no lightbox, side pictures or Draw along on the front page (20 Dec 2026). Off, the front page is as it was
     herolite: true, // the front page is light on phones: the drawing rests between frames, waits when it cannot be seen, and a struggling phone shows the finished pictures (20 Dec 2026)
     stepquick: true, // the step cards page draws its pictures a little at a time and keeps them on the device, so the next visit shows them at once (16 Dec 2026)
     menu: true,     // the header's Settings button is a menu: My timeline, My scrapbook, Recycle bin, the settings, Sign out; signed in, the Sign in button is gone (16 Dec 2026)

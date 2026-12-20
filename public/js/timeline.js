@@ -308,6 +308,19 @@
     }
     return it;
   }
+  // Opened from the front page on one drawing (the switch `simple`, 20 Dec 2026): timeline.html?line=main&see=FILE
+  // opens the lightbox on that public drawing as soon as the list shows it, once. The address loses "see", so a
+  // reload or the Back button does not open it again.
+  var seeFirst = TLBOX ? new URLSearchParams(location.search).get("see") || "" : "";
+  if (!/^[a-z0-9][a-z0-9._-]*\.json$/i.test(seeFirst)) seeFirst = "";
+  function seeNow(entries) {
+    if (!seeFirst || who !== "aj") return;
+    var hit = entries.filter(function (e) { return !e.local && !e.snap && e.file === seeFirst; })[0];
+    if (!hit) return;
+    seeFirst = "";
+    try { var q = new URLSearchParams(location.search); q.delete("see"); history.replaceState(history.state, "", location.pathname + "?" + q.toString()); } catch (er) {}
+    setTimeout(function () { if (!QA.lightbox.isOpen()) openBox(hit); }, 0);
+  }
   function openBox(e) {
     var list = shownList.filter(function (x) { return !x.snap || x === e; }), i = list.indexOf(e);
     if (i < 0) { list = [e]; i = 0; }
@@ -463,6 +476,7 @@
     });
     entries = flat;
     shownList = entries;
+    seeNow(entries);
     var sb = sharpBar(entries);
     if (sb) list.appendChild(sb);
     var month = "";

@@ -681,3 +681,9 @@ dialog.slim input[type="range"] { width: 100%; }
   .has-menu .site-head .pop { left: 12px; right: 12px; top: calc(100% - 4px); min-width: 0; }
 }
 .tl-backup.hi { outline: 3px solid var(--accent); outline-offset: 4px; }
+
+/* The simple front page (the switch `simple`, 20 Dec 2026): a drawing with no small picture of its own shows its name. */
+.piece .thumb .thumb-name { display: flex; align-items: center; justify-content: center; height: 100%; padding: 12px; text-align: center; color: #8a8a95; font-weight: 600; }
+#gallery .more { grid-column: 1 / -1; margin: 0; }
+.grid.pics a.thumb { text-decoration: none; }
+@media (max-width: 560px) { .grid.pics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } .grid.pics .meta { padding: 8px 10px; } }

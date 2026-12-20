@@ -15,6 +15,27 @@
   // The page is written in the new order. With `frame` off it is put back as it was: Carry on drawing first, the
   // heading above the book, AJ's gallery as a grid, and no pictures down the side.
   var FRAME = QA.isOn("frame"), ALONG = FRAME && QA.isOn("along");
+  // The simple front page (the switch `simple`, 20 Dec 2026; Clive: "Can we just simplify it? Say to just showing
+  // the apple being drawn then link to the pics of the others which then gives the option to watch them stroke
+  // by stroke ... I think we need a redesign", then "maybe use the face yesterday image ... make as a one stop relay").
+  // - ONE drawing is drawn: the newest on the Main timeline, once, 30 seconds at most. Then its finished picture
+  //   stays, with "Watch it again". No page turns to the next one: each new drawing meant reading a whole file
+  //   and setting up its layers again, a pause of seconds on a slow phone, and more memory each time.
+  // - Below it, the small pictures of the others (the ones the server keeps, 360 px across). A tap opens the
+  //   timeline's lightbox on that drawing (timeline.html?line=main&see=...), where it can be watched stroke by stroke.
+  // - The front page's own lightbox, the pictures down the side and the Draw along carousel are not used, and
+  //   nothing on this page is ever drawn from a drawing's strokes except the one drawing being drawn.
+  // With the switch off, the page is as it was.
+  var SIMPLE = FRAME && QA.isOn("simple");
+  if (SIMPLE) {
+    $("alongSec").hidden = true;
+    $("main").insertBefore($("galSec"), $("hero").nextSibling);
+    $("galH").textContent = "More of AJ's pictures";
+    $("gallery").classList.add("pics");
+    $("galSec").querySelector(".section-head .soft").textContent = "Tap one to see it large, then watch it being drawn stroke by stroke.";
+  }
+  // The timeline page, opened on one drawing in its lightbox.
+  function seeHref(piece) { return "timeline.html?line=main&see=" + encodeURIComponent(piece.file); }
   if (!FRAME) {
     var mainEl = $("main"), frameEl = $("frame");
     mainEl.classList.remove("fr");
@@ -166,7 +187,7 @@
     });
   }
   function buildStrip() {
-    if (!FRAME) return;
+    if (!FRAME || SIMPLE) return;
     var s = $("frStrip"), real = pieces.filter(function (p) { return !p.demo; });
     s.textContent = "";
     $("frSide").hidden = real.length < 2;
@@ -217,7 +238,7 @@
   // See the picture (the switch `seepic`, 20 Dec 2026; Clive: "can we have an option that it just loads the image
   // and shows the finished piece"). A tap on the big picture, or "See the picture", opens the finished picture
   // large: the one sent with the drawing, or, for a drawing with none, drawn here once from its strokes.
-  var SEEPIC = QA.isOn("seepic") && !!$("picDlg");
+  var SEEPIC = !SIMPLE && QA.isOn("seepic") && !!$("picDlg");
   // The lightbox (the switch `swipe`, 20 Dec 2026; Clive: "Should it load in a light box and allow swipe to next
   // image?"). It goes through the Main timeline in the order of the pictures down the side: the arrows, a swipe
   // sideways, or the arrow keys. A drawing that is not on the Main timeline (the example egg) is shown alone.
@@ -282,6 +303,13 @@
     $("page").addEventListener("click", function () { showPic(pieces[heroIndex]); });
     $("heroSee").addEventListener("click", function () { showPic(pieces[heroIndex]); });
   }
+  // The simple front page: the big picture, and "See the picture", open the timeline's lightbox on it.
+  if (SIMPLE) {
+    var seeIt = function () { var p = pieces[heroIndex]; if (p && !p.demo) location.href = seeHref(p); };
+    $("page").classList.add("see");
+    $("page").addEventListener("click", seeIt);
+    $("heroSee").addEventListener("click", seeIt);
+  }
   if (SWIPE) {
     $("picBack").addEventListener("click", function () { seeStep(-1); });
     $("picNext").addEventListener("click", function () { seeStep(1); });
@@ -344,8 +372,25 @@
       new MutationObserver(heroHold).observe($("picDlg"), { attributes: true, attributeFilter: ["open"] });
     }
     $("heroPlay").addEventListener("click", function () { playHero(heroIndex, "watch"); });
+  } else if (SIMPLE) $("heroPlay").addEventListener("click", function () { playHero(heroIndex, "watch"); });
+  // The simple front page: once the drawing has been drawn (or was shown still), "Watch it again" (or "Watch it draw").
+  var heroDrawn = false;
+  function stillBar() {
+    var p = pieces[heroIndex];
+    if (SIMPLE) {
+      $("heroPlay").hidden = heroLive || !p || p.demo || !(heroDrawn || still);
+      $("heroPlay").textContent = heroDrawn ? "Watch it again" : "Watch it draw";
+      return;
+    }
+    if (LITE) $("heroPlay").hidden = !still || !(p && p.pic) || heroLive;
   }
-  function stillBar() { if (LITE) $("heroPlay").hidden = !still || !(pieces[heroIndex] && pieces[heroIndex].pic) || heroLive; }
+  // The simple front page: a drawing that has finished is let go (its layers and its file), and the frame keeps
+  // its last picture. Watch it again reads the file afresh (the browser usually still has it).
+  function letGo(piece) {
+    if (!SIMPLE) return;
+    if (hero) { hero.destroy(); hero = null; }
+    if (piece && !piece.demo) delete cache[piece.file];
+  }
 
   function endWithPic(piece) {
     var img = $("heroPic");
@@ -354,6 +399,7 @@
     img.classList.add("gone");
     requestAnimationFrame(function () { requestAnimationFrame(function () { img.classList.remove("gone"); }); });
     coverAt = 0;
+    if (SIMPLE) { heroDrawn = heroDrawn || !still; letGo(piece); stillBar(); return; }
     stillBar();
     heroTimer = setTimeout(turnPage, still ? STILL_MS : 4000);
   }
@@ -407,7 +453,11 @@
           if (gone >= HERO_MAX && piece.pic) { stopped = true; pl.pause(); setTimeout(function () { if (asked === heroAsk) endWithPic(piece); }, 0); return; }
           if (left > 0 && left / pl.speed > Math.max(time, 400)) pl.setSpeed(left / Math.max(time, 400));
         } : null,
-        onend: function () { heroLive = false; if (PHONE && !piece.pic) keepFromFrame(piece); stillBar(); heroTimer = setTimeout(turnPage, 4000); }
+        onend: function () {
+          heroLive = false;
+          if (SIMPLE) { heroDrawn = true; setTimeout(function () { if (asked === heroAsk) letGo(piece); }, 0); stillBar(); return; }
+          if (PHONE && !piece.pic) keepFromFrame(piece); stillBar(); heroTimer = setTimeout(turnPage, 4000);
+        }
       });
       heroLive = true;
       hero.play();
@@ -487,6 +537,26 @@
     });
   }
 
+  // The simple front page: the small pictures of the others on the Main timeline, newest first. Only pictures the
+  // server keeps are shown; a drawing put on show without one shows its name on plain paper. Nothing is drawn here.
+  var PICS_MAX = 12;
+  function buildPics() {
+    var box = $("gallery"), others = pieces.filter(function (p, i) { return !p.demo && i !== 0; });
+    box.textContent = "";
+    $("galSec").hidden = !others.length;
+    others.slice(0, PICS_MAX).forEach(function (piece) {
+      var title = piece.title || "Untitled", own = QA.picOf(piece);
+      var a = QA.el("a", { class: "thumb", href: seeHref(piece), "aria-label": "See " + title + " large" },
+        [own || QA.el("span", { class: "thumb-name", text: title })]);
+      if (piece.w > 0 && piece.h > 0) a.style.aspectRatio = piece.w + " / " + piece.h;
+      box.appendChild(QA.el("div", { class: "piece" }, [a, QA.el("div", { class: "meta" }, [
+        QA.el("div", { class: "name", text: title }),
+        QA.el("div", { class: "when", text: (piece.by ? "by " + byOf(piece) + (piece.date ? ", " : "") : "") + (piece.date || "") })
+      ])]));
+    });
+    if (others.length > PICS_MAX) box.appendChild(QA.el("p", { class: "more" }, [QA.el("a", { class: "btn small", href: "timeline.html?line=main", text: "See all " + (others.length + 1) + " on the timeline" })]));
+  }
+
   // ---------- lessons: AJ's pieces that carry step cards ----------
   // Until she publishes one, the example drawing stands in, labelled as an example.
   // A row that scrolls sideways, with its two arrow buttons: Carry on drawing, and the Draw along carousel.
@@ -534,7 +604,7 @@
 
   function buildLessons() {
     var box = $("lessons");
-    if (!box || !QA.steps || !QA.isOn("lessons")) return;
+    if (!box || !QA.steps || !QA.isOn("lessons") || SIMPLE) return;
     if (ALONG) { buildAlong(); return; }
     var list = pieces.filter(function (p) { return !p.demo && Number(p.steps) > 0; });
     if (!list.length) list = [{ demo: true }];
@@ -600,6 +670,7 @@
       if (!changed) return;
       if (again) cache = {};   // a drawing may have been saved again under the same name
       if (!FRAME) buildGallery();
+      if (SIMPLE) buildPics();
       buildLessons();
       if (!pieces.length) pieces = [{ demo: true }];
       buildStrip();
