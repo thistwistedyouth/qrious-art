@@ -54,3 +54,23 @@ ALL THE LEGS ARE DONE AND IT IS LIVE (8 Dec 2026, Clive: "Yes, go live", save `2
 Paste this into a fresh session, only when the answer is yes:
 
 > QRIOUSART, `zoom`: Yes, go live. Read `CLAUDE.md`, `STATUS.md` and `docs/ideas/infinite-zoom.md` first. Join the side line `zoom` onto `main` and nothing more, watch the upload, look at the live studio and replay in a browser with a made-up drawing kept in that browser only, and write it into `STATUS.md`. (Add "and the blend tools too" to have the switch `blend` set to on first.)
+
+
+## Run: `brushes` (eight more brushes, and blending with settings)
+The plan: `docs/ideas/brushes.md`. Mode: GO FAST (a plain page part; nothing is sent anywhere, no server change). The side line: `claude/wizardly-goldberg-ukwq7i`. Clive, 20 Dec 2026: "Can you plan this and run it in one go."
+
+ALL THE LEGS ARE DONE (20 Dec 2026). NOT LIVE: it waits for Clive's "go live".
+
+| Leg | What | State |
+|---|---|---|
+| 0 | Catch up | DONE 20 Dec 2026: the side line was level with `main` at `dab7c4b` |
+| 1 | The contract: eight tool names, `bs`, `bh`, `bk`, the switches `brushes` and `blendset` | DONE 20 Dec 2026 |
+| 2 | The engine: the eight brushes | DONE 20 Dec 2026 |
+| 3 | The engine: the blend settings, and the rub that keeps colours true | DONE 20 Dec 2026 |
+| 4 | The studio: the Brushes tile and tray, Strength, Hardness, Keep edges, sounds | DONE 20 Dec 2026 |
+| 5 | The walk, the notes, STOP for Clive's yes | DONE 20 Dec 2026. What was tried is in `STATUS.md` |
+
+### The baton for going live
+Paste this into a fresh session, only when the answer is yes:
+
+> QRIOUSART, `brushes`: Yes, go live. Read `CLAUDE.md`, `STATUS.md` and `docs/ideas/brushes.md` first. Join the side line `claude/wizardly-goldberg-ukwq7i` onto `main` and nothing more, watch the upload, and write it into `STATUS.md`.

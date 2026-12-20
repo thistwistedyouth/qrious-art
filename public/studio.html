@@ -84,6 +84,9 @@
     <button class="tool" type="button" data-tool="water" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M19 4l-8 9"/><path d="M11 13c-3 0-5 2-5 5 0 1-1 2-2 2 4 1 9 0 9-5z"/></svg>Water&shy;colour
     </button>
+    <button class="tool" type="button" id="brushBtn" data-switch="brushes" aria-pressed="false" aria-haspopup="true" aria-expanded="false" aria-controls="brushTray">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 21V9"/><path d="M12 21L6 10"/><path d="M12 21l6-11"/><path d="M10.500 9V5.500a1.500 1.500 0 013 0V9z"/><path d="M4.700 10.700L3.200 7.900a1.400 1.400 0 012.500-1.300l1.600 2.800z"/><path d="M19.300 10.700l1.500-2.800a1.400 1.400 0 00-2.500-1.300l-1.600 2.800z"/></svg><span id="brushName">Brushes</span>
+    </button>
     <button class="tool" type="button" data-tool="eraser" aria-pressed="false">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M9 19l-5-5L14 4l6 6-9 9z"/><path d="M8 10l6 6"/><path d="M9 19h11"/></svg>Rubber
     </button>
@@ -112,6 +115,8 @@
     <div id="cursor"></div>
     <div id="promptTag" hidden></div>
   </div>
+
+  <div class="brush-tray" id="brushTray" hidden role="group" aria-label="Brushes"></div>
 
   <aside class="layers" id="layersPanel" hidden aria-label="Layers">
     <h2>Layers</h2>
@@ -163,6 +168,11 @@
     </select>
   </label>
   <button class="btn small" id="trailBtn" type="button" hidden>Choose doodles</button>
+  <span class="blendset" id="blendSet" data-switch="blendset" hidden>
+    <label for="bStrength">Strength <input id="bStrength" type="range" min="1" max="100" value="70"><output id="bStrengthOut" for="bStrength">70</output></label>
+    <label for="bHard">Hardness <input id="bHard" type="range" min="0" max="100" value="40"><output id="bHardOut" for="bHard">40</output></label>
+    <label for="bKeep"><input id="bKeep" type="checkbox"> Keep edges</label>
+  </span>
   <span class="spacer"></span>
   <span class="zoomset">
     <button class="btn small lock" id="lockBtn" type="button" aria-pressed="false" aria-label="Lock the paper, so fingers cannot move or zoom it" data-switch="fingers">Lock</button>

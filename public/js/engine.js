@@ -31,6 +31,17 @@
  *   remembers the patch of the page it touched. It is laid onto its layer inside that patch only, and the
  *   studio shows only the patches that changed (Painting.paint). Outside its patch a stroke has laid nothing,
  *   so the picture is the same to the dot as when the whole page was gone over every time.
+ * Added 20 Dec 2026, the dry set and the paint set (docs/ideas/brushes.md): eight more tools a stroke may name,
+ *   "charcoal", "chalk", "crayon", "marker", "airbrush", "drybrush", "splatter" and "neon" (the Glow pen). Each
+ *   lays colour as the pencil does, on the spare sheet first. Nothing about the older tools changes. A copy of
+ *   the site from before this draws such a stroke as plain round dots.
+ * Added 20 Dec 2026, blending with settings: a "soften" or "smudge" stroke may also carry bs (strength, 1 to
+ *   100: how much each rub does), bh (hardness, 0 to 100: how crisp the rim of the dab is) and bk (1: keep
+ *   edges: when the stroke is done, every dot it rubbed is given back exactly the amount of paint it had, so
+ *   the colours have mixed and the outline and the bare paper are as they were). A stroke with any of the three
+ *   is rubbed with the strength worked into the dab, which keeps colours true however much a place is rubbed.
+ *   A stroke with none of the three is rubbed exactly as it always was: strength from pressure alone, the one
+ *   soft dab, the same sums.
  */
 (function () {
   "use strict";
@@ -57,7 +68,17 @@
     eraser: { name: "Rubber", min: 4, max: 160, def: 30, direct: true },
     trail: { name: "Doodle trail", min: 20, max: 300, def: 120, alpha: 1, blend: "source-over" },
     soften: { name: "Blender", min: 6, max: 200, def: 44, direct: true },
-    smudge: { name: "Smudge", min: 6, max: 200, def: 44, direct: true }
+    smudge: { name: "Smudge", min: 6, max: 200, def: 44, direct: true },
+    // The dry set and the paint set (20 Dec 2026). set: which group of the studio's Brushes tray it is in.
+    // tooth: how coarse the paper's tooth is when the stroke is laid down (the bigger, the coarser); none: smooth.
+    charcoal: { name: "Charcoal", min: 4, max: 140, def: 34, alpha: 0.94, blend: "source-over", set: "dry", tooth: 2.2 },
+    chalk: { name: "Chalk", min: 4, max: 140, def: 30, alpha: 0.9, blend: "source-over", set: "dry", tooth: 3.4 },
+    crayon: { name: "Crayon", min: 3, max: 90, def: 18, alpha: 0.92, blend: "source-over", set: "dry", tooth: 4 },
+    marker: { name: "Marker", min: 4, max: 120, def: 28, alpha: 0.62, blend: "source-over", set: "dry" },
+    airbrush: { name: "Airbrush", min: 10, max: 300, def: 110, alpha: 1, blend: "source-over", set: "paint" },
+    drybrush: { name: "Dry brush", min: 8, max: 200, def: 60, alpha: 0.95, blend: "source-over", set: "paint" },
+    splatter: { name: "Splatter", min: 10, max: 240, def: 90, alpha: 0.96, blend: "source-over", set: "paint" },
+    neon: { name: "Glow pen", min: 2, max: 60, def: 10, alpha: 1, blend: "source-over", set: "paint" }
   };
   // A "direct" tool works straight on its layer (the rubber and the blend tools). The others are drawn on a
   // spare sheet first and laid onto the layer when the stroke ends.
@@ -111,17 +132,36 @@
   function tile(kind) {
     if (tiles[kind]) return tiles[kind];
     var c = makeCanvas(256, 256), x = c.getContext("2d"), img = x.createImageData(256, 256), d = img.data;
-    var r = rng(kind === "paper" ? 11 : 23);
+    var r = rng(kind === "paper" ? 11 : kind === "tooth" ? 37 : 23);
     for (var i = 0; i < d.length; i += 4) {
       if (kind === "paper") {
         var v = r() < 0.5 ? 0 : 255;
         d[i] = d[i + 1] = d[i + 2] = v; d[i + 3] = Math.floor(r() * 255);
+      } else if (kind === "tooth") {
+        // The paper's tooth for the dry set: mostly it takes the stick, with hollows the stick skips over.
+        d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = r() < 0.3 ? 40 + Math.floor(r() * 100) : 190 + Math.floor(r() * 66);
       } else {
         d[i] = d[i + 1] = d[i + 2] = 0; d[i + 3] = 150 + Math.floor(r() * 105);
       }
     }
     x.putImageData(img, 0, 0);
     return (tiles[kind] = c);
+  }
+
+  // The tooth, as coarse as a stick asks (each grain `scale` dots across), worked out here dot by dot so it is
+  // the same on every device and is laid without any stretching.
+  var teeth = {};
+  function toothTile(scale) {
+    if (teeth[scale]) return teeth[scale];
+    var src = tile("tooth").getContext("2d").getImageData(0, 0, 256, 256).data;
+    var c = makeCanvas(256, 256), x = c.getContext("2d"), img = x.createImageData(256, 256), d = img.data, px, py;
+    for (py = 0; py < 256; py++) for (px = 0; px < 256; px++) {
+      var fx = px / scale, fy = py / scale, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = fx - x0, ty = fy - y0;
+      var a = src[(y0 * 256 + x0) * 4 + 3], b = src[(y0 * 256 + x0 + 1) * 4 + 3], e = src[((y0 + 1) * 256 + x0) * 4 + 3], f = src[((y0 + 1) * 256 + x0 + 1) * 4 + 3];
+      d[(py * 256 + px) * 4 + 3] = Math.round((a * (1 - tx) + b * tx) * (1 - ty) + (e * (1 - tx) + f * tx) * ty);
+    }
+    x.putImageData(img, 0, 0);
+    return (teeth[scale] = c);
   }
 
   function paperCanvas(w, h, key) {
@@ -150,6 +190,50 @@
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     return (softDab = c);
   }
+
+  // The same dab with a rim as crisp as asked (blending with settings): hard is 0 (very soft) to 100 (crisp).
+  var hardDabs = {};
+  function hardMask(hard) {
+    var k = Math.max(0, Math.min(100, Math.round(Number(hard) || 0)));
+    if (hardDabs[k]) return hardDabs[k];
+    var c = makeCanvas(64, 64), x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32), inner = 0.04 + 0.9 * k / 100;
+    g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(inner, "rgba(255,255,255,1)"); g.addColorStop(1, "rgba(255,255,255,0)");
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return (hardDabs[k] = c);
+  }
+  // A round dab of one colour, 64 across, fading as the stops say: [[where 0 to 1, how strong 0 to 1], ...].
+  function fadeDab(rgb, stops) {
+    var c = makeCanvas(64, 64), x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (var i = 0; i < stops.length; i++) g.addColorStop(stops[i][0], "rgba(" + rgb[0] + "," + rgb[1] + "," + rgb[2] + "," + stops[i][1] + ")");
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    return c;
+  }
+  // A round dab of loose specks, for the dry set. cell: how big a speck is (in the 64 across); hole: the share
+  // of specks left out; edge: how far out the dab stays full before it fades (0 to 1). rand makes every choice,
+  // so the same stroke makes the same dab.
+  function speckDab(rgb, rand, cell, hole, edge) {
+    var c = makeCanvas(64, 64), x = c.getContext("2d"), img = x.createImageData(64, 64), d = img.data, cx, cy, px, py;
+    for (cy = 0; cy < 64; cy += cell) for (cx = 0; cx < 64; cx += cell) {
+      var dx = cx + cell / 2 - 32, dy = cy + cell / 2 - 32, q = Math.sqrt(dx * dx + dy * dy) / 32;
+      var a = q >= 1 ? 0 : q <= edge ? 1 : (1 - q) / (1 - edge);
+      a = rand() < hole ? 0 : a * (0.45 + 0.55 * rand());
+      var v = Math.round(a * 255);
+      if (!v) continue;
+      for (py = cy; py < cy + cell && py < 64; py++) for (px = cx; px < cx + cell && px < 64; px++) {
+        var o = (py * 64 + px) * 4;
+        d[o] = rgb[0]; d[o + 1] = rgb[1]; d[o + 2] = rgb[2]; d[o + 3] = v;
+      }
+    }
+    x.putImageData(img, 0, 0);
+    return c;
+  }
+  // The numbers of the three sticks: w0 + w1 * pressure is how wide, a0 + a1 * pressure how strong, step how
+  // far to the next dab (in dab widths), then the dab's specks (cell, hole, edge).
+  var STICKS = {
+    charcoal: { w0: 0.6, w1: 0.55, a0: 0.3, a1: 0.65, step: 0.1, cell: 2, hole: 0.14, edge: 0.3 },
+    chalk: { w0: 0.75, w1: 0.35, a0: 0.4, a1: 0.5, step: 0.22, cell: 3, hole: 0.42, edge: 0.8 },
+    crayon: { w0: 0.7, w1: 0.4, a0: 0.4, a1: 0.6, step: 0.14, cell: 2, hole: 0.34, edge: 0.7 }
+  };
 
   function hexRgb(hex) {
     var m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
@@ -211,6 +295,27 @@
       this.work = makeCanvas(this.m, this.m); this.wctx = this.work.getContext("2d");
       this.small = makeCanvas(1, 1); this.sctx = this.small.getContext("2d");
       this.held = [null, null];   // smudge: the patch carried along, and the one for the mirror side
+      // Blending with settings (20 Dec 2026): strength, hardness, keep edges. None of them: as it always was.
+      this.bs = typeof op.bs === "number" && op.bs > 0 ? Math.min(100, op.bs) / 100 : 0;
+      this.mask = typeof op.bh === "number" ? hardMask(op.bh) : softMask();
+      this.keep = op.bk === 1;
+      var withSet = this.bs > 0 || typeof op.bh === "number" || this.keep;
+      // With settings, the strength is worked into the dab itself, and what a rub takes away and what it lays
+      // back go through that very same dab, dot for dot. Laid like this the sums come out exact, so paint that
+      // is rubbed a great deal is no longer worn thin or dulled. (Strokes with no settings: as before.)
+      if (withSet) { this.cut = makeCanvas(this.m, this.m); this.cctx = this.cut.getContext("2d"); }
+      // Keep edges: the layer as it is now is put by on the spare sheet, and the second spare sheet takes a
+      // mark wherever the stroke rubs (a blend tool uses neither). When the stroke is done, every dot it rubbed
+      // is given back exactly the amount of paint it had (_keepEdges), and no other dot is touched.
+      if (this.keep) {
+        P.bctx.globalAlpha = 1; P.bctx.globalCompositeOperation = "copy";
+        P.bctx.drawImage(layer.canvas, 0, 0);
+        P.bctx.globalCompositeOperation = "source-over";
+        this.mctx = P.tctx;
+        this.mctx.setTransform(1, 0, 0, 1, 0, 0);
+        this.mctx.globalAlpha = 1; this.mctx.globalCompositeOperation = "source-over"; this.mctx.fillStyle = "#000";
+        this.mctx.clearRect(0, 0, P.w, P.h);
+      }
     } else {
       this.ctx = P.bctx;
       this.ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -224,6 +329,28 @@
         g.addColorStop(0.9, "rgba(" + rgb + ",0.35)"); g.addColorStop(1, "rgba(" + rgb + ",0)");
         sx.fillStyle = g; sx.fillRect(0, 0, 64, 64);
         this.sprite = s;
+      }
+      // The dry set and the paint set (20 Dec 2026).
+      var K = STICKS[op.tool], col;
+      if (K) { this.K = K; this.sprite = speckDab(hexRgb(op.color), this.rand, K.cell, K.hole, K.edge); }
+      if (op.tool === "airbrush") this.sprite = fadeDab(hexRgb(op.color), [[0, 1], [0.3, 0.55], [0.6, 0.18], [1, 0]]);
+      if (op.tool === "neon") {
+        // The line itself is the colour made pale; behind it lies a halo of the colour.
+        col = hexRgb(op.color);
+        this.halo = fadeDab(col, [[0, 0.9], [0.25, 0.5], [0.6, 0.14], [1, 0]]);
+        this.sprite = fadeDab([Math.round(col[0] + (255 - col[0]) * 0.78), Math.round(col[1] + (255 - col[1]) * 0.78), Math.round(col[2] + (255 - col[2]) * 0.78)],
+          [[0, 1], [0.55, 1], [1, 0]]);
+      }
+      if (op.tool === "drybrush") {
+        // Its bristles, from one side of the brush to the other: where each sits, how much paint it holds,
+        // how readily it runs dry, and how many dabs it is skipping now.
+        var nb = Math.max(6, Math.min(48, Math.round(op.size / 2.5)));
+        this.bris = [];
+        for (var bi = 0; bi < nb; bi++) {
+          var at = nb === 1 ? 0 : bi / (nb - 1) * 2 - 1;
+          this.bris.push({ o: at + (this.rand() - 0.5) * 0.6 / nb, ink: 0.35 + 0.65 * this.rand(), dry: 0.004 + 0.016 * this.rand() * (0.5 + Math.abs(at)), gap: 0 });
+        }
+        this.ux = this.tx = 1; this.uy = this.ty = 0;   // the way the brush is going, and the way it is turning to
       }
       if (op.tool === "trail") {
         var all = (P.meta && P.meta.stamps) || {}, ids = Array.isArray(op.d) ? op.d : [];
@@ -247,12 +374,20 @@
   };
   Stroker.prototype.add = function (x, y, pr, tilt) {
     if (this.n === 0) {
-      this.carry = this.stamp(x, y, pr, tilt);
+      // A dry brush waits to see which way it is going before its first dab (end() lays it for a tap).
+      if (this.bris) { this.first = [x, y, pr, tilt]; this.carry = 0; }
+      else this.carry = this.stamp(x, y, pr, tilt);
       this.lx = x; this.ly = y; this.lp = pr; this.lt = tilt; this.n = 1;
       return;
     }
     var dx = x - this.lx, dy = y - this.ly, d = Math.sqrt(dx * dx + dy * dy);
     if (d <= 0) return;
+    if (this.bris) {
+      this.tx = dx / d; this.ty = dy / d;
+      if (this.first) { this.first = null; this.ux = this.tx; this.uy = this.ty; }
+      // Going back the way it came, a flat brush does not spin round: it is the same brush, pulled the other way.
+      else if (this.tx * this.ux + this.ty * this.uy < 0) { this.tx = -this.tx; this.ty = -this.ty; }
+    }
     var pos = this.carry, guard = 0;
     while (pos <= d && guard++ < 20000) {
       var f = pos / d;
@@ -264,7 +399,7 @@
   // One rub of a blend tool at x, y, r across and s strong (0 to 1). side is 0, or 1 for the mirror side.
   // What is under the dab becomes: itself, less s of itself, plus s of the patch (through the soft round dab).
   Stroker.prototype.rub = function (x, y, r, s, side) {
-    var ctx = this.ctx, w = this.wctx, m = this.m, d = r * 2, mask = softMask();
+    var ctx = this.ctx, w = this.wctx, m = this.m, d = r * 2, mask = this.mask;
     w.globalCompositeOperation = "copy"; w.globalAlpha = 1;
     if (this.tool === "soften") {
       // Made small and big again, a patch comes back blurred: that is the blend.
@@ -282,21 +417,43 @@
       }
       w.drawImage(held, 0, 0);
     }
-    w.globalCompositeOperation = "destination-in";
-    w.drawImage(mask, 0, 0, 64, 64, 0, 0, m, m);
-    ctx.globalAlpha = s;
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.drawImage(mask, 0, 0, 64, 64, x - r, y - r, d, d);
-    ctx.globalCompositeOperation = "lighter";
-    ctx.drawImage(this.work, 0, 0, m, m, x - r, y - r, d, d);
+    if (this.keep) { var k = this.mctx; k.beginPath(); k.arc(x, y, r + 1, 0, 6.2832); k.fill(); }
+    if (this.cut) {
+      // With settings. The dab is made as strong as this rub, the patch is cut through it, and then the layer
+      // gives up exactly what the dab covers and takes the patch in its place. Nothing is laid half see-through,
+      // which is the step where a browser's sums round the colours a little dull each time.
+      var cx = this.cctx;
+      cx.globalCompositeOperation = "copy"; cx.globalAlpha = s;
+      cx.drawImage(mask, 0, 0, 64, 64, 0, 0, m, m);
+      w.globalCompositeOperation = "destination-in";
+      w.drawImage(this.cut, 0, 0);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.drawImage(this.cut, 0, 0, m, m, x - r, y - r, d, d);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(this.work, 0, 0, m, m, x - r, y - r, d, d);
+    } else {
+      w.globalCompositeOperation = "destination-in";
+      w.drawImage(mask, 0, 0, 64, 64, 0, 0, m, m);
+      ctx.globalAlpha = s;
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.drawImage(mask, 0, 0, 64, 64, x - r, y - r, d, d);
+      ctx.globalCompositeOperation = "lighter";
+      ctx.drawImage(this.work, 0, 0, m, m, x - r, y - r, d, d);
+    }
     if (this.tool === "smudge") {   // pick up what is here now, to push it on with the next rub
       var h = this.held[side].getContext("2d");
       h.globalCompositeOperation = "copy";
       h.drawImage(this.src, x - r, y - r, d, d, 0, 0, m, m);
     }
   };
+  // The end of the line, before it is laid on the layer: a dry brush that was only tapped leaves its one dab.
+  Stroker.prototype.end = function () {
+    if (this.first) { var f = this.first; this.first = null; this.stamp(f[0], f[1], f[2], f[3]); }
+  };
   Stroker.prototype.done = function () {
-    if (this.work) { freeCanvas(this.work); freeCanvas(this.small); freeCanvas(this.held[0]); freeCanvas(this.held[1]); }
+    if (this.work) { freeCanvas(this.work); freeCanvas(this.small); freeCanvas(this.held[0]); freeCanvas(this.held[1]); freeCanvas(this.cut); }
+    if (this.K || this.halo || this.tool === "airbrush") { freeCanvas(this.sprite); freeCanvas(this.halo); }
   };
   // Draws one dab and returns how far to move before the next one.
   Stroker.prototype.stamp = function (x, y, pr, tilt) {
@@ -345,17 +502,103 @@
       }
       case "soften": {
         r = Math.max(2, this.size * 0.5 * (0.7 + 0.4 * pr));
-        this.touch(x, y, r);
-        this.rub(x, y, r, 0.3 + 0.5 * pr, 0);
-        if (this.mirror) this.rub(mx, y, r, 0.3 + 0.5 * pr, 1);
+        this.touch(x, y, this.keep ? r + 2 : r);
+        var so = this.bs ? Math.min(0.98, (0.06 + 0.9 * this.bs) * (0.55 + 0.45 * pr)) : 0.3 + 0.5 * pr;
+        this.rub(x, y, r, so, 0);
+        if (this.mirror) this.rub(mx, y, r, so, 1);
         return Math.max(1, r * 0.3);
       }
       case "smudge": {
         r = Math.max(2, this.size * 0.5);
-        this.touch(x, y, r);
-        this.rub(x, y, r, 0.62 + 0.33 * pr, 0);
-        if (this.mirror) this.rub(mx, y, r, 0.62 + 0.33 * pr, 1);
+        this.touch(x, y, this.keep ? r + 2 : r);
+        var sm = this.bs ? Math.min(0.985, (0.25 + 0.74 * this.bs) * (0.85 + 0.15 * pr)) : 0.62 + 0.33 * pr;
+        this.rub(x, y, r, sm, 0);
+        if (this.mirror) this.rub(mx, y, r, sm, 1);
         return Math.max(1, r * 0.1);
+      }
+      case "charcoal": case "chalk": case "crayon": {
+        // A dab of loose specks, turned a quarter, a half or three quarters each time so no pattern shows.
+        var K = this.K, side = this.tool === "charcoal" && tilt > 35 ? 1 + (tilt - 35) / 55 * 1.5 : 1;   // the side of the stick
+        r = Math.max(1, this.size * 0.5 * (K.w0 + K.w1 * pr) * side);
+        this.touch(x, y, r + 1);
+        var qt = Math.floor(this.rand() * 4), co = qt === 0 ? 1 : qt === 2 ? -1 : 0, si = qt === 1 ? 1 : qt === 3 ? -1 : 0;
+        ctx.globalAlpha = (K.a0 + K.a1 * pr) / Math.sqrt(side);
+        ctx.setTransform(co, si, -si, co, x, y);
+        ctx.drawImage(this.sprite, -r, -r, r * 2, r * 2);
+        if (this.mirror) { ctx.setTransform(-co, si, si, co, mx, y); ctx.drawImage(this.sprite, -r, -r, r * 2, r * 2); }
+        ctx.setTransform(1, 0, 0, 1, 0, 0);
+        return Math.max(0.8, r * 2 * K.step);
+      }
+      case "marker": {
+        // A flat tip held at a slant: a bar across the line. Solid on the spare sheet, so one stroke is even.
+        r = Math.max(1, this.size * 0.5);
+        var hh = Math.max(0.8, r * 0.28 * (0.8 + 0.4 * pr)), ux = 0.7071 * r, vy = 0.7071 * hh;
+        this.touch(x, y, r + hh);
+        ctx.beginPath();
+        ctx.moveTo(x - ux - vy, y + ux - vy); ctx.lineTo(x + ux - vy, y - ux - vy); ctx.lineTo(x + ux + vy, y - ux + vy); ctx.lineTo(x - ux + vy, y + ux + vy);
+        ctx.closePath();
+        if (this.mirror) {
+          // (the corners go round the same way as the first bar's, so where the two cross is filled, not cut out)
+          ctx.moveTo(mx + ux - vy, y + ux + vy); ctx.lineTo(mx - ux - vy, y - ux + vy); ctx.lineTo(mx - ux + vy, y - ux - vy); ctx.lineTo(mx + ux + vy, y + ux - vy);
+          ctx.closePath();
+        }
+        ctx.fill();
+        return Math.max(0.5, hh * 0.35);
+      }
+      case "airbrush": {
+        r = Math.max(2, this.size * 0.5 * (0.8 + 0.4 * pr));
+        this.touch(x, y, r);
+        ctx.globalAlpha = 0.03 + 0.13 * pr;
+        ctx.drawImage(this.sprite, x - r, y - r, r * 2, r * 2);
+        if (this.mirror) ctx.drawImage(this.sprite, mx - r, y - r, r * 2, r * 2);
+        return Math.max(1, r * 0.12);
+      }
+      case "drybrush": {
+        // Each bristle leaves its own streak across the way the brush is going, and now and then runs dry.
+        var B = this.bris;
+        r = Math.max(2, this.size * 0.5 * (0.7 + 0.5 * pr));
+        var bw = Math.max(1.2, 2 * r / B.length * 1.1), hb = bw / 2, gone = Math.max(0.6, bw * 0.3);   // small steps: a streak, not a row of ticks
+        // The brush turns smoothly towards the way the line is going, so its bristles do not jump at a bend.
+        this.ux += (this.tx - this.ux) * 0.2; this.uy += (this.ty - this.uy) * 0.2;
+        var ul = Math.sqrt(this.ux * this.ux + this.uy * this.uy) || 1, pxn = -this.uy / ul, pyn = this.ux / ul;
+        this.touch(x, y, r + bw);
+        for (i = 0; i < B.length; i++) {
+          var br = B[i];
+          if (br.gap > 0) { br.gap--; continue; }
+          if (this.rand() < br.dry) { br.gap = 6 + Math.floor(this.rand() * 40); continue; }
+          var bx = pxn * br.o * r, by = pyn * br.o * r;
+          ctx.globalAlpha = br.ink * (0.16 + 0.3 * pr);
+          ctx.fillRect(x + bx - hb, y + by - hb, bw, bw);
+          if (this.mirror) ctx.fillRect(mx - bx - hb, y + by - hb, bw, bw);
+        }
+        return gone;
+      }
+      case "splatter": {
+        // Drops flung around the line: most small and near, a few big or far.
+        var reach = this.size * (0.6 + 0.9 * pr), big = this.size * 0.07, drops = 1 + Math.floor(this.rand() * 2);
+        this.touch(x, y, reach + big * 1.8 + 1);
+        ctx.beginPath();
+        for (i = 0; i < drops; i++) {
+          var sa = this.rand() * 6.2832, sq = this.rand(), dr = Math.max(0.6, big * (0.15 + this.rand() * this.rand() * 1.6));
+          var sx2 = Math.cos(sa) * sq * sq * reach, sy2 = Math.sin(sa) * sq * sq * reach;
+          ctx.moveTo(x + sx2 + dr, y + sy2); ctx.arc(x + sx2, y + sy2, dr, 0, 6.2832);
+          if (this.mirror) { ctx.moveTo(mx - sx2 + dr, y + sy2); ctx.arc(mx - sx2, y + sy2, dr, 0, 6.2832); }
+        }
+        ctx.fill();
+        return Math.max(3, this.size * 0.22);
+      }
+      case "neon": {
+        // The halo goes behind whatever this stroke has already laid, so it never dulls the bright line.
+        r = Math.max(1, this.size * 0.5 * (0.55 + 0.6 * pr));
+        var hr = r * 3.2;
+        this.touch(x, y, hr);
+        ctx.globalCompositeOperation = "destination-over"; ctx.globalAlpha = 0.16;
+        ctx.drawImage(this.halo, x - hr, y - hr, hr * 2, hr * 2);
+        if (this.mirror) ctx.drawImage(this.halo, mx - hr, y - hr, hr * 2, hr * 2);
+        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+        ctx.drawImage(this.sprite, x - r, y - r, r * 2, r * 2);
+        if (this.mirror) ctx.drawImage(this.sprite, mx - r, y - r, r * 2, r * 2);
+        return Math.max(0.5, r * 0.2);
       }
       default: { // rubber
         r = Math.max(1, this.size * 0.5 * (0.6 + 0.5 * pr));
@@ -430,8 +673,9 @@
   // touched (st.rects()): the spare sheet is empty outside them, so nothing outside them could change.
   Painting.prototype._commit = function (op, layer, st) {
     var T = QA.TOOLS[op.tool] || QA.TOOLS.pencil;
+    st.end();
     layer.rev = ++REV;
-    if (isDirect(op.tool)) { layer.ctx.restore(); return; }
+    if (isDirect(op.tool)) { layer.ctx.restore(); if (st.keep) this._keepEdges(layer, st.rects()); return; }
     var b = this.bctx, R = st.rects(), i, x = layer.ctx;
     for (i = 0; i < R.length; i++) {
       b.save(); clipTo(b, R[i]);
@@ -439,6 +683,13 @@
       if (op.tool === "water") {
         b.globalCompositeOperation = "destination-in";
         b.drawImage(this.grain, 0, 0);
+        b.globalCompositeOperation = "source-over";
+      } else if (T.tooth) {
+        // The dry set: the paper's tooth bites out of the stroke, coarser or finer for each stick.
+        b.globalCompositeOperation = "destination-in";
+        if (!this._tooth) this._tooth = {};
+        b.fillStyle = this._tooth[T.tooth] || (this._tooth[T.tooth] = b.createPattern(toothTile(T.tooth), "repeat"));
+        b.fillRect(0, 0, this.w, this.h);
         b.globalCompositeOperation = "source-over";
       }
       b.restore();
@@ -449,6 +700,34 @@
     }
     b.globalAlpha = 1; b.globalCompositeOperation = "source-over";
     x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+  };
+
+  // Keep edges, at the end of a blend stroke. The layer as it was is on the spare sheet, and the second spare
+  // sheet is marked wherever the stroke rubbed. The blended colours are laid over themselves until they are
+  // solid, cut to the marks, and laid onto the layer as it was: only where it had paint, and only as much as
+  // it had. So the colours have mixed, and the outline, the bare paper and how thin the paint is are exactly
+  // as they were. A dot the stroke never rubbed is not changed at all.
+  Painting.prototype._keepEdges = function (layer, R) {
+    var x = layer.ctx, b = this.bctx, i, n;
+    for (i = 0; i < R.length; i++) {
+      x.save(); clipTo(x, R[i]);
+      x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+      for (n = 0; n < 7; n++) x.drawImage(layer.canvas, 0, 0);
+      x.globalCompositeOperation = "destination-in";
+      x.drawImage(this.tmp, 0, 0);
+      x.restore();
+      b.save(); clipTo(b, R[i]);
+      b.globalAlpha = 1; b.globalCompositeOperation = "source-atop";
+      b.drawImage(layer.canvas, 0, 0);
+      b.restore();
+      x.save(); clipTo(x, R[i]);
+      x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+      x.clearRect(R[i][0], R[i][1], R[i][2], R[i][3]);
+      x.drawImage(this.buffer, 0, 0);
+      x.restore();
+    }
+    b.globalAlpha = 1; b.globalCompositeOperation = "source-over";
+    b.clearRect(0, 0, this.w, this.h);
   };
 
   // Does what a step says, without touching the undo lists.
@@ -594,7 +873,7 @@
     var L = this.live;
     if (!L) return;
     this.live = null; L.st.done(); this._chg = "all";
-    if (isDirect(L.op.tool)) { L.layer.ctx.restore(); this._rebuildLayer(L.layer.id); }
+    if (isDirect(L.op.tool)) { L.layer.ctx.restore(); this._rebuildLayer(L.layer.id); if (L.st.keep) this.bctx.clearRect(0, 0, this.w, this.h); }
     else this.bctx.clearRect(0, 0, this.w, this.h);
   };
 

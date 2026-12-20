@@ -754,6 +754,8 @@
         return d.id;
       });
     }
+    // Blending with settings (the switch `blendset`): how strong, how crisp the rim, and whether edges are kept.
+    if (BLENDSET && BSET[tool]) { op.bs = BSET[tool].s; op.bh = BSET[tool].h; if (BSET[tool].k) op.bk = 1; }
     if (!P.beginStroke(op)) return false;
     var pen = e.pointerType === "pen";
     drawing = { id: e.pointerId, op: op, pen: pen, type: e.pointerType, sx: pt.x, sy: pt.y, rx: pt.x, ry: pt.y, lx: pt.x, ly: pt.y, lt: e.timeStamp || performance.now(), vp: 0.6, lp: 0.6 };
@@ -928,13 +930,114 @@
   function setTool(tool) {
     S.tool = tool;
     if (!QA.TOOLS[tool].direct) lastPaint = tool;
-    Array.prototype.forEach.call(document.querySelectorAll(".tool"), function (b) {
+    Array.prototype.forEach.call(document.querySelectorAll(".tool[data-tool]"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-tool") === tool ? "true" : "false");
     });
     var T = QA.TOOLS[tool], sz = $("size");
     sz.min = T.min; sz.max = T.max; sz.value = S.sizes[tool];
     $("sizeOut").textContent = S.sizes[tool];
     $("trailBtn").hidden = tool !== "trail";
+    if (BRUSHES) {
+      // The Brushes tile shows the tray brush last chosen, and is lit while that brush is the tool.
+      if (T.set) { trayBrush = tool; try { localStorage.setItem(QA.bookKey("qa-brush"), tool); } catch (e) {} }
+      $("brushBtn").setAttribute("aria-pressed", T.set ? "true" : "false");
+      $("brushName").textContent = trayBrush ? QA.TOOLS[trayBrush].name : "Brushes";
+    }
+    if (BLENDSET) showBlendSet(tool);
+  }
+
+  // ---------- the Brushes tray (the switch `brushes`, 20 Dec 2026): the dry set and the paint set ----------
+  var BRUSHES = QA.isOn("brushes"), TRAY_SETS = [["dry", "Dry"], ["paint", "Paint"]];
+  var TRAY_SIZE = { charcoal: 26, chalk: 26, crayon: 16, marker: 22, airbrush: 50, drybrush: 40, splatter: 56, neon: 11 };
+  var trayBrush = "";
+  try { trayBrush = localStorage.getItem(QA.bookKey("qa-brush")) || ""; } catch (e) {}
+  if (!QA.TOOLS[trayBrush] || !QA.TOOLS[trayBrush].set) trayBrush = "";
+  function trayTools() {
+    var out = [];
+    TRAY_SETS.forEach(function (s) { Object.keys(QA.TOOLS).forEach(function (k) { if (QA.TOOLS[k].set === s[0]) out.push(k); }); });
+    return out;
+  }
+  // A little line drawn with each brush, in the colour chosen, on this drawing's paper: one small sheet, cut into strips.
+  function traySamples(tools) {
+    var W = 372, H = 92, d = QA.newDoc("square", doc ? doc.paper : "white", "", ""), out = {};
+    d.w = W; d.h = H * tools.length;
+    tools.forEach(function (tool, n) {
+      var p = [], i, y0 = n * H + H / 2;
+      for (i = 0; i <= 40; i++) p.push(Math.round((34 + i * 7.6) * 10), Math.round((y0 + Math.sin(i / 6.4) * 16) * 10), Math.round(70 + 150 * Math.sin(Math.PI * i / 40)), 8, 0);
+      d.log.push({ k: "s", tool: tool, color: S.color, size: TRAY_SIZE[tool] || QA.TOOLS[tool].def, layer: 1, mirror: 0, seed: 7 + n, t: n, p: p });
+    });
+    var Pt = QA.renderFinal(d), all = document.createElement("canvas");
+    all.width = d.w; all.height = d.h; Pt.render(all.getContext("2d")); Pt.free();
+    tools.forEach(function (tool, n) {
+      var c = document.createElement("canvas"); c.width = W; c.height = H;
+      c.getContext("2d").drawImage(all, 0, n * H, W, H, 0, 0, W, H);
+      out[tool] = c;
+    });
+    all.width = all.height = 0;
+    return out;
+  }
+  function closeTray() {
+    if (!BRUSHES) return;
+    $("brushTray").hidden = true; $("brushBtn").setAttribute("aria-expanded", "false");
+  }
+  function openTray() {
+    var tray = $("brushTray"), tools = trayTools(), pics = traySamples(tools);
+    tray.textContent = "";
+    TRAY_SETS.forEach(function (s) {
+      tray.appendChild(QA.el("h2", { text: s[1] }));
+      tools.forEach(function (tool) {
+        if (QA.TOOLS[tool].set !== s[0]) return;
+        tray.appendChild(QA.el("button", {
+          class: "tray-brush", type: "button", "data-brush": tool, "aria-pressed": tool === S.tool ? "true" : "false",
+          onclick: function () { setTool(tool); closeTray(); }
+        }, [pics[tool], QA.el("span", { text: QA.TOOLS[tool].name })]));
+      });
+    });
+    tray.hidden = false; $("brushBtn").setAttribute("aria-expanded", "true");
+  }
+  if (BRUSHES) {
+    // One tap goes back to the brush last chosen and opens the tray to choose another. A second tap shuts it.
+    $("brushBtn").addEventListener("click", function () {
+      if (!$("brushTray").hidden) { closeTray(); return; }
+      if (trayBrush && !QA.TOOLS[S.tool].set) setTool(trayBrush);
+      openTray();
+    });
+    document.addEventListener("pointerdown", function (e) {
+      if ($("brushTray").hidden || $("brushTray").contains(e.target) || $("brushBtn").contains(e.target)) return;
+      closeTray();
+    }, true);
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeTray(); });
+  }
+
+  // ---------- blending with settings (the switch `blendset`, 20 Dec 2026) ----------
+  // Kept on the device for each of the two tools: s how strong (1 to 100), h how crisp the rim (0 to 100),
+  // k keep edges (colour is moved only where there is colour already).
+  var BLENDSET = QA.isOn("blendset");
+  var BSET = { soften: { s: 70, h: 40, k: 0 }, smudge: { s: 80, h: 40, k: 0 } };
+  (function () {
+    try {
+      var m = JSON.parse(localStorage.getItem(QA.bookKey("qa-blendset"))) || {};
+      Object.keys(BSET).forEach(function (t) {
+        var o = m[t]; if (!o) return;
+        if (o.s >= 1 && o.s <= 100) BSET[t].s = Math.round(o.s);
+        if (o.h >= 0 && o.h <= 100) BSET[t].h = Math.round(o.h);
+        BSET[t].k = o.k ? 1 : 0;
+      });
+    } catch (e) {}
+  })();
+  function blendKeep() { try { localStorage.setItem(QA.bookKey("qa-blendset"), JSON.stringify(BSET)); } catch (e) {} }
+  function showBlendSet(tool) {
+    var b = BSET[tool];
+    $("blendSet").hidden = !b;
+    if (!b) return;
+    $("bStrength").value = b.s; $("bStrengthOut").textContent = b.s;
+    $("bHard").value = b.h; $("bHardOut").textContent = b.h;
+    $("bKeep").checked = !!b.k;
+  }
+  if (BLENDSET) {
+    $("bStrength").addEventListener("input", function (e) { if (BSET[S.tool]) { BSET[S.tool].s = Number(e.target.value); $("bStrengthOut").textContent = e.target.value; blendKeep(); } });
+    $("bHard").addEventListener("input", function (e) { if (BSET[S.tool]) { BSET[S.tool].h = Number(e.target.value); $("bHardOut").textContent = e.target.value; blendKeep(); } });
+    $("bKeep").addEventListener("change", function (e) { if (BSET[S.tool]) { BSET[S.tool].k = e.target.checked ? 1 : 0; blendKeep(); } });
   }
 
   // ---------- the doodle trail: which doodles it leaves ----------
@@ -993,7 +1096,7 @@
     save().then(function () { location.href = "doodles.html"; });
   });
   if (QA.isOn("doodles")) loadTrail();
-  Array.prototype.forEach.call(document.querySelectorAll(".tool"), function (b) {
+  Array.prototype.forEach.call(document.querySelectorAll(".tool[data-tool]"), function (b) {
     b.addEventListener("click", function () { setTool(b.getAttribute("data-tool")); });
   });
   function setColour(c) {

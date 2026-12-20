@@ -408,6 +408,24 @@ grep -q '^    editcopy: true' public/js/core.js \
   && ok "My timeline has Edit picture (opens at once, no older version kept first) and Edit as a new copy (switch editcopy); a drawing from the server still never replaces one on the device without keeping it." \
   || say "Edit on My timeline has changed (public/js/timeline.js: goEdit, copyEditBtn, the switch editcopy), or a drawing from the server no longer keeps the one on the device first (public/js/aj.js keepHere)."
 
+# More brushes and blending with settings (20 Dec 2026, Clive: "add charcoal dry and neon and paint affect brushes
+# to the art pad. Could we also improve the blend options ... some settings like hardness and opacity"; switches
+# brushes and blendset; docs/ideas/brushes.md). The eight brushes are in the engine whatever the switches say, so a
+# drawing made with them always replays. A blend stroke with none of bs, bh, bk is rubbed exactly as it always was:
+# the old lines of the rub are still there, word for word.
+grep -q '^    brushes: true' public/js/core.js \
+  && grep -q '^    blendset: true' public/js/core.js \
+  && [ "$(grep -cE '^    (charcoal|chalk|crayon|marker|airbrush|drybrush|splatter|neon): \{ name: ' public/js/engine.js)" = "8" ] \
+  && grep -qF 'var so = this.bs ? Math.min(0.98, (0.06 + 0.9 * this.bs) * (0.55 + 0.45 * pr)) : 0.3 + 0.5 * pr;' public/js/engine.js \
+  && grep -qF 'var sm = this.bs ? Math.min(0.985, (0.25 + 0.74 * this.bs) * (0.85 + 0.15 * pr)) : 0.62 + 0.33 * pr;' public/js/engine.js \
+  && grep -qF 'this.mask = typeof op.bh === "number" ? hardMask(op.bh) : softMask();' public/js/engine.js \
+  && grep -qF '      ctx.drawImage(mask, 0, 0, 64, 64, x - r, y - r, d, d);' public/js/engine.js \
+  && grep -qF 'if (BLENDSET && BSET[tool]) { op.bs = BSET[tool].s; op.bh = BSET[tool].h; if (BSET[tool].k) op.bk = 1; }' public/js/studio.js \
+  && grep -qF 'id="brushBtn" data-switch="brushes"' public/studio.html \
+  && grep -qF 'id="blendSet" data-switch="blendset"' public/studio.html \
+  && ok "The studio has the Brushes tray (eight brushes, switch brushes) and Strength, Hardness and Keep edges for the blend tools (switch blendset); a blend stroke with no settings is rubbed as it always was." \
+  || say "The brushes or the blend settings have changed (public/js/engine.js: QA.TOOLS, Stroker.rub and stamp; public/js/studio.js; public/studio.html; the switches brushes and blendset). An old blend stroke must still be rubbed exactly as before."
+
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both
 # kinds of replay, a jump along the bar is drawn in short turns, and the end card sits in the controls, not on the picture.

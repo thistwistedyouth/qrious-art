@@ -118,3 +118,34 @@ The slider, from the right (as it is) to the left:
           pace. The first and last point of every stroke always stay.
 The preview is the copy itself, drawn by the same code that replays it, and is compared with the original
 pixel by pixel, so "Looks the same" is measured, not promised.
+
+## js/engine.js and js/studio.js: the brushes and the blend settings
+
+Added 20 Dec 2026 (the switches `brushes` and `blendset`, the plan `docs/ideas/brushes.md`).
+- `QA.TOOLS` has eight more tools, each with `set` ("dry" or "paint"), which is what puts it in the studio's tray.
+  `tooth` is how coarse the paper's bite is for that stick. The engine draws them whatever the switches say.
+- `Stroker.stamp` has a case for each. Every chance choice comes from the stroke's own `rand`, and each case calls
+  `touch` with the farthest it lays anything: what lies outside is cut off when the stroke is laid on its layer.
+- THE DRY SET lays a dab of loose specks (`speckDab`, `STICKS`), turned a quarter each time. When the stroke is
+  laid on the layer, `_commit` cuts it with the tooth (`toothTile`), worked out dot by dot so it is the same on
+  every device and is laid with no stretching. (A stretched pattern came out a shade different depending on the
+  patch it was held to, which a test caught.)
+- THE DRY BRUSH does not lay its first dab until it knows which way it is going (`this.first`). `Stroker.end`,
+  called at the top of `_commit`, lays that dab for a tap. It turns towards the line a fifth of the way each dab,
+  and a line that doubles back does not turn it round.
+- THE GLOW PEN lays its halo behind what the stroke has already laid (`destination-over`), then its pale core.
+- BLENDING. `rub` has two ways. A stroke with none of `bs`, `bh`, `bk` goes the old way, word for word, so an old
+  drawing replays as it was. A stroke with any of them (`this.cut`) has the strength worked into the dab, and the
+  layer gives up exactly what the dab covers (`destination-out`) before it takes the patch (`lighter`), both with
+  no see-through-ness. Laid like that a browser's sums are exact, so colour and paint are not worn away. Do not
+  put `globalAlpha` back into that path: that is the step that dulled the colours.
+- KEEP EDGES (`bk`). When the stroke begins, the layer is copied to the spare sheet (`P.buffer`) and the second
+  spare sheet (`P.tmp`) is wiped; each rub marks a round on it. `Painting._keepEdges`, called from `_commit`, lays
+  the blended colours over themselves seven times (so thin paint counts as solid colour), cuts that to the marks,
+  lays it `source-atop` the layer as it was, and puts the result back. A dot with no mark is not changed at all.
+  `cancelStroke` wipes the spare sheet. A blend tool uses neither spare sheet for anything else.
+- THE STUDIO (`js/studio.js`): `openTray` builds the tray each time from `QA.TOOLS`, with a sample of each brush
+  drawn by the engine itself (`traySamples`: one small made-up drawing, cut into strips) in the colour chosen on
+  this drawing's paper. `setTool` lights the Brushes tile and names it. The last tray brush is kept on the device
+  (`qa-brush`), and so are the blend settings for each of the two tools (`qa-blendset`). `startDraw` writes `bs`,
+  `bh` and, when ticked, `bk` into a blend stroke.
