@@ -40,6 +40,16 @@ Each is small and sends nothing anywhere. A rough size is given: S small, M medi
 - The pads already have a kaleidoscope; the round mirror is the studio's own and shares no code it would have to change.
 - Nothing here touches the server, `public/api/aj.php` or `public/js/aj.js`.
 
+## What the build chose (20 Dec 2026)
+- Clive's extras: 2 (Shine), 4 (lighter and darker), 6 (quick sizes), 8 (eye guide).
+- CIRCLE AND ROUND ARE TICK BOXES ON THE STRIP, beside Mirror, not tiles on the rail: both work with whichever brush is chosen, as Mirror does, so a tile (which chooses a tool) would have been the wrong kind of control. With Circle ticked an "Oval" box shows; with Round ticked a list of how many times round (4, 6, 8, 12, 16, 24) shows.
+- THE ROUND MIRROR'S MIDDLE starts in the middle of the page and is shown by a small pink cross with a short spoke for each copy. Press on the cross and drag to move it (no extra tap to set it). Each level of a zoom drawing has its own middle. The rubber and the blend tools never go round.
+- THE CIRCLE is drawn when the finger lifts, so nothing is laid while it is being sized; a dotted pink ring shows it. A drag shorter than 2 dots says "Drag out from the middle to make a circle" and draws nothing. Points every 3 dots or so, 24 at least, 720 at most, a made-up even pressure, 6 thousandths of a second apart (so a replay draws it round).
+- SHINE is a brush in the Brushes tray (paint set), always white whatever colour is chosen; a tap leaves one shine dot. Its little sample in the tray is shown on a grey band, as white on white paper cannot be seen.
+- SHADES sit under the colours with a small "Shades" label: two lighter, the colour, two darker. They are worked out from the colour last chosen from the colours or the colour box, so tapping a shade does not move the shades along.
+- QUICK SIZES are 2, 5, 10, 20, 40, only those the chosen brush can be (the pencil, for example, has 2, 5, 10, 20, 40; the glow pen 2 to 40).
+- THE ROUND MIRROR'S SPEED: every copy is made up on its own round sheet, and only where the stroke has just been. Many small patches of the page are gone over as one, which made it 5 to 8 times quicker than gone over one by one. When the stroke ends it is made up afresh from the whole stroke, so the dots laid are the same in the studio and in a replay.
+
 ## Rules for the run
 - GO FAST parts, but built on the side line and live only with Clive's "go live", as the last four runs were.
 - The format is only added to. A drawing with none of the new things is drawn exactly as before: the old six made-up drawings must come out the same to the dot.

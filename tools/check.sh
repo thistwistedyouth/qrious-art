@@ -464,6 +464,27 @@ grep -q '^    strength: true' public/js/core.js \
   && ok "A replay's frame has a time limit, a jump along the bar is drawn in short turns, and the end card sits in the controls." \
   || say "A replay must stay smooth: due() in both ticks of public/js/engine.js, seek(..., 24) in replay.js and studio.js, the switch smooth, and the end card inside the controls of replay.html."
 
+# Eyes (20 Dec 2026, Clive: "Can you make a one stop relay for the air brush job and 1 and 2", extras 2, 4, 6, 8;
+# switches circle, roundmirror, shine, shades, quicksizes, eyeguide; docs/ideas/eyes.md). The engine knows rm and
+# the Shine whatever the switches say, so a drawing made with them always replays. A round stroke is laid from the
+# whole stroke at the end, the same way in the studio and in a replay. A rubber or blend stroke never goes round.
+grep -q '^    circle: true' public/js/core.js \
+  && grep -q '^    roundmirror: true' public/js/core.js \
+  && grep -q '^    shine: true' public/js/core.js \
+  && grep -q '^    shades: true' public/js/core.js \
+  && grep -q '^    quicksizes: true' public/js/core.js \
+  && grep -q '^    eyeguide: true' public/js/core.js \
+  && grep -qF '    airbrush: { name: "Airbrush", min: 2, max: 300,' public/js/engine.js \
+  && grep -qF '    shine: { name: "Shine", min: 2, max: 80,' public/js/engine.js \
+  && grep -qF 'this.rm = isDirect(op.tool) ? null : roundOf(op.rm);' public/js/engine.js \
+  && grep -qF 'if (!(n >= 2 && n <= 24) || !isFinite(cx) || !isFinite(cy)) return null;' public/js/engine.js \
+  && grep -qF 'st.rm.clear = true; st.rbox = st.box.slice(); st.rboxM = st.boxM.slice();' public/js/engine.js \
+  && grep -qF 'if (tool === "shine") op.color = "#ffffff";' public/js/studio.js \
+  && grep -qF 'data-switch="roundmirror"' public/studio.html \
+  && grep -qF 'data-switch="circle"' public/studio.html \
+  && ok "The studio has the round mirror, the circle tool, the Shine, shades, quick sizes and the eye guide (six switches); a round stroke is laid the same way live and in a replay; the airbrush goes down to 2." \
+  || say "The eye tools have changed (public/js/engine.js: QA.TOOLS, roundOf, Painting._round and _commit; public/js/studio.js; public/studio.html; the six switches). A round stroke must be laid from the whole stroke, the same way live and in a replay."
+
 # ---------------------------------------------------------------- 4. the weight
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
 # efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the

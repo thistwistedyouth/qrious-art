@@ -57,6 +57,19 @@
  *     has paint, and the layer's outline and bare places stay exactly as they were.
  *   A drawing (each level) may also carry locks:{layer id: 1}: the layers the studio has "Colour inside only"
  *   switched on for. Like "names" it is only a setting the studio reads: it changes nothing about a replay.
+ * Added 20 Dec 2026, eyes (docs/ideas/eyes.md). Each is an addition: a drawing with none of them is drawn
+ *   exactly as before, and a copy of the site from before this draws what it can (see each).
+ *   - A stroke that lays colour may carry rm:{cx, cy, n} (the round mirror): the stroke is laid n times (2 to
+ *     24), turned round the point cx, cy (in the page's units) by a whole turn divided by n each time. All the
+ *     copies are made up on the spare sheet first and laid as one stroke, as the plain mirror's two sides are,
+ *     so where copies cross they are not laid twice, and the paper's tooth or grain is the same on every copy.
+ *     It is one step: one Undo takes all of it away. A copy of the site from before this lays the first only.
+ *     A rubber or blend stroke never carries it.
+ *   - A stroke may carry sh:{c, cx, cy, rx, ry}: it was made by the circle tool (c "o", a circle, rx = ry) or
+ *     the oval (c "e"), round the middle cx, cy. It is a label only: the stroke's points already run round the
+ *     shape, so it is drawn exactly like any other stroke, by every copy of the site.
+ *   - One more tool a stroke may name, "shine": a soft white highlight, the shine in an eye. The studio always
+ *     gives it the colour #ffffff. A copy of the site from before this draws it as plain round white dots.
  */
 (function () {
   "use strict";
@@ -94,7 +107,8 @@
     drybrush: { name: "Dry brush", min: 8, max: 200, def: 60, alpha: 0.95, blend: "source-over", set: "paint" },
     splatter: { name: "Splatter", min: 10, max: 240, def: 90, alpha: 0.96, blend: "source-over", set: "paint" },
     neon: { name: "Glow pen", min: 2, max: 60, def: 10, alpha: 1, blend: "source-over", set: "paint" },
-    drip: { name: "Drip", min: 4, max: 80, def: 16, alpha: 0.96, blend: "source-over", set: "paint" }
+    drip: { name: "Drip", min: 4, max: 80, def: 16, alpha: 0.96, blend: "source-over", set: "paint" },
+    shine: { name: "Shine", min: 2, max: 80, def: 14, alpha: 1, blend: "source-over", set: "paint" }
   };
   // A "direct" tool works straight on its layer (the rubber and the blend tools). The others are drawn on a
   // spare sheet first and laid onto the layer when the stroke ends.
@@ -289,6 +303,49 @@
   }
   function clipTo(ctx, r) { ctx.beginPath(); ctx.rect(r[0], r[1], r[2], r[3]); ctx.clip(); }
 
+  // ---------- the round mirror (20 Dec 2026, eyes) ----------
+  // rm:{cx, cy, n} made safe: n a whole number from 2 to 24, the middle a number. Anything else: none.
+  function roundOf(rm) {
+    if (!rm || typeof rm !== "object") return null;
+    var n = Math.round(Number(rm.n)), cx = Number(rm.cx), cy = Number(rm.cy);
+    if (!(n >= 2 && n <= 24) || !isFinite(cx) || !isFinite(cy)) return null;
+    return { cx: cx, cy: cy, n: n, clear: true };
+  }
+  // Copy k of n: the canvas is turned round the middle by k n-ths of a whole turn.
+  function turnTo(ctx, R, k) {
+    var a = 6.283185307179586 * k / R.n, c = Math.cos(a), s = Math.sin(a);
+    ctx.setTransform(c, s, -s, c, R.cx - c * R.cx + s * R.cy, R.cy - s * R.cx - c * R.cy);
+  }
+  // Box b turned by k n-ths of a turn: the patch [x, y, w, h] round its four turned corners, a little wider (soft
+  // edges and the smoothing of a turned picture), inside the page. None if b is empty or off the page.
+  function turnedBox(R, b, k, W, H) {
+    if (!b || b[2] < b[0]) return null;
+    var a = 6.283185307179586 * k / R.n, c = Math.cos(a), s = Math.sin(a), q = emptyBox();
+    [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].forEach(function (p) {
+      var dx = p[0] - R.cx, dy = p[1] - R.cy;
+      grow(q, R.cx + c * dx - s * dy, R.cy + s * dx + c * dy, 2);
+    });
+    return patches(q, null, W, H, false)[0] || null;
+  }
+  function overlaps(m, n) { return !!(m && n && m[0] < n[0] + n[2] && n[0] < m[0] + m[2] && m[1] < n[1] + n[3] && n[1] < m[1] + m[3]); }
+  // The patches of every copy: each box, turned round the middle n times, as the box round its four turned
+  // corners. Patches may overlap; whatever uses them draws the same thing twice, never lays it twice.
+  function turned(R, boxes, W, H, whole) {
+    var out = [];
+    boxes.forEach(function (b) {
+      if (!b || b[2] < b[0]) return;
+      if (whole) { if (!out.length) out.push([0, 0, W, H]); return; }
+      for (var k = 0; k < R.n; k++) { var T = turnedBox(R, b, k, W, H); if (T) out.push(T); }
+    });
+    // More than a few patches: one that holds them all is much quicker to go over than many small ones.
+    if (out.length > 4) {
+      var all = emptyBox();
+      out.forEach(function (r) { grow(all, r[0], r[1], 0); grow(all, r[0] + r[2], r[1] + r[3], 0); });
+      out = patches(all, null, W, H, false);
+    }
+    return out;
+  }
+
   // ---------- one stroke being drawn ----------
   function Stroker(P, op, layer) {
     this.tool = op.tool; this.size = op.size; this.W = P.w; this.H = P.h; this.mirror = !!op.mirror;
@@ -297,6 +354,8 @@
     // The doodle trail is not measured: its patch is the whole page, as it always was.
     this.box = emptyBox(); this.boxM = emptyBox(); this.now = emptyBox(); this.nowM = emptyBox();
     this.whole = !SWIFT || op.tool === "trail";
+    this.rm = isDirect(op.tool) ? null : roundOf(op.rm);
+    if (this.rm) { this.rbox = emptyBox(); this.rboxM = emptyBox(); }   // touched since the round sheet was last brought up to date
     if (op.tool === "eraser") {
       this.ctx = layer.ctx;
       this.ctx.save();
@@ -350,6 +409,7 @@
       var K = STICKS[op.tool], col;
       if (K) { this.K = K; this.sprite = speckDab(hexRgb(op.color), this.rand, K.cell, K.hole, K.edge); }
       if (op.tool === "airbrush") this.sprite = fadeDab(hexRgb(op.color), [[0, 1], [0.3, 0.55], [0.6, 0.18], [1, 0]]);
+      if (op.tool === "shine") this.sprite = fadeDab(hexRgb(op.color), [[0, 1], [0.38, 1], [0.62, 0.42], [1, 0]]);
       if (op.tool === "neon") {
         // The line itself is the colour made pale; behind it lies a halo of the colour.
         col = hexRgb(op.color);
@@ -382,12 +442,17 @@
   // One dab at x, y reaches e dots each way.
   Stroker.prototype.touch = function (x, y, e) {
     grow(this.box, x, y, e); grow(this.now, x, y, e);
+    if (this.rm) { grow(this.rbox, x, y, e); if (this.mirror) grow(this.rboxM, this.W - x, y, e); }
     if (this.mirror) { var mx = this.W - x; grow(this.boxM, mx, y, e); grow(this.nowM, mx, y, e); }
   };
   // The patches of the whole stroke, and of what is new since this was last asked.
-  Stroker.prototype.rects = function () { return patches(this.box, this.mirror ? this.boxM : null, this.W, this.H, this.whole); };
+  Stroker.prototype.rects = function () {
+    return this.rm ? turned(this.rm, [this.box, this.mirror ? this.boxM : null], this.W, this.H, this.whole)
+      : patches(this.box, this.mirror ? this.boxM : null, this.W, this.H, this.whole);
+  };
   Stroker.prototype.fresh = function () {
-    var r = patches(this.now, this.mirror ? this.nowM : null, this.W, this.H, this.whole);
+    var r = this.rm ? turned(this.rm, [this.now, this.mirror ? this.nowM : null], this.W, this.H, this.whole)
+      : patches(this.now, this.mirror ? this.nowM : null, this.W, this.H, this.whole);
     this.now = emptyBox(); this.nowM = emptyBox();
     return r;
   };
@@ -497,7 +562,7 @@
   };
   Stroker.prototype.done = function () {
     if (this.work) { freeCanvas(this.work); freeCanvas(this.small); freeCanvas(this.held[0]); freeCanvas(this.held[1]); freeCanvas(this.cut); }
-    if (this.K || this.halo || this.tool === "airbrush") { freeCanvas(this.sprite); freeCanvas(this.halo); }
+    if (this.K || this.halo || this.tool === "airbrush" || this.tool === "shine") { freeCanvas(this.sprite); freeCanvas(this.halo); }
   };
   // Draws one dab and returns how far to move before the next one.
   Stroker.prototype.stamp = function (x, y, pr, tilt) {
@@ -654,6 +719,15 @@
         if (this.drips.length) this.run(gone * 1.6);
         return gone;
       }
+      case "shine": {
+        // A bright round core that softens at its rim: the shine in an eye. Laid at full strength each time.
+        r = Math.max(1, this.size * 0.5 * (0.85 + 0.3 * pr));
+        this.touch(x, y, r);
+        ctx.globalAlpha = 1;
+        ctx.drawImage(this.sprite, x - r, y - r, r * 2, r * 2);
+        if (this.mirror) ctx.drawImage(this.sprite, mx - r, y - r, r * 2, r * 2);
+        return Math.max(0.5, r * 0.3);
+      }
       case "neon": {
         // The halo goes behind whatever this stroke has already laid, so it never dulls the bright line.
         r = Math.max(1, this.size * 0.5 * (0.55 + 0.6 * pr));
@@ -766,6 +840,19 @@
     layer.rev = ++REV;
     if (isDirect(op.tool)) { layer.ctx.restore(); if (st.keep) this._keepEdges(layer, st.rects()); return; }
     var b = this.bctx, R = st.rects(), i, x = layer.ctx, t = this.tctx, al = laidAlpha(op, T), inside = op.in === 1;
+    if (st.rm) {
+      // The round mirror: every copy goes onto the spare sheet, and the stroke is then laid over the whole page
+      // in one patch (patches of copies may overlap, and a dot must never be laid twice).
+      // It is made up afresh from the whole stroke, the same way whether the stroke was drawn bit by bit or in
+      // one go, so the studio and a replay lay exactly the same dots (the bit-by-bit sheet is only for looking).
+      st.rm.clear = true; st.rbox = st.box.slice(); st.rboxM = st.boxM.slice();
+      b.setTransform(1, 0, 0, 1, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = "copy";
+      b.drawImage(this._round(st), 0, 0);
+      b.globalCompositeOperation = "source-over";
+      var U = emptyBox();
+      R.forEach(function (r) { grow(U, r[0], r[1], 0); grow(U, r[0] + r[2], r[1] + r[3], 0); });
+      R = U[2] >= U[0] ? [[U[0], U[1], U[2] - U[0], U[3] - U[1]]] : [];
+    }
     for (i = 0; i < R.length; i++) {
       b.save(); clipTo(b, R[i]);
       b.globalAlpha = 1;
@@ -805,6 +892,36 @@
     b.globalAlpha = 1; b.globalCompositeOperation = "source-over";
     x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
     if (inside) { t.globalAlpha = 1; t.globalCompositeOperation = "source-over"; }
+  };
+
+  // The round mirror: the spare sheet with every copy of the stroke on it, kept on the round sheet (made the
+  // first time it is needed). Only what the stroke has touched since last time is made up again: each place a
+  // copy of that lies is cleared, and every copy that reaches it is drawn there again, in order. So each dot
+  // comes out exactly as if the whole sheet were made up afresh from the spare sheet as it is now.
+  Painting.prototype._round = function (st) {
+    var R = st.rm, c, k, j, i, b, T, hit;
+    if (!this.rsheet) { this.rsheet = makeCanvas(this.w, this.h); this.rctx = this.rsheet.getContext("2d"); }
+    c = this.rctx;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+    if (R.clear) { c.clearRect(0, 0, this.w, this.h); R.clear = false; }
+    var changed = [st.rbox, st.mirror ? st.rboxM : null], have = [st.box, st.mirror ? st.boxM : null];
+    for (i = 0; i < 2; i++) {
+      b = changed[i];
+      if (!b || b[2] < b[0]) continue;
+      for (k = 0; k < R.n; k++) {
+        T = turnedBox(R, b, k, this.w, this.h);
+        if (!T) continue;
+        c.save(); clipTo(c, T); c.clearRect(T[0], T[1], T[2], T[3]);
+        for (j = 0; j < R.n; j++) {
+          hit = overlaps(turnedBox(R, have[0], j, this.w, this.h), T) || overlaps(turnedBox(R, have[1], j, this.w, this.h), T);
+          if (!hit) continue;
+          turnTo(c, R, j); c.drawImage(this.buffer, 0, 0); c.setTransform(1, 0, 0, 1, 0, 0);
+        }
+        c.restore();
+      }
+    }
+    st.rbox = emptyBox(); st.rboxM = emptyBox();
+    return this.rsheet;
   };
 
   // Keep edges, at the end of a blend stroke. The layer as it was is on the spare sheet, and the second spare
@@ -1057,13 +1174,14 @@
   // only" only where the layer has paint. A stroke with neither is made up exactly as it always was.
   Painting.prototype._wet = function (L, r) {
     var t = this.tctx, T = QA.TOOLS[L.op.tool] || QA.TOOLS.pencil, al = laidAlpha(L.op, T), inside = L.op.in === 1;
+    var sheet = L.st.rm ? this._round(L.st) : this.buffer;   // the round mirror: the sheet with every copy on it
     if (r) { t.save(); clipTo(t, r); }
     if (inside && T.blend !== "source-over") {
       // Watercolour, inside only: the stroke is cut to where the layer has paint, and the layer is then
       // laid over it. (Mixed the way watercolour mixes, that comes to the same as the stroke over the layer.)
       t.globalAlpha = 1; t.globalCompositeOperation = "source-over";
       if (r) t.clearRect(r[0], r[1], r[2], r[3]); else t.clearRect(0, 0, this.w, this.h);
-      t.globalAlpha = al; t.drawImage(this.buffer, 0, 0);
+      t.globalAlpha = al; t.drawImage(sheet, 0, 0);
       t.globalAlpha = 1; t.globalCompositeOperation = "destination-in"; t.drawImage(L.layer.canvas, 0, 0);
       t.globalCompositeOperation = T.blend; t.drawImage(L.layer.canvas, 0, 0);
     } else {
@@ -1072,7 +1190,7 @@
       else t.globalCompositeOperation = "copy";
       t.drawImage(L.layer.canvas, 0, 0);
       t.globalAlpha = al; t.globalCompositeOperation = inside ? "source-atop" : T.blend;
-      t.drawImage(this.buffer, 0, 0);
+      t.drawImage(sheet, 0, 0);
     }
     if (r) t.restore();
   };
@@ -1127,7 +1245,7 @@
     this.layers.forEach(function (l) { freeCanvas(l.canvas); });
     this.snaps.forEach(function (s) { freeCanvas(s.canvas); });
     this.layers = []; this.snaps = []; this.active = []; this.redo = []; this.live = null;
-    freeCanvas(this.paper); freeCanvas(this.grain); freeCanvas(this.buffer); freeCanvas(this.tmp);
+    freeCanvas(this.paper); freeCanvas(this.grain); freeCanvas(this.buffer); freeCanvas(this.tmp); freeCanvas(this.rsheet);
   };
 
   QA.Painting = Painting;

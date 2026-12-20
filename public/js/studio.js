@@ -11,7 +11,17 @@
   var doc = null, P = null, root = null, chain = [], lv = 0, rootThumb = "";
   var zoomOn = QA.isOn("zoom");
   var Z = { pick: false, box: null, drag: null, chips: [], removeTimer: 0 };
-  var S = { tool: "pencil", color: "#2b2b33", sizes: {}, steady: 20, mirror: false, guide: "none", layer: 1, trail: [] };
+  var S = { tool: "pencil", color: "#2b2b33", sizes: {}, steady: 20, mirror: false, guide: "none", layer: 1, trail: [],
+    round: false, roundN: 12, rc: null, rcDoc: null, circle: false, oval: false, base: "#2b2b33" };
+  // Eyes (20 Dec 2026, docs/ideas/eyes.md): the round mirror, the circle tool, the shine, shades, quick sizes, the eye guide.
+  var ROUND = QA.isOn("roundmirror"), CIRCLE = QA.isOn("circle"), SHINE = QA.isOn("shine"), SHADES = QA.isOn("shades");
+  var QUICK = QA.isOn("quicksizes"), EYEGUIDE = QA.isOn("eyeguide");
+  // The round mirror's middle: where it was put for this drawing's level, or the middle of the page.
+  function rc() {
+    if (!S.rc || S.rcDoc !== doc) { S.rc = { x: doc.w / 2, y: doc.h / 2 }; S.rcDoc = doc; }
+    return S.rc;
+  }
+  function tenth(v) { return Math.round(v * 10) / 10; }
   Object.keys(QA.TOOLS).forEach(function (k) { S.sizes[k] = QA.TOOLS[k].def; });
   var V = { s: 1, x: 0, y: 0 };
   var dirty = false, saveTimer = 0, clockBase = 0, sessionStart = performance.now(), pendingPrompt = "";
@@ -78,6 +88,39 @@
         var y = cy + ry * f, half = rx * Math.sqrt(Math.max(0, 1 - f * f));
         line(cx - half, y, cx + half, y);
       });
+    } else if (S.guide === "eye" && EYEGUIDE) {
+      // An eye with its lids, the iris and the pupil, in the middle of the page. A guide only: never saved.
+      var ea = Math.min(w, h) * 0.34, eb = ea * 0.42, ex = w / 2, ey = h / 2;
+      g.beginPath(); g.moveTo(ex - ea, ey);
+      g.quadraticCurveTo(ex, ey - eb * 2, ex + ea, ey);
+      g.quadraticCurveTo(ex, ey + eb * 1.4, ex - ea, ey);
+      g.stroke();
+      g.beginPath(); g.arc(ex, ey, eb * 0.98, 0, 6.2832); g.stroke();
+      g.beginPath(); g.arc(ex, ey, eb * 0.4, 0, 6.2832); g.stroke();
+      g.beginPath(); g.arc(ex + eb * 0.3, ey - eb * 0.32, eb * 0.13, 0, 6.2832); g.stroke();   // where the shine goes
+    }
+    var su = 1 / Math.max(0.05, V.s);                                 // one dot on the screen, in the page's units
+    if (ROUND && S.round) {
+      // The round mirror's middle (drag it to move it), and a short spoke for every copy.
+      var m = rc(), k, a;
+      g.save();
+      g.strokeStyle = "rgba(220,60,120,.75)"; g.lineWidth = 2 * su;
+      g.setLineDash([6 * su, 6 * su]);
+      for (k = 0; k < S.roundN; k++) {
+        a = 6.2832 * k / S.roundN - 1.5708;
+        line(m.x + Math.cos(a) * 18 * su, m.y + Math.sin(a) * 18 * su, m.x + Math.cos(a) * 60 * su, m.y + Math.sin(a) * 60 * su);
+      }
+      g.setLineDash([]); g.lineWidth = 3 * su;
+      g.beginPath(); g.arc(m.x, m.y, 14 * su, 0, 6.2832); g.stroke();
+      line(m.x - 8 * su, m.y, m.x + 8 * su, m.y); line(m.x, m.y - 8 * su, m.x, m.y + 8 * su);
+      g.restore();
+    }
+    if (drawing && drawing.circle) {
+      var cs = circleOf(drawing);
+      g.save();
+      g.strokeStyle = "rgba(220,60,120,.85)"; g.lineWidth = 2 * su; g.setLineDash([8 * su, 6 * su]);
+      g.beginPath(); g.ellipse(cs.cx, cs.cy, Math.max(0.5, cs.rx), Math.max(0.5, cs.ry), 0, 0, 6.2832); g.stroke();
+      g.restore();
     }
     if (S.mirror) {
       g.setLineDash([14, 10]); g.strokeStyle = "rgba(220,60,120,.7)";
@@ -884,6 +927,11 @@
     b.classList.add("flash"); setTimeout(function () { b.classList.remove("flash"); }, 380);
   }
 
+  // Is this touch on the round mirror's middle (within about 30 dots on the screen)?
+  function nearMiddle(e) {
+    var q = toDoc(e), m = rc(), dx = q.x - m.x, dy = q.y - m.y;
+    return Math.sqrt(dx * dx + dy * dy) * V.s <= 30;
+  }
   function tiltOf(e) {
     if (e.pointerType !== "pen") return 0;
     if (typeof e.altitudeAngle === "number" && e.altitudeAngle > 0) return Math.round(Math.max(0, 90 - e.altitudeAngle * 57.2958));
@@ -923,6 +971,15 @@
         op.in = 1;
       }
     }
+    if (tool === "shine") op.color = "#ffffff";                    // the shine is always white
+    if (ROUND && S.round && !QA.TOOLS[tool].direct) { var m = rc(); op.rm = { cx: tenth(m.x), cy: tenth(m.y), n: S.roundN }; }
+    if (CIRCLE && S.circle && !QA.TOOLS[tool].direct) {
+      // The circle tool: nothing is drawn until the finger lifts; meanwhile a dotted ring shows the circle.
+      drawing = { circle: true, id: e.pointerId, op: op, pen: e.pointerType === "pen", type: e.pointerType, ox: pt.x, oy: pt.y, ex: pt.x, ey: pt.y,
+        cx: e.clientX, cy: e.clientY, at: performance.now(), far: false };
+      drawGuides();
+      return true;
+    }
     if (!P.beginStroke(op)) return false;
     var pen = e.pointerType === "pen";
     drawing = { id: e.pointerId, op: op, pen: pen, type: e.pointerType, sx: pt.x, sy: pt.y, rx: pt.x, ry: pt.y, lx: pt.x, ly: pt.y, lt: e.timeStamp || performance.now(), vp: 0.6, lp: 0.6 };
@@ -947,7 +1004,29 @@
     d.lx = d.sx; d.ly = d.sy; d.lt = t;
     QA.sound.move(speed, pr);
   }
+  // The circle being dragged out: the middle is where the finger went down, the size where it is now.
+  function circleOf(d) {
+    var dx = d.ex - d.ox, dy = d.ey - d.oy, r = Math.sqrt(dx * dx + dy * dy);
+    return S.oval ? { c: "e", cx: d.ox, cy: d.oy, rx: Math.abs(dx), ry: Math.abs(dy) } : { c: "o", cx: d.ox, cy: d.oy, rx: r, ry: r };
+  }
+  // Lays the circle as an ordinary stroke: points at even steps round it, the same even pressure all the way.
+  function endCircle(d) {
+    var c = circleOf(d);
+    if (c.rx < 2 || c.ry < 2) { drawing = null; drawGuides(); QA.toast("Drag out from the middle to make a circle."); return; }
+    var op = d.op, n = Math.max(24, Math.min(720, Math.ceil(Math.PI * (c.rx + c.ry) / 3))), i, a;
+    op.sh = { c: c.c, cx: tenth(c.cx), cy: tenth(c.cy), rx: tenth(c.rx), ry: tenth(c.ry) };
+    if (!P.beginStroke(op)) { drawing = null; drawGuides(); return; }
+    for (i = 0; i <= n; i++) {
+      a = 6.283185307179586 * i / n - Math.PI / 2;
+      push(d, c.cx + Math.cos(a) * c.rx, c.cy + Math.sin(a) * c.ry, 128 / 255, 0, i ? 6 : 0);
+    }
+    P.endStroke();
+    doc.log.push(op);
+    drawing = null; drawGuides();
+    afterChange(true);
+  }
   function moveDraw(e) {
+    if (drawing.circle) { var q = toDoc(e); drawing.ex = q.x; drawing.ey = q.y; drawGuides(); return; }
     var list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
     if (list && list.length) for (var i = 0; i < list.length; i++) sample(list[i], drawing);
     else sample(e, drawing);
@@ -955,6 +1034,7 @@
   function endDraw() {
     var d = drawing;
     if (!d) return;
+    if (d.circle) { endCircle(d); return; }
     // The steady hand trails behind the pencil, so finish the line to where the pencil really stopped.
     var dx = d.rx - d.lx, dy = d.ry - d.ly, dist = Math.sqrt(dx * dx + dy * dy);
     if (S.steady > 0 && dist > 1) {
@@ -968,6 +1048,7 @@
   }
   function cancelDraw() {
     if (!drawing) return;
+    if (drawing.circle) { drawing = null; drawGuides(); return; }
     P.cancelStroke(); drawing = null; QA.sound.stop(); dirty = true;
   }
 
@@ -1022,6 +1103,12 @@
       if (dp) dp.role = "ignore";
       endDrop(false);
     }
+    if (ROUND && S.round && !drawing && !pointers.size && nearMiddle(e)) {
+      // The round mirror's middle is picked up and moved; nothing is drawn.
+      pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, role: "middle" });
+      try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+      e.preventDefault(); return;
+    }
     if (TAPS && e.pointerType === "touch") tapDown(e);
     else if (tap && e.pointerType === "pen") tap.bad = true;
     var role = "ignore";
@@ -1069,6 +1156,11 @@
       if (Math.abs(e.clientX - p.x0) + Math.abs(e.clientY - p.y0) > HOLD_FAR) p.moved = true;
     }
     p.x = e.clientX; p.y = e.clientY;
+    if (p.role === "middle") {
+      var q = toDoc(e);
+      S.rc = { x: Math.max(0, Math.min(doc.w, q.x)), y: Math.max(0, Math.min(doc.h, q.y)) }; S.rcDoc = doc;
+      drawGuides(); return;
+    }
     if (TAPS && e.pointerType === "touch") tapMove(e);
     if (p.role === "drop") { if (drop && drop.id === e.pointerId) moveDrop(e); return; }
     if (p.role === "draw" && drawing && drawing.id === e.pointerId) {
@@ -1130,6 +1222,7 @@
     var T = QA.TOOLS[tool], sz = $("size");
     sz.min = T.min; sz.max = T.max; sz.value = S.sizes[tool];
     $("sizeOut").textContent = S.sizes[tool];
+    if (QUICK) showQuick();
     $("trailBtn").hidden = tool !== "trail";
     if (BRUSHES) {
       // The Brushes tile shows the tray brush last chosen, and is lit while that brush is the tool.
@@ -1143,14 +1236,14 @@
 
   // ---------- the Brushes tray (the switch `brushes`, 20 Dec 2026): the dry set and the paint set ----------
   var BRUSHES = QA.isOn("brushes"), TRAY_SETS = [["dry", "Dry"], ["paint", "Paint"]];
-  var TRAY_SIZE = { charcoal: 26, chalk: 26, crayon: 16, marker: 22, airbrush: 50, drybrush: 40, splatter: 56, neon: 11, drip: 13 };
+  var TRAY_SIZE = { charcoal: 26, chalk: 26, crayon: 16, marker: 22, airbrush: 50, drybrush: 40, splatter: 56, neon: 11, drip: 13, shine: 16 };
   var DRIP = QA.isOn("drip");   // the drip brush (20 Dec 2026): off, it is not in the tray (a drawing that has it still draws)
   var trayBrush = "";
   try { trayBrush = localStorage.getItem(QA.bookKey("qa-brush")) || ""; } catch (e) {}
-  if (!QA.TOOLS[trayBrush] || !QA.TOOLS[trayBrush].set || (trayBrush === "drip" && !DRIP)) trayBrush = "";
+  if (!QA.TOOLS[trayBrush] || !QA.TOOLS[trayBrush].set || (trayBrush === "drip" && !DRIP) || (trayBrush === "shine" && !SHINE)) trayBrush = "";
   function trayTools() {
     var out = [];
-    TRAY_SETS.forEach(function (s) { Object.keys(QA.TOOLS).forEach(function (k) { if (QA.TOOLS[k].set === s[0] && (k !== "drip" || DRIP)) out.push(k); }); });
+    TRAY_SETS.forEach(function (s) { Object.keys(QA.TOOLS).forEach(function (k) { if (QA.TOOLS[k].set === s[0] && (k !== "drip" || DRIP) && (k !== "shine" || SHINE)) out.push(k); }); });
     return out;
   }
   // A little line drawn with each brush, in the colour chosen, on this drawing's paper: one small sheet, cut into strips.
@@ -1163,7 +1256,9 @@
     rows.forEach(function (tool, n) {
       var p = [], i, y0 = n * H + (tool === "drip" ? 26 : H / 2);
       for (i = 0; i <= 40; i++) p.push(Math.round((34 + i * 7.6) * 10), Math.round((y0 + Math.sin(i / 6.4) * 16) * 10), Math.round(70 + 150 * Math.sin(Math.PI * i / 40)), 8, 0);
-      d.log.push({ k: "s", tool: tool, color: S.color, size: TRAY_SIZE[tool] || QA.TOOLS[tool].def, layer: 1, mirror: 0, seed: 7 + n, t: n, p: p });
+      // The shine is white, so its little line is shown on a grey band.
+      if (tool === "shine") d.log.push({ k: "s", tool: "marker", color: "#6b6f7a", size: 44, layer: 1, mirror: 0, seed: 5, t: n, p: p.slice() });
+      d.log.push({ k: "s", tool: tool, color: tool === "shine" ? "#ffffff" : S.color, size: TRAY_SIZE[tool] || QA.TOOLS[tool].def, layer: 1, mirror: 0, seed: 7 + n, t: n, p: p });
     });
     var Pt = QA.renderFinal(d), all = document.createElement("canvas");
     all.width = d.w; all.height = d.h; Pt.render(all.getContext("2d")); Pt.free();
@@ -1324,8 +1419,10 @@
   Array.prototype.forEach.call(document.querySelectorAll(".tool[data-tool]"), function (b) {
     b.addEventListener("click", function () { setTool(b.getAttribute("data-tool")); });
   });
-  function setColour(c) {
+  function setColour(c, shade) {
     S.color = c; $("customColour").value = c;
+    if (!shade) S.base = c;
+    if (SHADES) showShades();
     Array.prototype.forEach.call(document.querySelectorAll(".swatch"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-c") === c ? "true" : "false");
     });
@@ -1338,9 +1435,59 @@
     }));
   });
   $("customColour").addEventListener("input", function (e) { setColour(e.target.value); });
-  $("size").addEventListener("input", function (e) { S.sizes[S.tool] = Number(e.target.value); $("sizeOut").textContent = e.target.value; });
+  $("size").addEventListener("input", function (e) { S.sizes[S.tool] = Number(e.target.value); $("sizeOut").textContent = e.target.value; if (QUICK) showQuick(); });
   $("steady").addEventListener("input", function (e) { S.steady = Number(e.target.value); $("steadyOut").textContent = e.target.value; });
   $("mirror").addEventListener("change", function (e) { S.mirror = e.target.checked; drawGuides(); });
+  // ---------- eyes (20 Dec 2026): the round mirror, the circle tool, shades, quick sizes, the eye guide ----------
+  if (ROUND) {
+    $("round").addEventListener("change", function (e) {
+      S.round = e.target.checked; $("roundN").hidden = !S.round;
+      if (S.round) QA.toast("Every line now goes round the middle. Drag the middle to move it.");
+      drawGuides();
+    });
+    $("roundN").addEventListener("change", function (e) { S.roundN = Number(e.target.value) || 12; drawGuides(); });
+  }
+  if (CIRCLE) {
+    $("circle").addEventListener("change", function (e) {
+      S.circle = e.target.checked; $("ovalSet").hidden = !S.circle;
+      if (S.circle) QA.toast("Press where the middle goes, then drag out.");
+    });
+    $("oval").addEventListener("change", function (e) { S.oval = e.target.checked; });
+  }
+  if (EYEGUIDE) $("guide").appendChild(QA.el("option", { value: "eye", text: "Eye guide" }));
+  // Five shades of the colour last chosen from the colours: two lighter, itself, two darker.
+  function mix(c, to, f) {
+    var a = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c || "");
+    if (!a) return c;
+    return "#" + [1, 2, 3].map(function (i) {
+      var v = Math.round(parseInt(a[i], 16) + (to - parseInt(a[i], 16)) * f);
+      return ("0" + v.toString(16)).slice(-2);
+    }).join("");
+  }
+  function showShades() {
+    var box = $("shades"), list = [mix(S.base, 255, 0.6), mix(S.base, 255, 0.3), S.base.toLowerCase(), mix(S.base, 0, 0.3), mix(S.base, 0, 0.55)];
+    box.textContent = "";
+    list.forEach(function (c, i) {
+      box.appendChild(QA.el("button", {
+        class: "shade", type: "button", style: "background:" + c, "aria-pressed": c === S.color.toLowerCase() ? "true" : "false",
+        "aria-label": ["Much lighter", "Lighter", "The colour itself", "Darker", "Much darker"][i],
+        onclick: function () { setColour(c, true); }
+      }));
+    });
+  }
+  // Quick sizes for the brush chosen: the ones it can be, one tap each.
+  function showQuick() {
+    var box = $("quickSizes"), T = QA.TOOLS[S.tool];
+    box.textContent = "";
+    [2, 5, 10, 20, 40].forEach(function (v) {
+      if (v < T.min || v > T.max) return;
+      box.appendChild(QA.el("button", {
+        class: "btn small", type: "button", text: String(v), "aria-pressed": S.sizes[S.tool] === v ? "true" : "false",
+        "aria-label": "Size " + v,
+        onclick: function () { S.sizes[S.tool] = v; $("size").value = v; $("sizeOut").textContent = v; showQuick(); }
+      }));
+    });
+  }
   $("guide").addEventListener("change", function (e) { S.guide = e.target.value; drawGuides(); });
   $("zoomIn").addEventListener("click", function () { var r = stage.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, 1.3); });
   $("zoomOut").addEventListener("click", function () { var r = stage.getBoundingClientRect(); zoomAt(r.width / 2, r.height / 2, 1 / 1.3); });

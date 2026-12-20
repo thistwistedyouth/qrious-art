@@ -186,6 +186,17 @@ html.nozoom .strip #strength, html.nozoom .strip #steady { width: 72px; }
 .swatches { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .swatch { width: 100%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--line); padding: 0; cursor: pointer; }
 .swatch[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+/* Eyes (20 Dec 2026): lighter and darker shades of the chosen colour, quick sizes, Round and Circle on the strip. */
+.shades { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+.shades[hidden] { display: none; }
+.shade { width: 100%; aspect-ratio: 1; border: 2px solid var(--line); border-radius: 6px; padding: 0; cursor: pointer; }
+.shade[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 2px var(--accent); }
+.quick-sizes { display: inline-flex; gap: 4px; }
+.quick-sizes[hidden] { display: none; }
+.quick-sizes button { min-width: 34px; padding: 3px 6px; font-size: 13px; }
+.quick-sizes button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.eyeset { display: inline-flex; align-items: center; gap: 8px; }
+.eyeset[hidden], .eyeset [hidden] { display: none; }
 .custom-colour { width: 100%; height: 34px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: none; cursor: pointer; }
 .rail-label { font-size: 11px; color: var(--soft); text-align: center; text-transform: uppercase; letter-spacing: .06em; }
 .stage { position: relative; overflow: hidden; touch-action: none; background: var(--stage); cursor: crosshair; user-select: none; -webkit-user-select: none; }

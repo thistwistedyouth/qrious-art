@@ -103,6 +103,8 @@
     <div class="rail-label">Colour</div>
     <button class="btn small drop-btn" id="dropBtn" type="button" data-switch="pick" aria-pressed="false" aria-label="Pick up a colour from the picture">Pick up</button>
     <div class="swatches" id="swatches"></div>
+    <div class="rail-label" data-switch="shades">Shades</div>
+    <div class="shades" id="shades" data-switch="shades" role="group" aria-label="Lighter and darker"></div>
     <input class="custom-colour" id="customColour" type="color" value="#2b2b33" aria-label="Pick any colour">
   </div>
 
@@ -163,9 +165,21 @@
 
 <footer class="strip">
   <label for="size">Size <input id="size" type="range" min="1" max="40" value="4"><output id="sizeOut" for="size">4</output></label>
+  <span class="quick-sizes" id="quickSizes" data-switch="quicksizes" role="group" aria-label="Quick sizes"></span>
   <label for="strength" id="strengthSet" data-switch="strength">Strength <input id="strength" type="range" min="5" max="100" value="100"><output id="strengthOut" for="strength">100</output></label>
   <label for="steady">Steady hand <input id="steady" type="range" min="0" max="100" value="20"><output id="steadyOut" for="steady">20</output></label>
   <label for="mirror"><input id="mirror" type="checkbox"> Mirror</label>
+  <span class="eyeset" data-switch="roundmirror">
+    <label for="round"><input id="round" type="checkbox"> Round</label>
+    <select id="roundN" aria-label="How many times round" hidden>
+      <option value="4">4</option><option value="6">6</option><option value="8">8</option>
+      <option value="12" selected>12</option><option value="16">16</option><option value="24">24</option>
+    </select>
+  </span>
+  <span class="eyeset" data-switch="circle">
+    <label for="circle"><input id="circle" type="checkbox"> Circle</label>
+    <label for="oval" id="ovalSet" hidden><input id="oval" type="checkbox"> Oval</label>
+  </span>
   <label for="guide">Guide
     <select id="guide">
       <option value="none">None</option>

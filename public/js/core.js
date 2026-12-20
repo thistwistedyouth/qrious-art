@@ -93,7 +93,13 @@
     layerplus: true, // the studio: a layer has a Strength slider (the step fade) and "Copy this layer" (layer+ with from) (20 Dec 2026). Off, both are gone; drawings that have them still draw
     inside: true, // the studio: "Colour inside only" for a layer, kept as locks:{id: 1} and in each stroke as in:1 (20 Dec 2026). Off, the tick box is gone and colour goes everywhere
     pick: true, // the studio: pick up a colour from the picture, by the Pick up button or by holding a finger still on the paper (20 Dec 2026). Off, both are gone
-    taps: true // the studio: two fingers tapped on the paper is Undo, three is Redo (20 Dec 2026). Off, taps do nothing
+    taps: true, // the studio: two fingers tapped on the paper is Undo, three is Redo (20 Dec 2026). Off, taps do nothing
+    circle: true, // the studio: Circle on the strip, drag out a neat circle or oval drawn with the brush chosen, kept as an ordinary stroke with sh (20 Dec 2026, eyes). Off, it is gone; circles already drawn still draw
+    roundmirror: true, // the studio: Round on the strip, every line repeated round a middle that can be dragged, kept in each stroke as rm (20 Dec 2026, eyes). Off, it is gone; drawings that have it still draw
+    shine: true, // the studio: the Shine brush in the Brushes tray, a soft white highlight (20 Dec 2026, eyes). Off, it is not in the tray; drawings that have it still draw
+    shades: true, // the studio: five lighter and darker shades of the chosen colour under the colours (20 Dec 2026, eyes). Off, they are gone
+    quicksizes: true, // the studio: quick size buttons beside the Size slider (20 Dec 2026, eyes). Off, they are gone
+    eyeguide: true // the studio: the Eye guide among the guides, a faint eye with its iris and pupil to draw over, never saved (20 Dec 2026, eyes). Off, it is not in the list
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 
@@ -591,7 +597,8 @@
     drybrush: { f: 900, q: 0.5, v: 0.1 },
     splatter: { f: 1100, q: 2.2, v: 0.06 },
     neon: { f: 4400, q: 1.2, v: 0.04 },
-    drip: { f: 420, q: 0.6, v: 0.07 }
+    drip: { f: 420, q: 0.6, v: 0.07 },
+    shine: { f: 5600, q: 1.8, v: 0.04 }
   };
   function ensureAudio() {
     if (ac) return true;

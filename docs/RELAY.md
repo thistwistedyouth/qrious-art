@@ -98,16 +98,16 @@ Paste this into a fresh session, only when the answer is yes:
 ## Run: `eyes` (a circle tool and a round mirror, for drawing eyes)
 The plan: `docs/ideas/eyes.md`. Mode: GO FAST (plain page parts; nothing is sent anywhere, no server change). The side line: `side/eyes`. Clive, 20 Dec 2026: "Can you make a one stop relay for the air brush job and 1 and 2".
 
-NOT STARTED. The extras built are only the ones Clive names in his baton.
+BUILT AND TRIED, WAITING FOR CLIVE'S YES (20 Dec 2026). Clive chose the extras 2, 4, 6, 8 ("2, 4, 6, 8 (Recommended)") and asked for it to be run from the chat where it was planned. What was tried is in `STATUS.md`.
 
 | Leg | What | State |
 |---|---|---|
 | 0 | The smaller airbrush (2 to 300) | DONE 20 Dec 2026, saved straight to `main` |
-| 1 | Catch up: make `side/eyes` from `main` | |
-| 2 | The contract: `sh` and `rm` on a stroke, any format the chosen extras need, and their switches | |
-| 3 | The engine: the circle stroke, the round mirror, the chosen extras that draw | |
-| 4 | The studio: the Circle tile, the Round button and its middle, the chosen extras' controls | |
-| 5 | The walk (old drawings the same to the dot, new ones replay exact, each switch off), the notes, STOP for Clive's yes | |
+| 1 | Catch up: make `side/eyes` from `main` | DONE 20 Dec 2026, from `main` at `2cafde4` |
+| 2 | The contract: `sh` and `rm` on a stroke, any format the chosen extras need, and their switches | DONE 20 Dec 2026: `rm`, `sh`, the tool `shine`; switches `circle`, `roundmirror`, `shine`, `shades`, `quicksizes`, `eyeguide` |
+| 3 | The engine: the circle stroke, the round mirror, the chosen extras that draw | DONE 20 Dec 2026 |
+| 4 | The studio: the Circle tile, the Round button and its middle, the chosen extras' controls | DONE 20 Dec 2026 (Circle and Round are tick boxes on the strip, not tiles: see the plan) |
+| 5 | The walk (old drawings the same to the dot, new ones replay exact, each switch off), the notes, STOP for Clive's yes | DONE 20 Dec 2026. STOPPED for Clive's yes |
 
 ### The baton
 Paste this into a fresh session. Change the numbers after "Extras" to the ones wanted from the list of ten in the plan, or write "none":
