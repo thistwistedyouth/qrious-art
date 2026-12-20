@@ -90,7 +90,7 @@
     chalk: { name: "Chalk", min: 4, max: 140, def: 30, alpha: 0.9, blend: "source-over", set: "dry", tooth: 3.4 },
     crayon: { name: "Crayon", min: 3, max: 90, def: 18, alpha: 0.92, blend: "source-over", set: "dry", tooth: 4 },
     marker: { name: "Marker", min: 4, max: 120, def: 28, alpha: 0.62, blend: "source-over", set: "dry" },
-    airbrush: { name: "Airbrush", min: 10, max: 300, def: 110, alpha: 1, blend: "source-over", set: "paint" },
+    airbrush: { name: "Airbrush", min: 2, max: 300, def: 110, alpha: 1, blend: "source-over", set: "paint" },
     drybrush: { name: "Dry brush", min: 8, max: 200, def: 60, alpha: 0.95, blend: "source-over", set: "paint" },
     splatter: { name: "Splatter", min: 10, max: 240, def: 90, alpha: 0.96, blend: "source-over", set: "paint" },
     neon: { name: "Glow pen", min: 2, max: 60, def: 10, alpha: 1, blend: "source-over", set: "paint" },
@@ -590,7 +590,9 @@
         return Math.max(0.5, hh * 0.35);
       }
       case "airbrush": {
-        r = Math.max(2, this.size * 0.5 * (0.8 + 0.4 * pr));
+        // Since 20 Dec 2026 the airbrush goes down to 2 (AJ asked for a smaller one); the floor of 1 only reaches
+        // sizes under 5, which no older drawing has (the airbrush started at 10), so older drawings replay as before.
+        r = Math.max(1, this.size * 0.5 * (0.8 + 0.4 * pr));
         this.touch(x, y, r);
         ctx.globalAlpha = 0.03 + 0.13 * pr;
         ctx.drawImage(this.sprite, x - r, y - r, r * 2, r * 2);

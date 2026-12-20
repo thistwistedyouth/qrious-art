@@ -3,6 +3,12 @@
 ## Now (8 Dec 2026)
 LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), step cards and drawing along (behind the switch `lessons`), the pad stage, first and second parts (behind the switch `pads`, live since 8 Dec 2026: pads that hold a drawing, a paper piece, words or a beat, with the mirror, the kaleidoscope and Shatter), and the camera pad (behind its own switch `camera`, live since 8 Dec 2026). Since 8 Dec 2026 also infinite zoom; and the blend tools (both below). `docs/PLAN.md` says what each does. Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
 
+## A smaller airbrush: LIVE since 20 Dec 2026 (no switch: a slider number only)
+Clive: "my daughter would like the airbrush to go down to a smaller size". The Airbrush size slider now goes from 2 to 300 (it was 10 to 300), for a fine soft mist, such as the shading in an eye. The smallest spray dot is now 1 instead of 2 (`public/js/engine.js`); that only reaches sizes under 5, which no older drawing has, so every older drawing replays as before. The quick round passed. NOT TRIED: a real iPad. WATCH: on a long slider (2 to 300) the small numbers are close together; extra 6 of the `eyes` run (quick sizes) would make them one tap.
+
+## The `eyes` run: PLANNED 20 Dec 2026, not started
+Clive: "Can you make a one stop relay for the air brush job and 1 and 2 ... Suggest 10". The plan: `docs/ideas/eyes.md` (a circle tool, a round mirror for iris spokes, and ten small extras Clive picks from). The legs and the baton: `docs/RELAY.md`, `eyes`.
+
 ## The handy tools: LIVE since 20 Dec 2026 (switches `strength`, `drip`, `layerplus`, `inside`, `pick`, `taps`; Clive: "Go live please")
 Clive: "Run the handy tools relay please." The plan and what the build found: `docs/ideas/handy.md`. The run: `docs/RELAY.md`, `handy`. Live with the save `d5966ee`; the upload ("Check and upload") passed, and it reads the live page and its scripts itself. The live pages were not looked at from this session (the site cannot be reached from here).
 - 1 STRENGTH FOR EVERY BRUSH: a Strength slider on the bottom strip (5 to 100) for every brush that lays colour. Each brush remembers its own number on the device. The rubber has none; the Blender and Smudge keep their own.

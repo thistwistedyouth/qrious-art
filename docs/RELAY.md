@@ -94,3 +94,27 @@ ALL THE LEGS ARE DONE AND IT IS LIVE (20 Dec 2026, Clive: "Go live please", save
 Paste this into a fresh session, only when the answer is yes:
 
 > QRIOUSART, `handy`: Yes, go live. Read `CLAUDE.md`, `STATUS.md` and `docs/ideas/handy.md` first. Join the side line `claude/wizardly-goldberg-ukwq7i` onto `main` and nothing more, watch the upload, and write it into `STATUS.md`.
+
+## Run: `eyes` (a circle tool and a round mirror, for drawing eyes)
+The plan: `docs/ideas/eyes.md`. Mode: GO FAST (plain page parts; nothing is sent anywhere, no server change). The side line: `side/eyes`. Clive, 20 Dec 2026: "Can you make a one stop relay for the air brush job and 1 and 2".
+
+NOT STARTED. The extras built are only the ones Clive names in his baton.
+
+| Leg | What | State |
+|---|---|---|
+| 0 | The smaller airbrush (2 to 300) | DONE 20 Dec 2026, saved straight to `main` |
+| 1 | Catch up: make `side/eyes` from `main` | |
+| 2 | The contract: `sh` and `rm` on a stroke, any format the chosen extras need, and their switches | |
+| 3 | The engine: the circle stroke, the round mirror, the chosen extras that draw | |
+| 4 | The studio: the Circle tile, the Round button and its middle, the chosen extras' controls | |
+| 5 | The walk (old drawings the same to the dot, new ones replay exact, each switch off), the notes, STOP for Clive's yes | |
+
+### The baton
+Paste this into a fresh session. Change the numbers after "Extras" to the ones wanted from the list of ten in the plan, or write "none":
+
+> QRIOUSART, `eyes`: Run the eyes relay in one go. Extras: 2, 4, 6, 8. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/ideas/eyes.md` and `docs/RELAY.md` first, then run the legs in `docs/RELAY.md` on the side line `side/eyes`, and stop at leg 5 for my yes.
+
+### The baton for going live
+Paste this into a fresh session, only when the answer is yes:
+
+> QRIOUSART, `eyes`: Yes, go live. Read `CLAUDE.md`, `STATUS.md` and `docs/ideas/eyes.md` first. Join the side line `side/eyes` onto `main` and nothing more, watch the upload, and write it into `STATUS.md`.
