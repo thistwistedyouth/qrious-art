@@ -236,7 +236,8 @@
     $("picBack").hidden = $("picNext").hidden = $("picCount").hidden = !many;
     if (many) $("picCount").textContent = (seeAt + 1) + " of " + seeList.length;
     var framed = PHONE && !piece.pic && hero && hero.ended && pieces[heroIndex] === piece;
-    if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.pic), alt: title }));
+    // The sharp picture when the drawing has one (the switch `sharp`), except in the still pictures for a phone short of memory.
+    if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.full && !still ? piece.full : piece.pic), alt: title }));
     else if (framed) {   // on a phone: the big frame has just drawn it, so its picture is copied, nothing is drawn again
       var big = $("heroCanvas"), cc = QA.el("canvas", { width: big.width, height: big.height, role: "img", "aria-label": title });
       cc.getContext("2d").drawImage(big, 0, 0);
@@ -257,7 +258,7 @@
     // The pictures either side are asked for now, so a swipe shows the next one at once.
     if (many) [seeAt - 1, seeAt + 1].forEach(function (k) {
       var p = seeList[(k + seeList.length) % seeList.length];
-      if (p && p.pic) new Image().src = QA.pieceUrl("art", p.pic);
+      if (p && p.pic) new Image().src = QA.pieceUrl("art", p.full && !still ? p.full : p.pic);
     });
   }
   function seeStep(dir) {

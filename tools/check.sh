@@ -215,8 +215,10 @@ if [ -f public/api/aj.php ]; then
   grep -A20 '^function sentDrawing' public/api/aj.php | grep -q "if (strlen(\$raw) > \$top) out(413" && grep -A20 '^function sentDrawing' public/api/aj.php | grep -q '\$packed = sentBody(\$max)' \
     && grep -q '^const UNPACKED_MAX = 41943040;' public/api/aj.php && grep -A9 '^function unpackMax' public/api/aj.php | grep -q 'return \$n >= 536870912 ? UNPACKED_MAX : LOCKER_ONE;' && grep -A20 '^function sentDrawing' public/api/aj.php | grep -q 'lockerDrawing\|inflate_add' \
     && grep -q '^const POST_PIC = 524288;' public/api/aj.php && grep -q '^const POST_SMALL = 131072;' public/api/aj.php \
+    && grep -q '^const POST_FULL = 1572864;' public/api/aj.php \
+    && grep -qF "\$kinds = ['big' => ['pic', '', POST_PIC, 1200], 'small' => ['thumb', '_s', POST_SMALL, 480], 'full' => ['full', '_f', POST_FULL, 1600]];" public/api/aj.php \
     && grep -A12 "^    case 'post-pic':" public/api/aj.php | grep -q 'postJpeg(\$raw' \
-    && ok "A packed drawing stops at the agreed limit when unpacked, and a public picture must be a real JPEG within its limits." \
+    && ok "A packed drawing stops at the agreed limit when unpacked, and a public picture must be a real JPEG within its limits (800 across and 512 KB, 360 and 128 KB, and since 20 Dec 2026 the sharp one, 1600 and 1.5 MB)." \
     || say "The unpacking of a drawing or the check of a public picture changed (public/api/aj.php): ask Clive first."
 fi
 
@@ -495,6 +497,19 @@ grep -q '^    merge: true,' public/js/core.js && grep -q '^    shape: true,' pub
   && ok "A layer can be shaped (switches merge, shape, warp): Merge down, Move or resize (move, resize, turn, flip) and Warp are steps in the drawing, undone like a stroke; while a layer is being shaped nothing is drawn." \
   || say "Shaping a layer has changed (public/js/engine.js: the steps merge and shape, _unmerge, _remerge, warpDraw, pose; public/js/studio.js: the Merge down button and the pose; public/studio.html: the three buttons; the switches merge, shape, warp). A drawing must come out the same to the dot drawn whole, replayed, undone and opened quickly."
 
+# The timeline's lightbox and sharp pictures (20 Dec 2026, switches tlbox and sharp; Clive: "Now do the timeline
+# lightbox and sharper pictures"). The lightbox only shows: it never talks to the server. A sharp picture goes up
+# only with AJ's sign-in, through QA.aj.post (pics or sharp), from My timeline's and the studio's taps or her tap
+# on "Make sharp pictures".
+grep -qF 'sharp: true,' public/js/core.js && grep -qF 'tlbox: true,' public/js/core.js \
+  && [ -f public/js/lightbox.js ] && ! grep -qE 'fetch\(|api/|XMLHttpRequest|sendBeacon' public/js/lightbox.js \
+  && grep -qF '<script src="js/lightbox.js"></script>' public/timeline.html \
+  && grep -qF 'return PO.sharp(d, !e.big);' public/js/timeline.js \
+  && [ "$(grep -c 'PO\.sharp(' public/js/timeline.js)" = "1" ] \
+  && ! grep -lE 'post\.sharp|postSharp|PO\.sharp' public/*.html public/js/*.js | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' | grep -q . \
+  && ok "The timeline has the lightbox (switch tlbox), which only shows; sharp pictures (switch sharp) go up only through AJ's sign-in, by her taps." \
+  || say "public/js/lightbox.js must not talk to the server, and a sharp picture may go up only from public/js/timeline.js (Make sharp pictures) and the existing put-on-show taps."
+
 # The front page is light on phones (20 Dec 2026, switch herolite; Clive: "we do not want it to be a heavy loading
 # page"): the replay keeps 2 pictures, shows only what changed and rests after each frame; it waits when it cannot
 # be seen; a phone with little memory, or one found struggling, is shown the finished pictures. Nothing is drawn
@@ -518,7 +533,7 @@ grep -qF 'cover: true,' public/js/core.js && grep -qF 'seepic: true,' public/js/
   && grep -qF 'id="heroSee" type="button" data-switch="seepic"' public/index.html \
   && grep -qF '<dialog id="picDlg" class="pic-dlg" aria-labelledby="picH" data-switch="seepic">' public/index.html \
   && grep -qF 'cover(COVER && piece.pic && (LITE ? how !== "watch" : !cache[piece.file]) ? piece : null);' public/js/home.js \
-  && grep -qF 'if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.pic), alt: title }));' public/js/home.js \
+  && grep -qF 'if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.full && !still ? piece.full : piece.pic), alt: title }));' public/js/home.js \
   && grep -qF 'if (ev.persisted) { buildMine(); if (QA.isOn("homefresh")) readFeed(true); }' public/js/home.js \
   && grep -qF 'swipe: true,' public/js/core.js && grep -qF 'hero30: true,' public/js/core.js \
   && grep -qF 'id="picNext" type="button" aria-label="The next picture" data-switch="swipe" hidden' public/index.html \

@@ -106,6 +106,11 @@
  *                        shelf/art/shelf_ID_STAMP.jpg (the small one ends _s.jpg), a name made here; the list
  *                        names them as pic and thumb, with a few facts (strokes, size, time taken, levels,
  *                        step cards, when begun), so pages show the picture and open the drawing only to replay it.
+ * ADDED 20 Dec 2026 (Clive: "Now do the timeline lightbox and sharper pictures"):
+ *   POST ?a=post-pic&id=ID&size=full   a third picture of a public drawing, sharp enough to look at full screen
+ *                        (1600 across at most, 1.5 MB at most), for the lightbox only: a real JPEG, checked
+ *                        here, kept as shelf/art/shelf_ID_STAMP_f.jpg, named in the list as full. The pages and
+ *                        lists keep showing the lighter pic and thumb.
  *   A drawing (locker-put, post-put) may come packed with gzip (X-QA-Pack: gzip): unpacked here, stopping at the
  *   same limit as an unpacked one, then looked over the same way. What is kept is always the unpacked drawing.
  * NOTHING POSTED CAN EVER RUN: every file name is made here from the drawing's id (letters, numbers, dash,
@@ -184,6 +189,7 @@ const LINE_NAME = 30;          // the longest name of a public timeline
 const POST_PLACES = ['timeline', 'feed'];   // where a public drawing can show: AJ's timeline, the front page
 const POST_PIC = 524288;       // a public drawing's finished picture (a JPEG about 800 across): 512 KB at most
 const POST_SMALL = 131072;     // and its small picture (360 across): 128 KB at most
+const POST_FULL = 1572864;     // and its sharp picture for the lightbox (1600 across at most): 1.5 MB at most (20 Dec 2026)
 const POST_FACTS = ['took' => 1e9, 'levels' => 8, 'steps' => 24, 'created' => 9e15, 'strokes' => 1e7, 'w' => 4000, 'h' => 4000];
 const DAYS = 30;        // a sign-in lasts this long on a device
 const MAX_TRIES = 5;    // wrong passwords before the pause
@@ -845,7 +851,7 @@ function postIndex(): array
         ];
         // Since 15 Dec 2026: its two pictures, by names this code made, and the few facts a list shows,
         // so a page can show it without opening the drawing (post-pic, below).
-        foreach (['pic' => '', 'thumb' => '_s'] as $k => $end) {
+        foreach (['pic' => '', 'thumb' => '_s', 'full' => '_f'] as $k => $end) {
             if (isset($p[$k]) && is_string($p[$k]) && preg_match('/^shelf_' . preg_quote($m[1], '/') . '_[a-z0-9]{1,20}' . $end . '\.jpg$/', $p[$k])) $line[$k] = $p[$k];
         }
         $line += postFacts($p);
@@ -874,7 +880,7 @@ function postFacts($from): array
 // Takes a public drawing's pictures away (they are made from the drawing, so nothing is lost).
 function postPicsGone(array $line, string $keep = ''): void
 {
-    foreach (['pic', 'thumb'] as $k) if (isset($line[$k]) && $line[$k] !== $keep) @unlink(postDir() . '/art/' . $line[$k]);
+    foreach (['pic', 'thumb', 'full'] as $k) if (isset($line[$k]) && $line[$k] !== $keep) @unlink(postDir() . '/art/' . $line[$k]);
 }
 
 // Is this a real JPEG, no bigger than $side on its longest side? Read by GD where the server has it.
@@ -1465,17 +1471,19 @@ switch ($a) {
 
     // A public drawing's finished picture (&size=big, about 800 across) or small picture (&size=small, 360 across),
     // so pages show it without drawing every stroke (15 Dec 2026). A real JPEG only, of a drawing already public.
+    // Since 20 Dec 2026 also &size=full: a sharp one (1600 across at most) for the lightbox only.
     case 'post-pic':
         if (!signedIn()) out(401, ['error' => 'signed-out']);
         $id = lockerId($_GET['id'] ?? null);
-        $small = ($_GET['size'] ?? '') === 'small';
-        if ($id === '' || (!$small && ($_GET['size'] ?? '') !== 'big')) out(400, ['error' => 'pic']);
+        $size = $_GET['size'] ?? '';
+        $kinds = ['big' => ['pic', '', POST_PIC, 1200], 'small' => ['thumb', '_s', POST_SMALL, 480], 'full' => ['full', '_f', POST_FULL, 1600]];
+        if ($id === '' || !is_string($size) || !isset($kinds[$size])) out(400, ['error' => 'pic']);
+        [$k, $end, $cap, $side] = $kinds[$size];
         $index = postIndex();
         if (!isset($index[$id])) out(404, ['error' => 'gone']);
-        $raw = sentBody($small ? POST_SMALL : POST_PIC);
-        if (!postJpeg($raw, $small ? 480 : 1200)) out(400, ['error' => 'pic']);
-        $k = $small ? 'thumb' : 'pic';
-        $pic = 'shelf_' . $id . '_' . base_convert((string) time(), 10, 36) . bin2hex(random_bytes(3)) . ($small ? '_s' : '') . '.jpg';
+        $raw = sentBody($cap);
+        if (!postJpeg($raw, $side)) out(400, ['error' => 'pic']);
+        $pic = 'shelf_' . $id . '_' . base_convert((string) time(), 10, 36) . bin2hex(random_bytes(3)) . $end . '.jpg';
         if (!putFile(postDir() . '/art/' . $pic, $raw, '.tmp')) out(500, ['error' => 'store']);
         $was = $index[$id];
         $index[$id][$k] = $pic;

@@ -117,6 +117,11 @@ dialog.pic-dlg { width: auto; max-width: calc(100vw - 12px); padding: 10px; }
 .pic-box img, .pic-box canvas { display: block; width: min(1100px, calc(100vw - 36px)); height: auto; max-height: calc(100vh - 120px); object-fit: contain; margin: 0 auto; border-radius: 6px; }
 .pic-box p { padding: 40px 24px; }
 .pic-stage { position: relative; }
+.pic-box { position: relative; }
+.pic-box img.pic-soft { filter: blur(2px); }
+.pic-wait { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); margin: 0; padding: 6px 12px !important; border-radius: 999px; background: rgba(15, 17, 28, .7); color: #fff; font-size: 14px; }
+.pic-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.sharp-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pic-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 10px;
   background: rgba(15, 17, 28, .55); color: #fff; font-size: 40px; line-height: 1; cursor: pointer; }
 .pic-arrow.back { left: 6px; }

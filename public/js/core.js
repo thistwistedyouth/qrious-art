@@ -80,6 +80,8 @@
     homefresh: true, // the front page reads the list of public drawings again when it is come back to with the Back button (20 Dec 2026)
     swipe: true,    // the front page's picture viewer is a lightbox: arrows, a swipe sideways or the arrow keys go through the Main timeline (20 Dec 2026)
     hero30: true,   // the front page's drawing draws itself in 30 seconds at most (20 Dec 2026)
+    sharp: true,    // a public drawing also carries a sharp picture (1600 across) for the lightbox; AJ can make them for older ones (20 Dec 2026)
+    tlbox: true,    // the timeline page has the lightbox: a tap on a public drawing's picture, or See the picture on My timeline (20 Dec 2026)
     herolite: true, // the front page is light on phones: the drawing rests between frames, waits when it cannot be seen, and a struggling phone shows the finished pictures (20 Dec 2026)
     stepquick: true, // the step cards page draws its pictures a little at a time and keeps them on the device, so the next visit shows them at once (16 Dec 2026)
     menu: true,     // the header's Settings button is a menu: My timeline, My scrapbook, Recycle bin, the settings, Sign out; signed in, the Sign in button is gone (16 Dec 2026)
@@ -207,6 +209,7 @@
         for (k in p) if (Object.prototype.hasOwnProperty.call(p, k)) q[k] = p[k];
         if (!(typeof q.thumb === "string" && SHELF_PIC.test(q.thumb))) delete q.thumb;
         if (!(typeof q.pic === "string" && SHELF_PIC.test(q.pic)) || !q.thumb || !QA.isOn("pics")) { delete q.pic; delete q.thumb; }
+        if (!(typeof q.full === "string" && SHELF_PIC.test(q.full)) || !q.pic || !QA.isOn("sharp")) delete q.full;   // the sharp one (20 Dec 2026)
         q.shelf = true;
         return q;
       });

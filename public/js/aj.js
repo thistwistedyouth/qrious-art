@@ -506,12 +506,32 @@
       made = full = document.createElement("canvas"); full.width = doc.w; full.height = doc.h;
       P.render(full.getContext("2d")); P.free();
     }
-    return Promise.all([jpeg(full, 800, 524288), jpeg(full, 360, 131072)]).then(function (b) {
+    // Since 20 Dec 2026 (the switch `sharp`) a third one too, sharp enough for the lightbox: 1600 across at most.
+    // If only that one fails, the drawing still has the two it always had.
+    var three = QA.isOn("sharp") ? jpeg(full, 1600, 1572864) : Promise.resolve(null);
+    return Promise.all([jpeg(full, 800, 524288), jpeg(full, 360, 131072), three]).then(function (b) {
       if (made) made.width = 0;
       if (!b[0] || !b[1]) return { ok: false, status: 400, error: "pic" };
       return ask("post-pic&size=big&id=" + encodeURIComponent(doc.id), b[0], "image/jpeg").then(function (r) {
         return r.ok ? ask("post-pic&size=small&id=" + encodeURIComponent(doc.id), b[1], "image/jpeg") : r;
+      }).then(function (r) {
+        if (!r.ok || !b[2]) return r;
+        return ask("post-pic&size=full&id=" + encodeURIComponent(doc.id), b[2], "image/jpeg").then(function (f) { return f.ok ? f : r; }, function () { return r; });
       }).then(postNorm);
+    });
+  }
+  // The sharp picture alone, for a drawing put on show before there were any (20 Dec 2026, the switch `sharp`):
+  // AJ's tap on "Make sharp pictures" on a public timeline, one drawing at a time. The drawing is drawn here, once.
+  // all: it has no pictures at all (put on show before 15 Dec 2026), so it is given all three.
+  function postSharp(doc, all) {
+    if (all) return postPics(doc);
+    var P = QA.renderFinal(doc), full = document.createElement("canvas");
+    full.width = doc.w; full.height = doc.h;
+    P.render(full.getContext("2d")); P.free();
+    return jpeg(full, 1600, 1572864).then(function (b) {
+      full.width = 0;
+      if (!b) return { ok: false, status: 400, error: "pic" };
+      return ask("post-pic&size=full&id=" + encodeURIComponent(doc.id), b, "image/jpeg").then(postNorm);
     });
   }
   // Puts a drawing on show with its pictures. If only the pictures fail, the drawing is still public and is
@@ -724,7 +744,8 @@
       lineMake: function (name) { return ask("line-make", { name: name }).then(postNorm); },
       lineName: function (id, name) { return ask("line-name", { id: id, name: name }).then(postNorm); },
       lineDrop: function (id) { return ask("line-drop", { id: id }).then(postNorm); },
-      pics: postPics   // a friend's drawing AJ said yes to gets its pictures this way (js/timeline.js only)
+      pics: postPics,  // a friend's drawing AJ said yes to gets its pictures this way (js/timeline.js only)
+      sharp: postSharp // the sharp picture alone, for an older public drawing (js/timeline.js only)
     },
     sizeOf: sizeOf,    // a drawing measured as the server measures it (js/slim.js, js/studio.js)
     // Her friends (the switch `friends`). ask: a friend's own drawing, by their tap only. The rest are AJ's.

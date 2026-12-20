@@ -87,6 +87,7 @@
             title: String(p.title || "Untitled"), href: "replay.html?art=" + encodeURIComponent(p.file),
             facts: (p.took ? "Drawn in " + QA.fmtTime(Number(p.took)) + ", " : "") + plural(n, "stroke") + (lv > 1 ? ", zooms " + lv + " deep" : ""),
             notes: [], voice: false, img: "", pic: QA.picOf(p), w: Number(p.w) || 4, h: Number(p.h) || 3, folder: "art", file: p.file, hidden: !!p.hidden,
+            big: QA.pieceUrl("art", p.pic), full: p.full ? QA.pieceUrl("art", p.full) : "",
             by: typeof p.by === "string" ? p.by : ""
           };
         }
@@ -252,6 +253,104 @@
     });
   }
 
+  // ---------- the lightbox (20 Dec 2026, the switch `tlbox`; Clive: "it should load the finish image whenever
+  // the timeline is clicked") ----------
+  // On a public timeline a tap on a drawing's picture opens it large (js/lightbox.js); on My timeline the picture
+  // still opens the drawing to carry on with it, and "See the picture" opens it large. Either way the arrows, a
+  // swipe or the arrow keys go through the pieces in the order they are listed.
+  var TLBOX = QA.isOn("tlbox") && !!QA.lightbox, shownList = [];
+  // The whole finished picture of a studio drawing on this device. Where the studio kept a picture of each layer
+  // for quick opening (QA.layerPics) and they are of this very drawing, those are laid down; otherwise it is drawn.
+  function wholeOf(d) {
+    function drawn() {
+      var P = QA.renderFinal(d), c = QA.el("canvas", { width: d.w, height: d.h });
+      P.render(c.getContext("2d")); P.free();
+      return c;
+    }
+    function sig(upto) {
+      var x = 0, i, o;
+      for (i = 0; i < upto; i++) { o = d.log[i]; x = (x * 31 + (o.t || 0) + (o.p ? o.p.length : 0) + o.k.length) % 2147483647; }
+      return x;
+    }
+    if (!QA.layerPics || !window.createImageBitmap || !d.id || QA.levels(d).length > 1) return Promise.resolve(drawn());
+    return QA.layerPics.get(d.id).then(function (rec) {
+      if (!rec || !Array.isArray(rec.layers) || rec.n !== d.log.length || rec.sig !== sig(d.log.length)) return drawn();
+      function bmp(x) { return createImageBitmap(x.blob).then(function (img) { return { id: x.id, n: x.n, img: img }; }); }
+      return Promise.all([Promise.all(rec.layers.map(bmp)), Promise.all((rec.snaps || []).map(bmp))]).then(function (r) {
+        var pics = { n: rec.n, sig: rec.sig, layers: r[0], snaps: r[1] }, P = new QA.Painting(d), c;
+        if (P.adopt(d.log, pics)) { c = QA.el("canvas", { width: d.w, height: d.h }); P.render(c.getContext("2d")); }
+        P.free();
+        r[0].concat(r[1]).forEach(function (x) { if (x.img && x.img.close) x.img.close(); });
+        return c || drawn();
+      });
+    }).catch(function () { return drawn(); });
+  }
+  function boxItem(e) {
+    var it = { title: e.title, by: e.by ? "by " + e.by : "", links: [] };
+    var watch = { text: e.kind === "paper" ? "Watch it being made" : "Watch it being drawn", href: e.href };
+    if (e.remote || e.newer) watch.onclick = function (ev, a) { if (!(e.remote || e.newer)) return; ev.preventDefault(); need(e).then(function (ok) { if (ok) location.href = a.href; }); };
+    it.links.push(watch);
+    if (!e.local && e.kind === "studio" && e.file && QA.isOn("lessons")) it.links.push({ text: "See the steps", href: "lesson.html?art=" + encodeURIComponent(e.file) });
+    if (e.full || e.big) { it.src = e.full || e.big; return it; }
+    it.small = e.img || "";
+    if (e.kind === "paper") {
+      it.make = function () {
+        var get = e.local ? PP.store.get(e.local) : getJson(QA.pieceUrl("paper", e.file));
+        return get.then(function (p) { var f = p && p.frames && p.frames[p.frames.length - 1]; return typeof f === "string" ? f : null; });
+      };
+    } else if (e.local) {
+      it.make = function () { return getDoc(e).then(function (d) { return d ? wholeOf(d) : null; }); };
+    } else {
+      it.make = function () {
+        var get = e.doc ? Promise.resolve(e.doc) : getJson(QA.pieceUrl("art", e.file));
+        return get.then(function (d) { return QA.isDoc(d) ? wholeOf(d) : null; });
+      };
+    }
+    return it;
+  }
+  function openBox(e) {
+    var list = shownList.filter(function (x) { return !x.snap || x === e; }), i = list.indexOf(e);
+    if (i < 0) { list = [e]; i = 0; }
+    QA.lightbox.open(list.map(boxItem), i);
+  }
+
+  // ---------- sharp pictures for older public drawings (20 Dec 2026, the switch `sharp`) ----------
+  // AJ, signed in, on a public timeline: the drawings put on show before there were sharp pictures get one,
+  // made on her device one at a time (a drawing with no pictures at all gets all three). Nothing else changes.
+  var sharpBusy = false;
+  function sharpBar(entries) {
+    if (!(QA.isOn("sharp") && PO && PO.sharp && ajIn && who === "aj")) return null;
+    var todo = entries.filter(function (e) { return e.kind === "studio" && !e.local && e.file && QA.onShelf(e.file) && !e.full; });
+    if (!todo.length) return null;
+    var b = QA.el("button", { class: "btn small", type: "button", text: "Make sharp pictures" });
+    var say = QA.el("span", { class: "soft", role: "status", text: plural(todo.length, "drawing") + " here " + (todo.length === 1 ? "has" : "have") + " no sharp picture for the big view yet. " });
+    var bar = QA.el("p", { class: "aj-note sharp-bar" }, [say, b]);
+    b.addEventListener("click", function () {
+      if (sharpBusy) return;
+      sharpBusy = true; b.disabled = true;
+      var done = 0, bad = 0;
+      (function one(k) {
+        if (k >= todo.length) {
+          sharpBusy = false;
+          say.textContent = done + (done === 1 ? " sharp picture made" : " sharp pictures made") + (bad ? ", " + bad + " could not be made" : "") + ". ";
+          QA.shelfAgain(); cache.aj = null;
+          setTimeout(refresh, 1200);
+          return;
+        }
+        var e = todo[k];
+        say.textContent = "Making " + (k + 1) + " of " + todo.length + ": " + e.title + "... Keep this page open. ";
+        setTimeout(function () {
+          getJson(QA.pieceUrl("art", e.file)).then(function (d) {
+            if (!QA.isDoc(d)) throw new Error("not a drawing");
+            d.id = e.file.replace(/^shelf_/, "").replace(/\.json$/, "");   // the name the server knows it by
+            return PO.sharp(d, !e.big);
+          }).then(function (r) { if (r && r.ok) done++; else bad++; }, function () { bad++; }).then(function () { one(k + 1); });
+        }, 50);
+      })(0);
+    });
+    return bar;
+  }
+
   // ---------- drawing the list ----------
   function monthOf(day) {
     try { return new Date(day + "T12:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" }); }
@@ -363,6 +462,9 @@
       if (mine) mine.sort(function (a, b) { return b.snap.at - a.snap.at; }).forEach(function (o) { flat.push(o); });
     });
     entries = flat;
+    shownList = entries;
+    var sb = sharpBar(entries);
+    if (sb) list.appendChild(sb);
     var month = "";
     entries.forEach(function (e) {
       var m = monthOf(e.day);
@@ -399,7 +501,7 @@
       if (ak && !ak.ok && !(kept && kept.updated >= e.updated)) body.appendChild(QA.el("p", { class: "soft facts", role: "status", text: AUTO_WHY[ak.err] || AUTO_WHY[""] }));
       if (ak && !ak.ok && ak.err === "big" && SLIM) body.appendChild(slimBtn(e));
       var art = QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") + (onPic(e) ? " has-tools" : "") },
-        [choose ? tickPic(e) : onPic(e) ? picFor(e) : bringFirst(thumbFor(e), e), body]);
+        [choose ? tickPic(e) : onPic(e) ? picFor(e) : TLBOX && !e.local ? boxPic(e) : bringFirst(thumbFor(e), e), body]);
       if (choose) {
         var tick = QA.el("input", { type: "checkbox", "aria-label": "Tick " + e.title });
         tick.addEventListener("change", function () { setTick(e, tick.checked); });
@@ -423,6 +525,13 @@
     if (on) ticked[k] = e; else delete ticked[k];
     if (t) { t.box.checked = !!on; t.art.classList.toggle("is-ticked", !!on); }
     tickCount();
+  }
+  // A public drawing's picture opens it large (the switch `tlbox`).
+  function boxPic(e) {
+    var a = thumbFor(e);
+    a.setAttribute("aria-label", "See " + e.title + " large");
+    a.addEventListener("click", function (ev) { ev.preventDefault(); openBox(e); });
+    return a;
   }
   // In Choose, a tap on the picture ticks it. Nothing opens.
   function tickPic(e) {
@@ -1052,6 +1161,11 @@
     var tools = QA.el("div", { class: "tl-tools" });
     if (canEdit) { var eb = editBtn(e); eb.classList.add("primary"); tools.appendChild(eb); if (EDIT2) tools.appendChild(copyEditBtn(e)); }
     tools.appendChild(bringFirst(QA.el("a", { class: "btn small", href: e.href, text: "Replay" }), e));
+    if (TLBOX) {   // My timeline: the picture opens the drawing to carry on; this opens it large
+      var see = QA.el("button", { class: "btn small", type: "button", text: "See the picture" });
+      see.addEventListener("click", function () { openBox(e); });
+      tools.appendChild(see);
+    }
     // One obvious tap (15 Dec 2026, the switch `puton`): the same as switching "On AJ's timeline" on.
     if (canPost(e) && !isPub[e.local] && QA.isOn("puton")) {
       var putWord = LINES ? "Show on the Main timeline" : "Put on my timeline";

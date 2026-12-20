@@ -360,6 +360,24 @@ check "They are kept exactly as sent" 'cmp -s "$SHELF/art/${P1%% *}" "$HERE/big.
 web "art/${P1##* }"; check "Any browser can read the small picture, as it was sent" '[ "$CODE" = "200" ] && cmp -s "$HERE/web.out" "$HERE/small.jpg"'
 pic dzip1 small "$HERE/small.jpg" "$JA";                want "A new small picture replaces the old one" 200 '"ok":true'
 check "The old small picture is gone, the new one listed" '[ ! -e "$SHELF/art/${P1##* }" ] && [ "$(ls "$SHELF"/art/*_s.jpg | wc -l | tr -d " ")" = "1" ]'
+# The sharp picture for the lightbox (20 Dec 2026, Clive: "Now do the timeline lightbox and sharper pictures"):
+# 1600 across at most, 1.5 MB at most, AJ's sign-in only, a real JPEG, named by the server and listed as full.
+mkjpg "$HERE/full.jpg" 1600 1200; mkjpg "$HERE/wide.jpg" 2000 1500; mkjpg "$HERE/fullheavy.jpg" 1600 1600 2600000 100
+pic dzip1 full "$HERE/full.jpg" "$JN";                  want "A visitor cannot send a sharp picture" 401 '"error":"signed-out"'
+pic dzip1 full "$HERE/full.jpg" "$JL";                  want "A sketchbook login cannot send a sharp picture" 401 '"error":"signed-out"'
+pic dnever full "$HERE/full.jpg" "$JA";                 want "A sharp picture for a drawing that is not public is refused" 404 '"error":"gone"'
+pic dzip1 full "$HERE/wide.jpg" "$JA";                  want "A sharp picture wider than 1600 is refused" 400 '"error":"pic"'
+pic dzip1 full "$HERE/fake.jpg" "$JA";                  want "Something dressed up as a JPEG is refused as a sharp picture" 400 '"error":"pic"'
+check "The heavy test picture really is over 1.5 MB" '[ "$(wc -c < "$HERE/fullheavy.jpg")" -gt 1572864 ]'
+pic dzip1 full "$HERE/fullheavy.jpg" "$JA";             want "A sharp picture over 1.5 MB is refused" 413 '"error":"big"'
+pic dzip1 big "$HERE/full.jpg" "$JA";                   want "The 800 picture is still held to 1200 across" 400 '"error":"pic"'
+pic dzip1 full "$HERE/full.jpg" "$JA";                  want "AJ's sharp picture goes up" 200 '"ok":true'
+PF="$(php -r '$j=json_decode(file_get_contents($argv[1]),true); foreach($j["art"] as $p) if($p["file"]==="shelf_dzip1.json") echo $p["full"] ?? "";' "$SHELF/index.json")"
+check "The list names it as full, by a name the server made" 'echo "$PF" | grep -qE "^shelf_dzip1_[a-z0-9]+_f\.jpg$"'
+check "It is kept exactly as sent" 'cmp -s "$SHELF/art/$PF" "$HERE/full.jpg"'
+web "art/$PF"; check "Any browser can read it" '[ "$CODE" = "200" ] && cmp -s "$HERE/web.out" "$HERE/full.jpg"'
+pic dzip1 full "$HERE/full.jpg" "$JA";                  want "A new sharp picture replaces the old one" 200 '"ok":true'
+check "The old sharp picture is gone, one is listed" '[ ! -e "$SHELF/art/$PF" ] && [ "$(ls "$SHELF"/art/*_f.jpg | wc -l | tr -d " ")" = "1" ]'
 pk "post-put&on=timeline" "$HERE/z1.gz" "$JA";          want "A newer copy of the drawing goes up" 200 '"id":"dzip1"'
 check "Its old pictures went with it: the page sends new ones" '[ -z "$(ls "$SHELF"/art/*.jpg 2>/dev/null)" ] && ! grep -q "\"pic\"" "$SHELF/index.json"'
 pic dzip1 big "$HERE/big.jpg" "$JA";                    want "The new finished picture goes up" 200 '"ok":true'
