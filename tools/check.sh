@@ -389,13 +389,24 @@ grep -q '^    ghostfade: true,' public/js/core.js && grep -q '^    heroslow: tru
 # what it is doing and cannot stay stuck; and a drawing brought down from the server is not drawn again in one go.
 grep -q '^    calm: true' public/js/core.js \
   && grep -q 'if (sigNow() !== shownSig) { quietRefresh(); return; }' public/js/timeline.js \
-  && [ "$(grep -c '      work(b, ' public/js/timeline.js)" = "2" ] \
+  && [ "$(grep -c '      work(b, ' public/js/timeline.js)" = "3" ] \
   && grep -q 'return !!\$("timeline").querySelector("\[data-hold\], .btn.danger, button:disabled, select:disabled");' public/js/timeline.js \
   && grep -q 'var thumb = calm && pic ? Promise.resolve(pic) : calm && QA.Painting ? inTurns()' public/js/aj.js \
   && grep -q 'going: akGoing, drop: akDrop,' public/js/aj.js \
   && [ "$(grep -c 'QA.idbAgain(' public/js/core.js public/js/paper.js | awk -F: '{s+=$2} END {print s}')" = "4" ] \
   && ok "My timeline stays still: no rebuild every 5 seconds, buttons that say what they are doing and never stay stuck, a drawing brought down without freezing the page (switch calm)." \
   || say "My timeline's steadiness has changed (public/js/timeline.js: work, holding, sigNow; public/js/aj.js: keepHere, akGoing, akDrop; public/js/core.js: QA.idbAgain; the switch calm)."
+
+# Edit picture, and Edit as a new copy (20 Dec 2026, Clive: "can we just have edit picture as well as edit as a new
+# copy"). Edit picture opens the piece as it is, with no older version written first; Edit as a new copy opens a copy.
+# A drawing that comes down from the server over one on the device still keeps that one first (js/aj.js).
+grep -q '^    editcopy: true' public/js/core.js \
+  && grep -A3 '^    if (EDIT2) {$' public/js/timeline.js | grep -q 'location.href = editHref(e.kind, e.local);' \
+  && [ "$(grep -c 'copyEditBtn(e)' public/js/timeline.js)" = "4" ] \
+  && grep -q 'return (had ? QA.store.snapshot(d.id) : Promise.resolve()).then(function () { return QA.store.save(d, card); });' public/js/aj.js \
+  && grep -q 'if (ev.persisted) { opening = false; refresh(); }' public/js/timeline.js \
+  && ok "My timeline has Edit picture (opens at once, no older version kept first) and Edit as a new copy (switch editcopy); a drawing from the server still never replaces one on the device without keeping it." \
+  || say "Edit on My timeline has changed (public/js/timeline.js: goEdit, copyEditBtn, the switch editcopy), or a drawing from the server no longer keeps the one on the device first (public/js/aj.js keepHere)."
 
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both

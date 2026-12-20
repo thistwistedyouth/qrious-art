@@ -84,7 +84,8 @@
     gentle: true,   // the studio: a drawing that must be drawn again opens in short turns with a note, never frozen; layer pictures are kept one at a time (19 Dec 2026)
     minefirst: true, // the timeline page opens on My timeline on a device signed in to a sketchbook (19 Dec 2026)
     layernames: true, // the studio: a layer can be given a name, kept in the drawing as names:{id: text} (19 Dec 2026)
-    calm: true // My timeline stays still: the list is no longer rebuilt every 5 seconds while a copy waits, its buttons say what they are doing and never stay stuck, and a dropped device store is opened afresh (19 Dec 2026)
+    calm: true, // My timeline stays still: the list is no longer rebuilt every 5 seconds while a copy waits, its buttons say what they are doing and never stay stuck, and a dropped device store is opened afresh (19 Dec 2026)
+    editcopy: true // My timeline: "Edit picture" opens a piece as it is, with no older version kept first, and "Edit as a new copy" opens a copy and leaves the piece alone (20 Dec 2026)
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 

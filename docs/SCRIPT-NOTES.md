@@ -52,6 +52,11 @@ checked on the server.
 
 ## js/timeline.js
 
+Added 20 Dec 2026, Edit picture and Edit as a new copy (the switch `editcopy`). `goEdit` opens a piece as it is: no
+older version is written first (with the switch off it keeps one, as since 8 Dec 2026). `copyEditBtn` makes a copy
+with `duplicate` (which now answers with the copy's id) and opens the copy. A page brought back by the browser's
+Back sets `opening` to false, so Edit works again.
+
 Added 19 Dec 2026, My timeline stays still (the switch `calm`). `work(b, words, job, limit, slowWords)` runs a
 button's job: its words show on the button, it cannot be pressed twice, a failure frees it with a note, and after
 `limit` (45 seconds, 3 minutes for Duplicate) it stops waiting and reads the list afresh. Delete, Move and Duplicate

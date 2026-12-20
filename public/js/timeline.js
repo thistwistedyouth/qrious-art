@@ -574,10 +574,11 @@
         if (!p) throw new Error("none");
         var c = PP.clean(p);
         c.id = PP.newId(); delete c.snapOf; c.title = copyName(c.title); c.updated = Date.now();
-        return PP.store.save(c);
+        return PP.store.save(c).then(function () { return c.id; });   // the copy's id, for "Edit as a new copy"
       });
     }
-    return Promise.all([getDoc(e), QA.store.list(true)]).then(function (r) {
+    // The cards are read after the drawing is here: one that has just come down from the server has its card by then.
+    return getDoc(e).then(function (d) { return QA.store.list(true).then(function (l) { return [d, l]; }); }).then(function (r) {
       var doc = r[0], meta = null, card = {}, k;
       if (!QA.isDoc(doc)) throw new Error("none");
       r[1].forEach(function (m) { if (m.id === e.local) meta = m; });
@@ -587,7 +588,7 @@
       delete card.snapOf;
       card.id = copy.id; card.title = copy.title; card.created = copy.created; card.updated = copy.updated;
       card.w = copy.w; card.h = copy.h; card.finished = false;
-      return QA.store.save(copy, card);
+      return QA.store.save(copy, card).then(function () { return copy.id; });
     });
   }
   function dupBtn(e) {
@@ -854,7 +855,7 @@
       // off any public timeline too, which is said first and asked twice.
       var oneRow = QA.el("div", { class: "tl-acts" });
       var bin = moveBtn(e, "bin", "Delete", "Moved to the bin. Restore it from Recycle bin at the top.");
-      if (!onPic(e) && !e.snap && QA.isOn("edit")) oneRow.appendChild(editBtn(e));
+      if (!onPic(e) && !e.snap && QA.isOn("edit")) { oneRow.appendChild(editBtn(e)); if (EDIT2) oneRow.appendChild(copyEditBtn(e)); }
       if (QA.isOn("tidy")) oneRow.appendChild(dupBtn(e));
       if (!e.snap && e.kind === "studio" && box && LK && !e.remote && !e.newer && !(inBox[e.local] && inBox[e.local].updated >= e.updated)) saveNowBtn(e, oneRow);
       if (!e.snap) oneRow.appendChild(place === "scrap"
@@ -894,7 +895,7 @@
         e.del = del;
         return row.firstChild ? row : null;
       }
-      if (!e.snap && QA.isOn("edit")) row.appendChild(editBtn(e));
+      if (!e.snap && QA.isOn("edit")) { row.appendChild(editBtn(e)); if (EDIT2) row.appendChild(copyEditBtn(e)); }
       if (QA.isOn("tidy")) row.appendChild(dupBtn(e));
       if (!e.snap && e.kind === "studio" && box && LK) lockerBtns(e, row);
       row.appendChild(del);
@@ -904,7 +905,16 @@
   }
 
   // ---------- Edit: keep the old one first, then open it ----------
+  // Since 20 Dec 2026 (the switch `editcopy`; Clive: "can we just have edit picture as well as edit as a new copy.
+  // As if we click edit picture it tries to save it ... it's already saved and there seems an awful lot of time
+  // and seems to hang as well"): "Edit picture" opens the piece as it is, at once. No older version is kept
+  // first: that wrote a second whole copy of the drawing onto the device at every Edit, which is slow for a big
+  // drawing on a tablet and fills the device. "Edit as a new copy" (copyEditBtn) makes a copy, as Duplicate does,
+  // and opens the copy: the piece itself is left as it is. Older versions kept before stay where they are.
+  // A drawing that comes down from the server over one on this device still keeps that one first (js/aj.js).
+  var EDIT2 = QA.isOn("editcopy");
   var opening = false;
+  function editHref(kind, id) { return (kind === "paper" ? "paper.html?id=" : "studio.html?id=") + encodeURIComponent(id); }
   function goEdit(e, b) {
     if (opening) return;
     opening = true;
@@ -914,8 +924,13 @@
       need(e).then(function (ok) {
         opening = false;
         if (ok) { e.remote = false; e.newer = false; goEdit(e, b); return; }   // and then the old one is kept, as for any Edit
-        if (b) { b.disabled = false; b.textContent = "Edit"; }
+        if (b) { b.disabled = false; b.textContent = EDIT2 ? "Edit picture" : "Edit"; }
       });
+      return;
+    }
+    if (EDIT2) {
+      if (b) { b.disabled = true; b.textContent = "Opening it"; }
+      location.href = editHref(e.kind, e.local);
       return;
     }
     if (b) { b.disabled = true; b.textContent = "Keeping the old one"; }
@@ -928,8 +943,23 @@
     });
   }
   function editBtn(e) {
-    var b = QA.el("button", { class: "btn small", type: "button", text: "Edit" });
+    var b = QA.el("button", { class: "btn small", type: "button", text: EDIT2 ? "Edit picture" : "Edit" });
     b.addEventListener("click", function () { goEdit(e, b); });
+    return b;
+  }
+  // "Edit as a new copy": a copy is made on this device, called "its name (copy)", and the copy is opened.
+  function copyEditBtn(e) {
+    var b = QA.el("button", { class: "btn small", type: "button", text: "Edit as a new copy" });
+    b.addEventListener("click", function () {
+      if (opening) return;
+      work(b, e.remote || e.newer ? "Bringing it here" : "Making a copy", function () {
+        return duplicate(e).then(function (id) {
+          opening = true;
+          location.href = editHref(e.kind, id);
+          return true;
+        }, function (err) { if (!(err && err.message === "told")) QA.toast("The copy couldn't be made. Make some room on this device and try again."); });
+      }, 180000, e.remote || e.newer ? "Still bringing it here. A big drawing takes a while." : "");
+    });
     return b;
   }
 
@@ -1020,7 +1050,7 @@
       a.addEventListener("click", function (ev) { ev.preventDefault(); goEdit(e, null); });
     }
     var tools = QA.el("div", { class: "tl-tools" });
-    if (canEdit) { var eb = editBtn(e); eb.classList.add("primary"); tools.appendChild(eb); }
+    if (canEdit) { var eb = editBtn(e); eb.classList.add("primary"); tools.appendChild(eb); if (EDIT2) tools.appendChild(copyEditBtn(e)); }
     tools.appendChild(bringFirst(QA.el("a", { class: "btn small", href: e.href, text: "Replay" }), e));
     // One obvious tap (15 Dec 2026, the switch `puton`): the same as switching "On AJ's timeline" on.
     if (canPost(e) && !isPub[e.local] && QA.isOn("puton")) {
@@ -1446,7 +1476,9 @@
     // From the header's menu (the switch `menu`): the recycle bin opens straight away.
     if (BIN && new URLSearchParams(location.search).get("who") === "bin") { who = "mine"; inBin = true; }
     $("footMine").textContent = "My timeline and My scrapbook are yours alone. Signed in, your studio drawings are saved on the server and open on any device you sign in on. " +
-      "Not signed in, they are saved in this browser on this device only, so download a backup now and then. Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost.";
+      "Not signed in, they are saved in this browser on this device only, so download a backup now and then. " +
+      (QA.isOn("editcopy") ? "Tap a picture, or Edit picture, to carry on with it. Edit as a new copy leaves it as it is and opens a copy to draw on."
+        : "Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost.");
   }
   // ---------- backups for a visitor who is not signed in (the switch `backup`, 16 Dec 2026) ----------
   // Clive: "How does this work if they clear browser cache they would lose it all? Is there a warning to download
@@ -1650,5 +1682,7 @@
   Promise.all(asks).then(refresh, refresh);
   });
   // Coming back from the studio with the Back button: show the list as it is now.
-  window.addEventListener("pageshow", function (ev) { if (ev.persisted) refresh(); });
+  // A page brought back by the browser's Back (a swipe on a tablet) is the same page as it was left: "opening"
+  // was still true from the Edit that left it, so every Edit after that did nothing (found 20 Dec 2026).
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) { opening = false; refresh(); } });
 })();
