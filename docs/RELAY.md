@@ -59,7 +59,7 @@ Paste this into a fresh session, only when the answer is yes:
 ## Run: `brushes` (eight more brushes, and blending with settings)
 The plan: `docs/ideas/brushes.md`. Mode: GO FAST (a plain page part; nothing is sent anywhere, no server change). The side line: `claude/wizardly-goldberg-ukwq7i`. Clive, 20 Dec 2026: "Can you plan this and run it in one go."
 
-ALL THE LEGS ARE DONE (20 Dec 2026). NOT LIVE: it waits for Clive's "go live".
+ALL THE LEGS ARE DONE AND IT IS LIVE (20 Dec 2026, Clive: "Yes go live", save `a08b370`). The baton below is spent.
 
 | Leg | What | State |
 |---|---|---|
@@ -68,7 +68,7 @@ ALL THE LEGS ARE DONE (20 Dec 2026). NOT LIVE: it waits for Clive's "go live".
 | 2 | The engine: the eight brushes | DONE 20 Dec 2026 |
 | 3 | The engine: the blend settings, and the rub that keeps colours true | DONE 20 Dec 2026 |
 | 4 | The studio: the Brushes tile and tray, Strength, Hardness, Keep edges, sounds | DONE 20 Dec 2026 |
-| 5 | The walk, the notes, STOP for Clive's yes | DONE 20 Dec 2026. What was tried is in `STATUS.md` |
+| 5 | The walk, the notes, STOP for Clive's yes | DONE 20 Dec 2026. What was tried is in `STATUS.md`. Then live, save `a08b370` |
 
 ### The baton for going live
 Paste this into a fresh session, only when the answer is yes:

@@ -55,7 +55,7 @@ When the Blender or Smudge is chosen, the strip shows three more controls. They 
 - A copy of the site from before today shows a new brush's stroke as plain round dots. Nothing breaks.
 
 ## The legs
-ALL BUILT on 20 Dec 2026, in one go as Clive asked, on the side line `claude/wizardly-goldberg-ukwq7i`. NOT LIVE: it waits for Clive's "go live". The state of each leg is in `docs/RELAY.md`.
+ALL BUILT on 20 Dec 2026, in one go as Clive asked, and LIVE the same day (Clive: "Yes go live", save `a08b370`). The state of each leg is in `docs/RELAY.md`.
 | Leg | What |
 |---|---|
 | 0 | Catch up, the side line |
