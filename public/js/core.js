@@ -80,6 +80,7 @@
     homefresh: true, // the front page reads the list of public drawings again when it is come back to with the Back button (20 Dec 2026)
     swipe: true,    // the front page's picture viewer is a lightbox: arrows, a swipe sideways or the arrow keys go through the Main timeline (20 Dec 2026)
     hero30: true,   // the front page's drawing draws itself in 30 seconds at most (20 Dec 2026)
+    herolite: true, // the front page is light on phones: the drawing rests between frames, waits when it cannot be seen, and a struggling phone shows the finished pictures (20 Dec 2026)
     stepquick: true, // the step cards page draws its pictures a little at a time and keeps them on the device, so the next visit shows them at once (16 Dec 2026)
     menu: true,     // the header's Settings button is a menu: My timeline, My scrapbook, Recycle bin, the settings, Sign out; signed in, the Sign in button is gone (16 Dec 2026)
     invites: true,  // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)

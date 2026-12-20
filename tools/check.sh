@@ -347,7 +347,7 @@ grep -q '^    frame: true,' public/js/core.js && grep -q '^    along: true,' pub
 grep -q '<main class="wrap fr" id="main">' public/index.html && grep -q 'id="frStrip"' public/index.html \
   && grep -q 'var FRAME = QA.isOn("frame"), ALONG = FRAME && QA.isOn("along");' public/js/home.js \
   && grep -q 'mainEl.classList.remove("fr");' public/js/home.js \
-  && grep -q 'b.addEventListener("click", function () { var at = pieces.indexOf(piece); if (at >= 0) playHero(at); });' public/js/home.js \
+  && grep -q 'b.addEventListener("click", function () { var at = pieces.indexOf(piece); if (at >= 0) playHero(at, "tap"); });' public/js/home.js \
   && grep -q 'box.style.setProperty("--fr-h", Math.max(130, Math.min(640, h)) + "px");' public/js/home.js \
   && ok "The front page: the frame fits the screen, a tap on a side picture changes the drawing, and the old page comes back with the switch off." \
   || say "public/index.html and public/js/home.js must keep the frame (switch frame): fitted to the screen, a tap on a side picture plays that drawing, and the old layout with the switch off."
@@ -495,6 +495,21 @@ grep -q '^    merge: true,' public/js/core.js && grep -q '^    shape: true,' pub
   && ok "A layer can be shaped (switches merge, shape, warp): Merge down, Move or resize (move, resize, turn, flip) and Warp are steps in the drawing, undone like a stroke; while a layer is being shaped nothing is drawn." \
   || say "Shaping a layer has changed (public/js/engine.js: the steps merge and shape, _unmerge, _remerge, warpDraw, pose; public/js/studio.js: the Merge down button and the pose; public/studio.html: the three buttons; the switches merge, shape, warp). A drawing must come out the same to the dot drawn whole, replayed, undone and opened quickly."
 
+# The front page is light on phones (20 Dec 2026, switch herolite; Clive: "we do not want it to be a heavy loading
+# page"): the replay keeps 2 pictures, shows only what changed and rests after each frame; it waits when it cannot
+# be seen; a phone with little memory, or one found struggling, is shown the finished pictures. Nothing is drawn
+# differently: the engine's new options only change when and how much is shown.
+grep -qF 'herolite: true,' public/js/core.js \
+  && grep -qF 'snaps: LITE ? 2 : 0, patch: LITE, rest: LITE ? 1 : 0,' public/js/home.js \
+  && grep -qF 'var wait = !heroSeen || document.hidden || ($("picDlg") && $("picDlg").open);' public/js/home.js \
+  && grep -qF 'still = (typeof mem === "number" && mem > 0 && mem <= 2) || !!save;' public/js/home.js \
+  && grep -qF 'var max = this.snapMax > 0 ? this.snapMax : this.lite ? 2 : SNAP_MAX;' public/js/engine.js \
+  && grep -qF 'if (this.ctx) { if (this.patch) this.P.paint(this.ctx); else this.P.render(this.ctx); }' public/js/engine.js \
+  && grep -qF 'id="heroPlay" type="button" hidden>Watch it draw</button>' public/index.html \
+  && grep -qF 'var PHONE = QA.isOn("herolite") && navigator.maxTouchPoints > 0, pcs = {}, waiting = {};' public/js/home.js \
+  && ok "The front page is light on phones (switch herolite): its drawing rests between frames, keeps 2 pictures, waits when it cannot be seen, and a struggling phone is shown the finished pictures with Watch it draw." \
+  || say "public/js/home.js, public/js/engine.js and public/index.html must keep the light front page (switch herolite)."
+
 # The front page starts light (20 Dec 2026, switches cover, seepic, homefresh): the finished picture stands in the
 # frame until the drawing's file is here, a tap opens the finished picture large, and the list is read again when
 # the page is come back to. Nothing new is asked of the server: the pictures are the ones a public drawing carries.
@@ -502,7 +517,7 @@ grep -qF 'cover: true,' public/js/core.js && grep -qF 'seepic: true,' public/js/
   && grep -qF '<img id="heroPic" alt="" hidden>' public/index.html \
   && grep -qF 'id="heroSee" type="button" data-switch="seepic"' public/index.html \
   && grep -qF '<dialog id="picDlg" class="pic-dlg" aria-labelledby="picH" data-switch="seepic">' public/index.html \
-  && grep -qF 'cover(COVER && piece.pic && !cache[piece.file] ? piece : null);' public/js/home.js \
+  && grep -qF 'cover(COVER && piece.pic && (LITE ? how !== "watch" : !cache[piece.file]) ? piece : null);' public/js/home.js \
   && grep -qF 'if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.pic), alt: title }));' public/js/home.js \
   && grep -qF 'if (ev.persisted) { buildMine(); if (QA.isOn("homefresh")) readFeed(true); }' public/js/home.js \
   && grep -qF 'swipe: true,' public/js/core.js && grep -qF 'hero30: true,' public/js/core.js \

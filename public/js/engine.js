@@ -756,7 +756,7 @@
     this._trimSnaps();
   };
   Painting.prototype._trimSnaps = function () {
-    var max = this.lite ? 2 : SNAP_MAX;
+    var max = this.snapMax > 0 ? this.snapMax : this.lite ? 2 : SNAP_MAX;
     while (this.snaps.length > max) {
       if (!SWIFT) { freeCanvas(this.snaps.shift().canvas); continue; }
       // The oldest picture of the layer that has the most goes, so every layer keeps one of its own and an
@@ -1554,6 +1554,13 @@
     this.tl = QA.timeline(doc.log);
     this.skip = !!opts.skip; this.speed = opts.speed || 1; this.sound = !!opts.sound;
     this.onframe = opts.onframe || null; this.onend = opts.onend || null;
+    // A light replay (the front page, 20 Dec 2026, the switch `herolite`). None of these change what is drawn.
+    // opts.snaps: how many pictures it keeps for going back (a replay that only goes forward needs few).
+    // opts.patch: each frame shows only the patches that changed (Painting.paint), not every layer again.
+    // opts.rest: after each frame the page is left free for this many times as long as the frame took, so a
+    // tap or a scroll on a slow phone is answered at once. work: how long the last frame took, in ms.
+    if (opts.snaps > 0) this.P.snapMax = opts.snaps;
+    this.patch = !!opts.patch; this.rest = opts.rest > 0 ? opts.rest : 0; this.work = 0; this._wait = 0;
     this._zero();
     this.playing = false; this._raf = 0; this._last = 0;
     // opts.keys (the replay page, 8 Dec 2026, the switch `quick`): places to jump back to. Without them, dragging
@@ -1641,7 +1648,14 @@
     this._keys.forEach(function (k) { k.layers.forEach(function (l) { freeCanvas(l.canvas); }); });
     this._keys = []; this._keyBytes = 0;
   };
-  Player.prototype._show = function () { if (this.ctx) this.P.render(this.ctx); };
+  Player.prototype._show = function () { if (this.ctx) { if (this.patch) this.P.paint(this.ctx); else this.P.render(this.ctx); } };
+  // The next frame: at once, or after a rest (opts.rest).
+  function nextFrame(self, began) {
+    self.work = performance.now() - began;
+    var rest = self.rest ? Math.min(400, self.work * self.rest) : 0;
+    if (rest < 4) { self._raf = requestAnimationFrame(function (t) { self._tick(t); }); return; }
+    self._wait = setTimeout(function () { self._wait = 0; if (self.playing) self._raf = requestAnimationFrame(function (t) { self._tick(t); }); }, rest);
+  }
   Player.prototype._zero = function () { this.i = 0; this.clock = 0; this.inStroke = false; this.pi = 0; this.pt = 0; this.ended = false; };
   Player.prototype._key = function () { return this.skip ? "ts" : "tk"; };
   Player.prototype.duration = function () { return this.skip ? this.tl.totalSkip : this.tl.totalKeep; };
@@ -1691,6 +1705,7 @@
   };
   Player.prototype._tick = function (now) {
     if (!this.playing) return;
+    var began = performance.now();
     var dt = Math.min(250, now - this._last); this._last = now;
     this._advance(this.clock + dt * this.speed, false, due());
     this._show();
@@ -1700,8 +1715,8 @@
       if (this.onend) this.onend(this);
       return;
     }
-    var self = this;
-    this._raf = requestAnimationFrame(function (t) { self._tick(t); });
+    if (!this.playing) return;   // paused by onframe
+    nextFrame(this, began);
   };
   Player.prototype.play = function () {
     if (this.playing) return;
@@ -1711,7 +1726,7 @@
     this._raf = requestAnimationFrame(function (t) { self._tick(t); });
   };
   Player.prototype.pause = function () {
-    this.playing = false; cancelAnimationFrame(this._raf); QA.sound.stop();
+    this.playing = false; cancelAnimationFrame(this._raf); clearTimeout(this._wait); this._wait = 0; QA.sound.stop();
   };
   // seek(time, ms): draws for about ms at most, and answers false if it has not got there yet (ask again).
   Player.prototype.seek = function (time, ms) {
@@ -1759,6 +1774,7 @@
     this.skip = !!opts.skip; this.speed = opts.speed || 1; this.sound = !!opts.sound;
     this.back = opts.back !== false; this.keys = !!opts.keys;
     this.onframe = opts.onframe || null; this.onend = opts.onend || null;
+    this.snaps = opts.snaps > 0 ? opts.snaps : 0; this.rest = opts.rest > 0 ? opts.rest : 0; this.work = 0; this._wait = 0;   // as for a Player
     this.tls = this.levels.map(function (l) { return QA.timeline(l.log); });
     this.tl = { strokes: 0, totalKeep: 0, totalSkip: 0, levels: this.levels.length };
     for (var i = 0; i < this.tls.length; i++) {
@@ -1795,7 +1811,7 @@
   Journey.prototype._player = function (i) {
     if (this.cur === i && this.pl) return this.pl;
     if (this.pl) { this.pl._dropKeys(); this.pl.P.free(); QA.sound.stop(); }
-    this.pl = new Player(this.levels[i], null, { paper: true, skip: this.skip, speed: this.speed, sound: this.sound, keys: this.keys });
+    this.pl = new Player(this.levels[i], null, { paper: true, skip: this.skip, speed: this.speed, sound: this.sound, keys: this.keys, snaps: this.snaps });
     this.cur = i;
     return this.pl;
   };
@@ -1889,6 +1905,7 @@
   };
   Journey.prototype._tick = function (now) {
     if (!this.playing) return;
+    var began = performance.now();
     var dt = Math.min(250, now - this._last); this._last = now;
     // The speed is for the drawing. A hold or a glide is never more than four times quicker, and a fast
     // replay stops at the end of a level's drawing, so the glide that follows is always seen.
@@ -1903,8 +1920,8 @@
       if (this.onend) this.onend(this);
       return;
     }
-    var self = this;
-    this._raf = requestAnimationFrame(function (t) { self._tick(t); });
+    if (!this.playing) return;   // paused by onframe
+    nextFrame(this, began);
   };
   Journey.prototype.play = function () {
     if (this.playing) return;
@@ -1913,7 +1930,7 @@
     var self = this;
     this._raf = requestAnimationFrame(function (t) { self._tick(t); });
   };
-  Journey.prototype.pause = function () { this.playing = false; cancelAnimationFrame(this._raf); QA.sound.stop(); };
+  Journey.prototype.pause = function () { this.playing = false; cancelAnimationFrame(this._raf); clearTimeout(this._wait); this._wait = 0; QA.sound.stop(); };
   Journey.prototype.seek = function (time, ms) {
     this.clock = Math.max(0, Math.min(time, this.total));
     this.ended = false;

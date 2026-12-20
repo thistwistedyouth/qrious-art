@@ -111,9 +111,40 @@
     c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
     P.free(); full.width = 0;
   }
+  // A drawing put on show before 15 Dec 2026 has no small picture of its own. On a phone or tablet (the switch
+  // `herolite`) it is never drawn from its strokes here: that took the whole drawing, all at once, twice, and
+  // locked a phone. It shows its name on plain paper until the big frame has drawn it, and then the frame's
+  // finished picture is made small, shown and kept on the device for next time.
+  var PHONE = QA.isOn("herolite") && navigator.maxTouchPoints > 0, pcs = {}, waiting = {};
+  function pieceOf(file) { return pcs[file] || (pcs[file] = QA.piece("art", file)); }
+  function plain(c, piece) {
+    c.width = 400; c.height = 300;
+    var x = c.getContext("2d");
+    x.fillStyle = "#fbfbf8"; x.fillRect(0, 0, 400, 300);
+    x.fillStyle = "#8a8a95"; x.font = "600 26px system-ui, sans-serif"; x.textAlign = "center";
+    x.fillText(piece.title || "Untitled", 200, 160, 360);
+  }
+  function keepFromFrame(piece) {
+    var w = waiting[piece.file], big = $("heroCanvas");
+    if (!w || !big.width) return;
+    delete waiting[piece.file];
+    var c = QA.el("canvas", { width: 400, height: Math.round(400 * big.height / big.width) });
+    c.getContext("2d").drawImage(big, 0, 0, c.width, c.height);
+    w.cs.forEach(function (k) { k.width = c.width; k.height = c.height; k.getContext("2d").drawImage(c, 0, 0); });
+    QA.pieceKeep(w.pc, c);
+  }
   function smallPic(piece, c, wait, gone) {
     if (piece.demo) { setTimeout(function () { getDoc(piece).then(function (d) { paintSmall(d, c); }); }, wait); return; }
     if (piece.pic && piece.thumb) { c.parentNode.replaceChild(QA.el("img", { src: QA.pieceUrl("art", piece.thumb), alt: "", loading: "lazy", decoding: "async" }), c); return; }
+    if (PHONE) {
+      plain(c, piece);
+      pieceOf(piece.file).then(function (pc) {
+        if (pc.card.img) { if (c.parentNode) c.parentNode.replaceChild(QA.el("img", { src: pc.card.img, alt: "" }), c); return; }
+        (waiting[piece.file] = waiting[piece.file] || { pc: pc, cs: [] }).cs.push(c);
+        if (pieces[heroIndex] === piece && hero && hero.ended) keepFromFrame(piece);
+      }, gone || function () {});
+      return;
+    }
     QA.piece("art", piece.file).then(function (pc) {
       if (pc.card.img) { c.parentNode.replaceChild(QA.el("img", { src: pc.card.img, alt: "" }), c); return; }
       if (!cache[piece.file]) cache[piece.file] = pc.doc;
@@ -145,7 +176,7 @@
       var c = QA.el("canvas", { width: 200, height: 150 });
       var b = QA.el("button", { class: "fr-pick", type: "button", "aria-pressed": "false", title: piece.title || "Untitled",
         "aria-label": "Watch " + (piece.title || "this drawing") + " being drawn here" }, [c]);
-      b.addEventListener("click", function () { var at = pieces.indexOf(piece); if (at >= 0) playHero(at); });
+      b.addEventListener("click", function () { var at = pieces.indexOf(piece); if (at >= 0) playHero(at, "tap"); });
       s.appendChild(b);
       smallPic(piece, c, 500 + i * 300);
     });
@@ -204,8 +235,13 @@
     var many = SWIPE && seeList.length > 1;
     $("picBack").hidden = $("picNext").hidden = $("picCount").hidden = !many;
     if (many) $("picCount").textContent = (seeAt + 1) + " of " + seeList.length;
+    var framed = PHONE && !piece.pic && hero && hero.ended && pieces[heroIndex] === piece;
     if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.pic), alt: title }));
-    else {
+    else if (framed) {   // on a phone: the big frame has just drawn it, so its picture is copied, nothing is drawn again
+      var big = $("heroCanvas"), cc = QA.el("canvas", { width: big.width, height: big.height, role: "img", "aria-label": title });
+      cc.getContext("2d").drawImage(big, 0, 0);
+      box.appendChild(cc);
+    } else {
       var note = QA.el("p", { class: "soft", text: "Drawing the picture..." });
       box.appendChild(note);
       getDoc(piece).then(function (d) {
@@ -271,29 +307,76 @@
   }
 
   var heroAsk = 0, HERO_MS = 28000, HERO_MAX = 30000;
+
+  // The front page made light for phones (the switch `herolite`, 20 Dec 2026; Clive: "on my daughter's phone it
+  // is just locking on the homepage ... we do not want it to be a heavy loading page"). Measured on a pretend
+  // slow phone, the drawing kept the page busy almost every moment and held about 123 MB of pictures.
+  // - The replay keeps 2 pictures for going back, not 6, shows only the patches that changed, and rests after
+  //   each frame as long as the frame took, so a tap or a scroll is always answered (engine.js, opts.rest).
+  // - It waits while the drawing is off the screen, while the lightbox is open, and while the tab is hidden.
+  // - A tap on a picture down the side shows its finished picture at once, then it draws itself.
+  // - STILL: on a phone that says it has little memory (Chrome tells, 2 GB or less) or asks to save data, and on
+  //   one found struggling (its frames take STRUGGLE_MS or more, most of the time), the front page shows the finished pictures,
+  //   turning the page every STILL_MS, with "Watch it draw" for whoever wants the drawing.
+  var LITE = QA.isOn("herolite"), STRUGGLE_MS = 90, STILL_MS = 7000, TAP_HOLD = 1800;
+  var heroSeen = true, heroRan = 0, heroSince = 0, heroLive = false, still = false;
+  if (LITE) {
+    var mem = navigator.deviceMemory, save = navigator.connection && navigator.connection.saveData;
+    still = (typeof mem === "number" && mem > 0 && mem <= 2) || !!save;
+  }
+  function heroGone() { return heroRan + (heroSince ? Date.now() - heroSince : 0); }
+  // Plays or waits, as the page is now. Only a replay that should be running (heroLive) is started again.
+  function heroHold() {
+    if (!LITE || !hero) return;
+    var wait = !heroSeen || document.hidden || ($("picDlg") && $("picDlg").open);
+    if (wait && hero.playing) { hero.pause(); heroRan = heroGone(); heroSince = 0; }
+    else if (!wait && heroLive && !hero.playing && !hero.ended) { heroSince = Date.now(); hero.play(); }
+  }
+  if (LITE) {
+    if (window.IntersectionObserver) new IntersectionObserver(function (es) {
+      heroSeen = es[es.length - 1].isIntersecting;
+      heroHold();
+    }, { threshold: 0.2 }).observe($("page"));
+    document.addEventListener("visibilitychange", heroHold);
+    if ($("picDlg")) {
+      $("picDlg").addEventListener("close", heroHold);
+      new MutationObserver(heroHold).observe($("picDlg"), { attributes: true, attributeFilter: ["open"] });
+    }
+    $("heroPlay").addEventListener("click", function () { playHero(heroIndex, "watch"); });
+  }
+  function stillBar() { if (LITE) $("heroPlay").hidden = !still || !(pieces[heroIndex] && pieces[heroIndex].pic) || heroLive; }
+
   function endWithPic(piece) {
     var img = $("heroPic");
+    heroLive = false;
     cover(piece);                                    // the replay is put away, the picture stands in the frame
     img.classList.add("gone");
     requestAnimationFrame(function () { requestAnimationFrame(function () { img.classList.remove("gone"); }); });
     coverAt = 0;
-    heroTimer = setTimeout(turnPage, 4000);
+    stillBar();
+    heroTimer = setTimeout(turnPage, still ? STILL_MS : 4000);
   }
-  function playHero(index) {
+  // how: "tap" (a picture down the side), "watch" (the Watch it draw button), or nothing.
+  function playHero(index, how) {
     clearTimeout(heroTimer);
     $("page").classList.remove("turn");
     heroIndex = index % pieces.length;
     var piece = pieces[heroIndex], asked = ++heroAsk;
     markStrip();
-    cover(COVER && piece.pic && !cache[piece.file] ? piece : null);
+    heroLive = false;
+    if (LITE && still && piece.pic && how !== "watch") { endWithPic(piece); names(piece); return; }   // the finished picture only
+    var hold = LITE && how === "tap" ? TAP_HOLD : COVER_MS;
+    cover(COVER && piece.pic && (LITE ? how !== "watch" : !cache[piece.file]) ? piece : null);
+    stillBar();
     getDoc(piece).then(function (d) {
       if (asked !== heroAsk) return;   // another picture was tapped while this one was on its way
-      var wait = coverAt ? COVER_MS - (Date.now() - coverAt) : 0;
+      var wait = coverAt ? hold - (Date.now() - coverAt) : 0;
       if (wait > 0) return new Promise(function (go) { heroTimer = setTimeout(go, wait); }).then(function () { return d; });
       return d;
     }).then(function (d) {
       if (!d || asked !== heroAsk) return;
       if (hero) hero.destroy();
+      if (LITE) for (var f in cache) if (f !== piece.file && f !== "demo") delete cache[f];   // one drawing held at a time
       names(piece, d);
       var tl = QA.journeyFacts(d);   // a zoom drawing plays its whole journey here
       // 30 seconds at most (the switch `hero30`, 20 Dec 2026; Clive: "can we have it play back in a max of 30
@@ -301,19 +384,34 @@
       // HERO_MS. A slow device can fall behind on a big stroke, so each frame the speed is raised if it must be.
       // If it is still not finished at HERO_MAX, the finished picture the drawing carries fades in over it and the
       // page turns as usual. Drawing what is left all at once would freeze a slow device for a minute or more.
-      var limit = QA.isOn("hero30"), started = Date.now(), stopped = false;
+      // Only the time it is playing counts (it waits off the screen and behind the lightbox).
+      var limit = QA.isOn("hero30"), stopped = false, frames = 0, slow = [];
+      heroRan = 0; heroSince = Date.now();
       hero = QA.replayer(d, $("heroCanvas"), {
         // 40% slower since 16 Dec 2026 (the switch `heroslow`; Clive: "on the front page reduce the speed of drawing by 40%").
         skip: true, speed: limit ? Math.max(1, tl.totalSkip / HERO_MS) : Math.max(1, tl.totalSkip / 38000 * (QA.isOn("heroslow") ? 0.6 : 1)), sound: false,
-        onframe: limit ? function (pl) {
+        snaps: LITE ? 2 : 0, patch: LITE, rest: LITE ? 1 : 0,
+        onframe: limit || LITE ? function (pl) {
           if (stopped || pl.ended) return;
-          var gone = Date.now() - started, left = pl.duration() - pl.clock, time = HERO_MS - gone;
+          // Struggling: the middle one of the last 12 frames took STRUGGLE_MS or more (the first few, while
+          // the page is still settling, do not count). An odd quick frame cannot hide a phone that is stuck.
+          if (LITE && !still && how !== "watch" && piece.pic && ++frames > 4) {
+            slow.push(pl.work); if (slow.length > 12) slow.shift();
+            if (slow.length === 12 && slow.slice().sort(function (x, y) { return x - y; })[6] >= STRUGGLE_MS) {
+              still = true; stopped = true; pl.pause(); setTimeout(function () { if (asked === heroAsk) endWithPic(piece); }, 0); return;
+            }
+          }
+          if (!limit) return;
+          var gone = heroGone(), left = pl.duration() - pl.clock, time = HERO_MS - gone;
           if (gone >= HERO_MAX && piece.pic) { stopped = true; pl.pause(); setTimeout(function () { if (asked === heroAsk) endWithPic(piece); }, 0); return; }
           if (left > 0 && left / pl.speed > Math.max(time, 400)) pl.setSpeed(left / Math.max(time, 400));
         } : null,
-        onend: function () { heroTimer = setTimeout(turnPage, 4000); }
+        onend: function () { heroLive = false; if (PHONE && !piece.pic) keepFromFrame(piece); stillBar(); heroTimer = setTimeout(turnPage, 4000); }
       });
+      heroLive = true;
       hero.play();
+      heroHold();
+      stillBar();
       cover(null);
       fit();
     }, function () {
@@ -325,6 +423,7 @@
   }
   function turnPage() {
     var page = $("page"), reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (LITE && !heroSeen) { heroTimer = setTimeout(turnPage, 2000); return; }   // no page turns while nobody can see them
     if (reduce) { playHero(heroIndex + 1); return; }
     page.classList.add("turn");
     heroTimer = setTimeout(function () { page.classList.remove("turn"); playHero(heroIndex + 1); }, 900);
