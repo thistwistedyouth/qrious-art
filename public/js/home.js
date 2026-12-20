@@ -153,6 +153,73 @@
     markStrip();
   }
 
+  // The cover (the switch `cover`, 20 Dec 2026). A drawing's file can be several megabytes, and until it had all
+  // arrived the frame stood empty. A drawing put on show with its finished picture now shows that picture at
+  // once, with its name, and the drawing starts when the file is here (never sooner than COVER_MS, so the
+  // picture is not a flash). A drawing with no picture of its own starts as it always did.
+  var COVER = QA.isOn("cover"), COVER_MS = 900, coverAt = 0, coverOff = 0;
+  if ($("heroPic")) $("heroPic").addEventListener("error", function () { this.hidden = true; });
+  function names(piece, d) {
+    $("heroTitle").textContent = piece.title || (d && d.title) || "Untitled";
+    $("heroBy").textContent = piece.demo ? "An example made by code. AJ's first piece will go here." : "by " + byOf(piece) + (piece.date ? ", " + piece.date : "");
+    $("heroLink").href = piece.demo ? "replay.html" : "replay.html?art=" + encodeURIComponent(piece.file);
+  }
+  function cover(piece) {
+    var img = $("heroPic"), c = $("heroCanvas");
+    if (!img) return;
+    clearTimeout(coverOff);
+    if (!piece) {   // the drawing starts under the picture as it fades
+      if (!img.hidden) { img.classList.add("gone"); coverOff = setTimeout(function () { img.hidden = true; }, 380); }
+      coverAt = 0;
+      return;
+    }
+    img.classList.remove("gone");
+    if (hero) { hero.destroy(); hero = null; }
+    if (piece.w > 0 && piece.h > 0) { c.width = piece.w; c.height = piece.h; }   // the frame takes the picture's shape
+    img.src = QA.pieceUrl("art", piece.pic);
+    img.hidden = false;
+    coverAt = Date.now();
+    names(piece);
+    fit();
+  }
+
+  // See the picture (the switch `seepic`, 20 Dec 2026; Clive: "can we have an option that it just loads the image
+  // and shows the finished piece"). A tap on the big picture, or "See the picture", opens the finished picture
+  // large: the one sent with the drawing, or, for a drawing with none, drawn here once from its strokes.
+  var SEEPIC = QA.isOn("seepic") && !!$("picDlg");
+  function showPic(piece) {
+    if (!SEEPIC || !piece) return;
+    var dlg = $("picDlg"), box = $("picBox"), title = piece.demo ? "The egg" : piece.title || "Untitled";
+    var q = piece.demo ? "" : "?art=" + encodeURIComponent(piece.file);
+    box.textContent = "";
+    $("picH").textContent = title;
+    $("picSteps").href = "lesson.html" + q;
+    $("picWatch").href = "replay.html" + q;
+    if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.pic), alt: title }));
+    else {
+      var note = QA.el("p", { class: "soft", text: "Drawing the picture..." });
+      box.appendChild(note);
+      getDoc(piece).then(function (d) {
+        setTimeout(function () {
+          if (note.parentNode !== box) return;   // closed, or another picture was asked for
+          var c = QA.el("canvas", { width: d.w, height: d.h, role: "img", "aria-label": title }), P = QA.renderFinal(d);
+          P.render(c.getContext("2d"));
+          P.free();
+          box.replaceChild(c, note);
+        }, 40);
+      }, function () { note.textContent = "This picture could not be opened."; });
+    }
+    if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
+  }
+  if (SEEPIC) {
+    $("picClose").addEventListener("click", function () { $("picDlg").close(); });
+    $("picDlg").addEventListener("click", function (e) { if (e.target === this) this.close(); });   // a tap beside the picture
+    $("picDlg").addEventListener("close", function () { $("picBox").textContent = ""; });
+    $("page").classList.add("see");
+    $("page").addEventListener("click", function () { showPic(pieces[heroIndex]); });
+    $("heroSee").addEventListener("click", function () { showPic(pieces[heroIndex]); });
+  }
+
   var heroAsk = 0;
   function playHero(index) {
     clearTimeout(heroTimer);
@@ -160,12 +227,16 @@
     heroIndex = index % pieces.length;
     var piece = pieces[heroIndex], asked = ++heroAsk;
     markStrip();
+    cover(COVER && piece.pic && !cache[piece.file] ? piece : null);
     getDoc(piece).then(function (d) {
       if (asked !== heroAsk) return;   // another picture was tapped while this one was on its way
+      var wait = coverAt ? COVER_MS - (Date.now() - coverAt) : 0;
+      if (wait > 0) return new Promise(function (go) { heroTimer = setTimeout(go, wait); }).then(function () { return d; });
+      return d;
+    }).then(function (d) {
+      if (!d || asked !== heroAsk) return;
       if (hero) hero.destroy();
-      $("heroTitle").textContent = piece.title || d.title || "Untitled";
-      $("heroBy").textContent = piece.demo ? "An example made by code. AJ's first piece will go here." : "by " + byOf(piece) + (piece.date ? ", " + piece.date : "");
-      $("heroLink").href = piece.demo ? "replay.html" : "replay.html?art=" + encodeURIComponent(piece.file);
+      names(piece, d);
       var tl = QA.journeyFacts(d);   // a zoom drawing plays its whole journey here
       hero = QA.replayer(d, $("heroCanvas"), {
         // 40% slower since 16 Dec 2026 (the switch `heroslow`; Clive: "on the front page reduce the speed of drawing by 40%").
@@ -173,9 +244,11 @@
         onend: function () { heroTimer = setTimeout(turnPage, 4000); }
       });
       hero.play();
+      cover(null);
       fit();
     }, function () {
       if (asked !== heroAsk) return;
+      cover(null);
       if (pieces.length > 1) { pieces.splice(heroIndex, 1); buildStrip(); playHero(heroIndex); }
       else { pieces = [{ demo: true }]; buildStrip(); playHero(0); }
     });
@@ -272,12 +345,14 @@
       var c = QA.el("canvas", { width: 400, height: 300 });
       var href = piece.demo ? "lesson.html" : "lesson.html?art=" + encodeURIComponent(piece.file);
       var title = piece.demo ? "The egg" : piece.title || "Untitled";
+      var see = SEEPIC ? QA.el("button", { class: "btn small", type: "button", text: "See the picture" }) : null;
+      if (see) see.addEventListener("click", function () { showPic(piece); });
       var card = QA.el("div", { class: "piece" }, [
         QA.el("a", { class: "thumb", href: href, "aria-label": "Draw along with " + title }, [c]),
         QA.el("div", { class: "meta" }, [
           QA.el("div", { class: "name", text: title }),
           QA.el("div", { class: "when", text: piece.demo ? "An example made by code, about shading and light." : Number(piece.steps) > 0 ? piece.steps + " steps" : "Step by step" }),
-          QA.el("div", { class: "acts" }, [QA.el("a", { class: "btn small", href: href, text: "See the steps" })])
+          QA.el("div", { class: "acts" }, [QA.el("a", { class: "btn small", href: href, text: "See the steps" }), see])
         ])
       ]);
       box.appendChild(card);
@@ -329,23 +404,39 @@
   // pieces, and the drawings AJ has switched on for the feed (the shelf), which come first, newest first.
   // One login (16 Dec 2026, the switch `lines`): the front page shows the Main timeline, AJ's own chosen work.
   var FEED = QA.isOn("onelogin") && QA.isOn("lines") ? "line:main" : "feed";
-  (QA.aj ? QA.aj.published("art", false, FEED) : QA.published("art", FEED))
+  // The list is read when the page opens, and again when the page is come back to (the switch `homefresh`,
+  // 20 Dec 2026): a browser's Back button shows the page as it was left, so a drawing put on show or taken down
+  // on the timeline did not show here until the page was loaded afresh. If nothing changed, nothing is touched.
+  var feedWas = null;
+  function mark(list) { return list.map(function (p) { return [p.file, p.pic || "", p.title || "", p.by || ""].join("|"); }).join("\n"); }
+  function readFeed(again) {
+    if (again) QA.shelfAgain();
+    return (QA.aj ? QA.aj.published("art", false, FEED) : QA.published("art", FEED))
     .then(function (list) {
-      pieces = list.filter(function (p) { return p && typeof p.file === "string" && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(p.file); });
+      list = list.filter(function (p) { return p && typeof p.file === "string" && /^[a-z0-9][a-z0-9._-]*\.json$/i.test(p.file); });
+      var now = mark(list);
+      if (again && now === feedWas) return false;
+      feedWas = now;
+      pieces = list;
       pieces.forEach(function (p) {
         // A drawing from the shelf carries the day it was drawn, not the words "December 2026".
         if (!p.date && typeof p.day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.day)) {
           try { p.date = new Date(p.day + "T12:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" }); } catch (e) {}
         }
       });
-    }, function () { pieces = []; })
-    .then(function () {
+      return true;
+    }, function () { if (again) return false; pieces = []; return true; })
+    .then(function (changed) {
+      if (!changed) return;
+      if (again) cache = {};   // a drawing may have been saved again under the same name
       if (!FRAME) buildGallery();
       buildLessons();
       if (!pieces.length) pieces = [{ demo: true }];
       buildStrip();
       playHero(0);
     });
+  }
+  readFeed(false);
 
   // ---------- AJ's paper pieces (the paper folder) ----------
   (function () {
@@ -453,7 +544,7 @@
   }
   buildMine();
   // Coming back from the studio with the Back button: show the sketchbook and the ribbon as they are now.
-  window.addEventListener("pageshow", function (ev) { if (ev.persisted) buildMine(); });
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) { buildMine(); if (QA.isOn("homefresh")) readFeed(true); } });
 
   $("importFile").addEventListener("change", function (e) {
     var f = e.target.files && e.target.files[0];

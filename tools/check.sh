@@ -492,6 +492,20 @@ grep -q '^    merge: true,' public/js/core.js && grep -q '^    shape: true,' pub
   && ok "A layer can be shaped (switches merge, shape, warp): Merge down, Move or resize (move, resize, turn, flip) and Warp are steps in the drawing, undone like a stroke; while a layer is being shaped nothing is drawn." \
   || say "Shaping a layer has changed (public/js/engine.js: the steps merge and shape, _unmerge, _remerge, warpDraw, pose; public/js/studio.js: the Merge down button and the pose; public/studio.html: the three buttons; the switches merge, shape, warp). A drawing must come out the same to the dot drawn whole, replayed, undone and opened quickly."
 
+# The front page starts light (20 Dec 2026, switches cover, seepic, homefresh): the finished picture stands in the
+# frame until the drawing's file is here, a tap opens the finished picture large, and the list is read again when
+# the page is come back to. Nothing new is asked of the server: the pictures are the ones a public drawing carries.
+grep -qF 'cover: true,' public/js/core.js && grep -qF 'seepic: true,' public/js/core.js && grep -qF 'homefresh: true,' public/js/core.js \
+  && grep -qF '<img id="heroPic" alt="" hidden>' public/index.html \
+  && grep -qF 'id="heroSee" type="button" data-switch="seepic"' public/index.html \
+  && grep -qF '<dialog id="picDlg" class="pic-dlg" aria-labelledby="picH" data-switch="seepic">' public/index.html \
+  && grep -qF 'cover(COVER && piece.pic && !cache[piece.file] ? piece : null);' public/js/home.js \
+  && grep -qF 'if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.pic), alt: title }));' public/js/home.js \
+  && grep -qF 'if (ev.persisted) { buildMine(); if (QA.isOn("homefresh")) readFeed(true); }' public/js/home.js \
+  && ! grep -qE 'api/|credentials|method:' public/js/home.js \
+  && ok "The front page starts light (switches cover, seepic, homefresh): the finished picture shows at once, See the picture opens it large, and the list is read again on coming back; the front page asks the server's program nothing." \
+  || say "public/index.html and public/js/home.js must keep the cover picture (switch cover), See the picture (switch seepic) and the fresh list on coming back (switch homefresh), and public/js/home.js must not talk to the server's program."
+
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both
 # kinds of replay, a jump along the bar is drawn in short turns, and the end card sits in the controls, not on the picture.

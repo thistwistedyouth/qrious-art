@@ -38,13 +38,14 @@
         <h1>A sketchbook that remembers every stroke</h1>
         <p class="lead">Draw with pencil, ink and watercolour. Then watch your picture draw itself again, from the first line to the last. No sign-up.</p>
         <div class="fr-row" id="frRow">
-          <div class="book"><div class="page" id="page"><canvas id="heroCanvas" width="1600" height="1200" aria-label="A drawing replaying"></canvas></div></div>
+          <div class="book"><div class="page" id="page"><canvas id="heroCanvas" width="1600" height="1200" aria-label="A drawing replaying"></canvas><img id="heroPic" alt="" hidden></div></div>
           <div class="fr-side" id="frSide" hidden><div class="fr-strip" id="frStrip" role="group" aria-label="AJ's pictures. Tap one to watch it being drawn."></div></div>
         </div>
         <div class="caption">
           <strong id="heroTitle"></strong>
           <span class="soft" id="heroBy"></span>
           <span class="spacer"></span>
+          <button class="as-link" id="heroSee" type="button" data-switch="seepic">See the picture</button>
           <a id="heroLink" href="replay.html">Watch at real speed</a>
           <a id="frAll" href="timeline.html?line=main" data-switch="paper">See the timeline</a>
         </div>
@@ -123,6 +124,17 @@
     <p>Your drawings stay on your device. QriousArt asks for no name, no email and no account.</p>
   </footer>
 </main>
+
+<dialog id="picDlg" class="pic-dlg" aria-labelledby="picH" data-switch="seepic">
+  <div class="pic-box" id="picBox"></div>
+  <div class="pic-foot">
+    <strong id="picH"></strong>
+    <span class="spacer"></span>
+    <a class="btn small" id="picSteps" href="lesson.html" data-switch="lessons">See the steps</a>
+    <a class="btn small" id="picWatch" href="replay.html">Watch it being drawn</a>
+    <button class="btn small primary" id="picClose" type="button">Close</button>
+  </div>
+</dialog>
 
 <script src="js/engine.js"></script>
 <script src="js/prompts.js"></script>

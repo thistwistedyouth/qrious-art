@@ -107,6 +107,16 @@ details.settings summary::-webkit-details-marker { display: none; }
 .page { transform-origin: left center; background: #fbfbf8; border-radius: 2px; overflow: hidden; }
 .page canvas { display: block; width: auto; height: auto; max-width: 100%; max-height: min(62vh, 620px); }
 .page.turn { animation: turn .9s ease-in both; }
+/* The front page: the finished picture stands in the frame until the drawing is here (switch cover); a tap opens it large (switch seepic). */
+.page { position: relative; }
+#heroPic { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: contain; background: #fbfbf8; transition: opacity .35s; }
+#heroPic.gone { opacity: 0; }
+.page.see { cursor: zoom-in; }
+button.as-link { background: none; border: 0; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+dialog.pic-dlg { width: auto; max-width: calc(100vw - 12px); padding: 10px; }
+.pic-box img, .pic-box canvas { display: block; width: min(1100px, calc(100vw - 36px)); height: auto; max-height: calc(100vh - 120px); object-fit: contain; margin: 0 auto; border-radius: 6px; }
+.pic-box p { padding: 40px 24px; }
+.pic-foot { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 10px; }
 @keyframes turn { to { transform: rotateY(-96deg); opacity: .2; } }
 .caption { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-top: 14px; }
 .caption strong { font-size: 18px; }
