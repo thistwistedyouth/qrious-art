@@ -1815,7 +1815,8 @@
       if (lv === 0) { full = QA.el("canvas", { width: doc.w, height: doc.h }); P.render(full.getContext("2d")); }
       return PO.publish(root, PUT_LINES ? (it ? it.line : "main") : it ? it.on : { timeline: true, feed: false }, day, full).then(function (r) { if (full) full.width = 0; return r; });
     }).then(function (r) {
-      if (r.ok) { pubs = r.post; QA.shelfAgain(); QA.toast(it ? "The newer one is public now." : PUT_LINES ? "It's on the Main timeline now. Everyone can see it." : "It's on your timeline now. Everyone can see it."); }
+      if (r.ok && r.noPics && QA.isOn("picwarn")) { pubs = r.post; QA.shelfAgain(); QA.toast("It is on show, but its pictures could not be made on this device, so phones show its name. On an iPad or a computer, open the Main timeline and tap Make sharp pictures.", 9000); }
+      else if (r.ok) { pubs = r.post; QA.shelfAgain(); QA.toast(it ? "The newer one is public now." : PUT_LINES ? "It's on the Main timeline now. Everyone can see it." : "It's on your timeline now. Everyone can see it."); }
       else QA.toast(r.status === 401 ? "You've been signed out. Sign in again, then try." : r.status === 413 || r.error === "big" ? "This drawing is too big to put on show."
         : r.status === 403 && !r.error ? "The hosting company's guard turned this drawing away. Tell Clive: it is a setting at the host."
         : r.status === 0 ? "The site can't be reached. Try again in a moment." : "That didn't work (the site answered " + r.status + "). Try again in a moment.");

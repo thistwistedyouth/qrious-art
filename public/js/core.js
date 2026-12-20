@@ -83,6 +83,10 @@
     sharp: true,    // a public drawing also carries a sharp picture (1600 across) for the lightbox; AJ can make them for older ones (20 Dec 2026)
     nostrokes: true, // a phone or tablet never draws a whole public drawing from its strokes on the timeline (its small picture and its big view): with no picture of its own it shows its name, or its small picture, and "Watch it being drawn" (20 Dec 2026). Off, it is drawn as before
     tlbox: true,    // the timeline page has the lightbox: a tap on a public drawing's picture, or See the picture on My timeline (20 Dec 2026)
+    gallery: true,  // the front page is a gallery: a phone starts on the newest drawing's picture (a computer or iPad still draws it by itself), and every picture opens the full-screen lightbox on the front page itself (20 Dec 2026). Off, as the simple front page was
+    fullbox: true,  // the lightbox covers the whole screen (20 Dec 2026). Off, it is a box in the middle as before
+    boxwatch: true, // "Watch it being drawn" draws a studio drawing inside the lightbox, in about 30 seconds (20 Dec 2026). Off, the link goes to the replay page
+    picwarn: true,  // AJ is told when a drawing went on show but its pictures could not be made on her device, and what to do (20 Dec 2026)
     simple: true,   // the simple front page: one drawing drawn once, the small pictures of the others below it opening the timeline's lightbox; no lightbox, side pictures or Draw along on the front page (20 Dec 2026). Off, the front page is as it was
     herolite: true, // the front page is light on phones: the drawing rests between frames, waits when it cannot be seen, and a struggling phone shows the finished pictures (20 Dec 2026)
     stepquick: true, // the step cards page draws its pictures a little at a time and keeps them on the device, so the next visit shows them at once (16 Dec 2026)

@@ -4,7 +4,7 @@ A young artist, AJ, who wants to show how a picture is drawn, and anyone who wan
 # QriousArt: the rules every session reads first
 
 ## What this is
-qriousart.com, "QriousArt by AJ": a drawing studio (pencil, ink, watercolour), a replay of every drawing, a front page where a sketchbook draws by itself, a daily prompt and an egg that cracks as drawings are finished. The plan and the order of what comes next are in `docs/PLAN.md`. Where things stand is `STATUS.md`. How Clive plans and builds is `RELAY-KIT.md` in the clive-hub repo.
+qriousart.com, "QriousArt by AJ": a drawing studio (pencil, ink, watercolour), a replay of every drawing, a front page where a sketchbook draws by itself (on a phone it starts on the finished picture and draws on a tap, 20 Dec 2026), a daily prompt and an egg that cracks as drawings are finished. The plan and the order of what comes next are in `docs/PLAN.md`. Where things stand is `STATUS.md`. How Clive plans and builds is `RELAY-KIT.md` in the clive-hub repo.
 
 ## Who we are
 AJ is the artist and the client: what she chose is in `DECISIONS.md` and is not overruled by a session. Clive looks after the site. Neither is a coder. Explain every step in plain words, explain any jargon the first time, and give exact things to paste or click. Correct typos in anything that goes on the site.

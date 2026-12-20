@@ -246,3 +246,7 @@ The questions are `docs/artist-questions.html`. What she chose:
 - Decided in the session: the drawing drawn is the newest on the Main timeline (the face, the day it was asked), so a new one takes its place by itself; it is drawn once and then its finished picture stays, with "Watch it again"; at most 12 small pictures, then "See all ... on the timeline".
 - "Currently logged out it is taking a time to start drawing and locks up if clicked image." (20 Dec 2026, the live site on his phone.) Decided in the session: a phone or tablet never draws a whole public drawing from its strokes on the timeline (switch `nostrokes`); a computer still does.
 - "Live please." (20 Dec 2026): the timeline lightbox, sharp pictures, the simple front page and the phone guard went live together.
+
+## The gallery front page and the full-screen lightbox (Clive, 20 Dec 2026)
+- "Are we better off just showing her pics as a normal gallery on the home page with option to see it being drawn when it loads. And can light box cover whole page and could see it being drawn load in the light box?" Asked whether phones should start on the picture while computers and iPads still draw by themselves: "Yes build it as one relay".
+- Decided in the session: a phone is a touch screen under 600 px across; "Watch it being drawn" in the lightbox takes about 30 seconds, and "Full replay" is the replay page at real speed; AJ is told when a drawing goes on show without its pictures.

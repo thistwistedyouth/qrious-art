@@ -526,6 +526,17 @@ grep -qF 'simple: true,' public/js/core.js \
   && ok "The simple front page (switch simple): one drawing drawn once, the others as small pictures that open the timeline's lightbox, nothing else drawn from strokes." \
   || say "public/js/home.js: with the switch simple, buildPics must only show pictures the server keeps (no drawing from strokes), and the strip, Draw along and the front page lightbox stay off. public/js/timeline.js must check the ?see= name."
 
+# The front page as a gallery, the full-screen lightbox and drawing inside it (20 Dec 2026, switches gallery,
+# fullbox, boxwatch, picwarn; Clive: "Yes build it as one relay"). A phone reads no drawing file until a tap. The
+# lightbox still never talks to the server: each page hands it the drawing.
+grep -qF 'gallery: true,' public/js/core.js && grep -qF 'fullbox: true,' public/js/core.js && grep -qF 'boxwatch: true,' public/js/core.js && grep -qF 'picwarn: true,' public/js/core.js \
+  && grep -qF '<script src="js/lightbox.js"></script>' public/index.html \
+  && grep -qF 'if (PHONEPIC && how !== "watch" && !piece.demo) {' public/js/home.js \
+  && grep -qF 'snaps: 2, patch: true, rest: 1,' public/js/lightbox.js \
+  && grep -qF 'return postPics(doc, full).then(function (p) { if (p.ok) return p; r.noPics = true; return r; }, function () { r.noPics = true; return r; });' public/js/aj.js \
+  && ok "The front page is a gallery (switch gallery): a phone starts on the picture; the lightbox is full screen and can draw the drawing (fullbox, boxwatch); AJ is told when pictures fail (picwarn)." \
+  || say "public/js/home.js, public/js/lightbox.js, public/js/aj.js or public/index.html no longer hold the gallery front page, the full-screen lightbox or the picture warning."
+
 # A phone or tablet never draws a whole public drawing from its strokes on the timeline (20 Dec 2026, switch
 # nostrokes; Clive: "it is taking a time to start drawing and locks up if clicked image").
 grep -qF 'nostrokes: true,' public/js/core.js \
@@ -541,7 +552,7 @@ grep -qF 'nostrokes: true,' public/js/core.js \
 # differently: the engine's new options only change when and how much is shown.
 grep -qF 'herolite: true,' public/js/core.js \
   && grep -qF 'snaps: LITE ? 2 : 0, patch: LITE, rest: LITE ? 1 : 0,' public/js/home.js \
-  && grep -qF 'var wait = !heroSeen || document.hidden || ($("picDlg") && $("picDlg").open);' public/js/home.js \
+  && grep -qF 'var wait = !heroSeen || document.hidden || ($("picDlg") && $("picDlg").open) || (GALLERY && QA.lightbox.isOpen());' public/js/home.js \
   && grep -qF 'still = (typeof mem === "number" && mem > 0 && mem <= 2) || !!save;' public/js/home.js \
   && grep -qF 'var max = this.snapMax > 0 ? this.snapMax : this.lite ? 2 : SNAP_MAX;' public/js/engine.js \
   && grep -qF 'if (this.ctx) { if (this.patch) this.P.paint(this.ctx); else this.P.render(this.ctx); }' public/js/engine.js \

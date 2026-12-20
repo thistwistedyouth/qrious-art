@@ -539,7 +539,9 @@
   function postPublish(doc, on, day, full) {
     return postPut(doc, on, day).then(function (r) {
       if (!r.ok || !QA.isOn("pics") || !QA.renderFinal) return r;
-      return postPics(doc, full).then(function (p) { return p.ok ? p : r; }, function () { return r; });
+      // noPics (20 Dec 2026, the switch `picwarn`): the drawing is on show but its pictures were not made, so the
+      // page can tell AJ and how to give it them later ("Make sharp pictures" on the Main timeline).
+      return postPics(doc, full).then(function (p) { if (p.ok) return p; r.noPics = true; return r; }, function () { r.noPics = true; return r; });
     });
   }
 

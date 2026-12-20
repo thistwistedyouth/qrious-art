@@ -34,6 +34,13 @@
     $("gallery").classList.add("pics");
     $("galSec").querySelector(".section-head .soft").textContent = "Tap one to see it large, then watch it being drawn stroke by stroke.";
   }
+  // The front page as a gallery (the switch `gallery`, 20 Dec 2026; Clive: "Are we better off just showing her pics
+  // as a normal gallery on the home page with option to see it being drawn when it loads", then "Yes build it as
+  // one relay"). A phone (a touch screen under 600 px across) starts on the newest drawing's finished picture, with
+  // "Watch it being drawn"; nothing is drawn or read until that tap. A computer or an iPad still draws it by itself.
+  // Every picture opens the full-screen lightbox here (js/lightbox.js), where the drawing can be drawn.
+  var GALLERY = SIMPLE && QA.isOn("gallery") && !!QA.lightbox;
+  var PHONEPIC = GALLERY && navigator.maxTouchPoints > 0 && Math.min(screen.width || 9999, screen.height || 9999) < 600;
   // The timeline page, opened on one drawing in its lightbox.
   function seeHref(piece) { return "timeline.html?line=main&see=" + encodeURIComponent(piece.file); }
   if (!FRAME) {
@@ -305,7 +312,7 @@
   }
   // The simple front page: the big picture, and "See the picture", open the timeline's lightbox on it.
   if (SIMPLE) {
-    var seeIt = function () { var p = pieces[heroIndex]; if (p && !p.demo) location.href = seeHref(p); };
+    var seeIt = function () { var p = pieces[heroIndex]; if (p && !p.demo) { if (GALLERY) openFront(p); else location.href = seeHref(p); } };
     $("page").classList.add("see");
     $("page").addEventListener("click", seeIt);
     $("heroSee").addEventListener("click", seeIt);
@@ -357,7 +364,7 @@
   // Plays or waits, as the page is now. Only a replay that should be running (heroLive) is started again.
   function heroHold() {
     if (!LITE || !hero) return;
-    var wait = !heroSeen || document.hidden || ($("picDlg") && $("picDlg").open);
+    var wait = !heroSeen || document.hidden || ($("picDlg") && $("picDlg").open) || (GALLERY && QA.lightbox.isOpen());
     if (wait && hero.playing) { hero.pause(); heroRan = heroGone(); heroSince = 0; }
     else if (!wait && heroLive && !hero.playing && !hero.ended) { heroSince = Date.now(); hero.play(); }
   }
@@ -371,12 +378,13 @@
       $("picDlg").addEventListener("close", heroHold);
       new MutationObserver(heroHold).observe($("picDlg"), { attributes: true, attributeFilter: ["open"] });
     }
-    $("heroPlay").addEventListener("click", function () { playHero(heroIndex, "watch"); });
-  } else if (SIMPLE) $("heroPlay").addEventListener("click", function () { playHero(heroIndex, "watch"); });
+    $("heroPlay").addEventListener("click", function () { if (PHONEPIC) openFront(pieces[heroIndex], true); else playHero(heroIndex, "watch"); });
+  } else if (SIMPLE) $("heroPlay").addEventListener("click", function () { if (PHONEPIC) openFront(pieces[heroIndex], true); else playHero(heroIndex, "watch"); });
   // The simple front page: once the drawing has been drawn (or was shown still), "Watch it again" (or "Watch it draw").
   var heroDrawn = false, heroComing = false;   // heroComing: a drawing asked for, its file still on its way
   function stillBar() {
     var p = pieces[heroIndex];
+    if (PHONEPIC) { $("heroPlay").hidden = !p || p.demo; $("heroPlay").textContent = "Watch it being drawn"; return; }
     if (SIMPLE) {
       $("heroPlay").hidden = heroLive || heroComing || !p || p.demo || !(heroDrawn || still);
       $("heroPlay").textContent = heroDrawn ? "Watch it again" : "Watch it draw";
@@ -386,6 +394,38 @@
   }
   // The simple front page: a drawing that has finished is let go (its layers and its file), and the frame keeps
   // its last picture. Watch it again reads the file afresh (the browser usually still has it).
+  function nameCard(piece, words) {
+    var hc = $("heroCanvas"), hx = hc.getContext("2d");
+    if (hero) { hero.destroy(); hero = null; }
+    names(piece);
+    hx.fillStyle = "#fbfbf8"; hx.fillRect(0, 0, hc.width, hc.height);
+    hx.fillStyle = "#8a8a95"; hx.textAlign = "center";
+    hx.font = "600 " + Math.round(hc.width / 22) + "px system-ui, sans-serif";
+    hx.fillText(piece.title || "Untitled", hc.width / 2, hc.height / 2, hc.width * 0.9);
+    hx.font = Math.round(hc.width / 34) + "px system-ui, sans-serif";
+    hx.fillText(words, hc.width / 2, hc.height / 2 + hc.width / 14, hc.width * 0.9);
+  }
+  // The full-screen lightbox on the front page (the switch `gallery`): every drawing on the Main timeline, in the
+  // order shown, the sharp picture when there is one. "Watch it being drawn" reads the drawing then, not before.
+  function frontItem(piece) {
+    var q = "?art=" + encodeURIComponent(piece.file);
+    var it = { title: piece.title || "Untitled", by: "by " + byOf(piece) + (piece.date ? ", " + piece.date : ""),
+      links: [{ text: QA.isOn("boxwatch") ? "Full replay" : "Watch it being drawn", href: "replay.html" + q }] };
+    if (QA.isOn("lessons")) it.links.push({ text: "See the steps", href: "lesson.html" + q });
+    it.watch = function () {
+      return fetch(QA.pieceUrl("art", piece.file)).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); });
+    };
+    if (piece.pic) it.src = QA.pieceUrl("art", piece.full || piece.pic);
+    else it.note = "The big picture of this drawing has not been made yet. Tap Watch it being drawn.";
+    return it;
+  }
+  function openFront(piece, play) {
+    if (!GALLERY || !piece || piece.demo) return;
+    var real = pieces.filter(function (p) { return !p.demo; }), i = real.indexOf(piece);
+    if (i < 0) { real = [piece]; i = 0; }
+    QA.lightbox.open(real.map(frontItem), i, { play: !!play, onclose: heroHold });
+    heroHold();
+  }
   function letGo(piece) {
     if (!SIMPLE) return;
     if (hero) { hero.destroy(); hero = null; }
@@ -414,18 +454,16 @@
     if (LITE && still && piece.pic && how !== "watch") { heroComing = false; endWithPic(piece); names(piece); return; }   // the finished picture only
     var hold = LITE && how === "tap" ? TAP_HOLD : COVER_MS;
     cover(COVER && piece.pic && (LITE ? how !== "watch" : !cache[piece.file]) ? piece : null);
-    // The simple front page: a drawing with no picture of its own shows its name while its file comes, not blank paper.
-    if (SIMPLE && !piece.pic && !piece.demo && !cache[piece.file] && how !== "watch") {
-      var hc = $("heroCanvas"), hx = hc.getContext("2d");
-      if (hero) { hero.destroy(); hero = null; }
-      names(piece);
-      hx.fillStyle = "#fbfbf8"; hx.fillRect(0, 0, hc.width, hc.height);
-      hx.fillStyle = "#8a8a95"; hx.textAlign = "center";
-      hx.font = "600 " + Math.round(hc.width / 22) + "px system-ui, sans-serif";
-      hx.fillText(piece.title || "Untitled", hc.width / 2, hc.height / 2, hc.width * 0.9);
-      hx.font = Math.round(hc.width / 34) + "px system-ui, sans-serif";
-      hx.fillText("Getting it ready...", hc.width / 2, hc.height / 2 + hc.width / 14, hc.width * 0.9);
+    // The front page as a gallery, on a phone: the finished picture, or the name of a drawing that has none, and
+    // nothing is read or drawn until "Watch it being drawn" is tapped.
+    if (PHONEPIC && how !== "watch" && !piece.demo) {
+      heroComing = false;
+      if (piece.pic) { cover(piece); coverAt = 0; } else nameCard(piece, "Tap Watch it being drawn");
+      names(piece); stillBar();
+      return;
     }
+    // The simple front page: a drawing with no picture of its own shows its name while its file comes, not blank paper.
+    if (SIMPLE && !piece.pic && !piece.demo && !cache[piece.file] && how !== "watch") nameCard(piece, "Getting it ready...");
     stillBar();
     getDoc(piece).then(function (d) {
       if (asked !== heroAsk) return;   // another picture was tapped while this one was on its way
@@ -562,6 +600,7 @@
       var a = QA.el("a", { class: "thumb", href: seeHref(piece), "aria-label": "See " + title + " large" },
         [own || QA.el("span", { class: "thumb-name", text: title })]);
       if (piece.w > 0 && piece.h > 0) a.style.aspectRatio = piece.w + " / " + piece.h;
+      if (GALLERY) a.addEventListener("click", function (ev) { ev.preventDefault(); openFront(piece); });
       box.appendChild(QA.el("div", { class: "piece" }, [a, QA.el("div", { class: "meta" }, [
         QA.el("div", { class: "name", text: title }),
         QA.el("div", { class: "when", text: (piece.by ? "by " + byOf(piece) + (piece.date ? ", " : "") : "") + (piece.date || "") })

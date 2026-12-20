@@ -293,14 +293,18 @@
   }
   function boxItem(e) {
     var it = { title: e.title, by: e.by ? "by " + e.by : "", links: [] };
-    var watch = { text: e.kind === "paper" ? "Watch it being made" : "Watch it being drawn", href: e.href };
+    // A studio drawing can be drawn in the lightbox itself (the switch `boxwatch`); the link is then the full replay.
+    var here = e.kind === "studio" && QA.isOn("boxwatch") && !(e.local && (e.remote || e.newer));
+    if (here) it.watch = e.local ? function () { return getDoc(e); }
+      : function () { return e.doc ? Promise.resolve(e.doc) : getJson(QA.pieceUrl("art", e.file)); };
+    var watch = { text: e.kind === "paper" ? "Watch it being made" : here ? "Full replay" : "Watch it being drawn", href: e.href };
     if (e.remote || e.newer) watch.onclick = function (ev, a) { if (!(e.remote || e.newer)) return; ev.preventDefault(); need(e).then(function (ok) { if (ok) location.href = a.href; }); };
     it.links.push(watch);
     if (!e.local && e.kind === "studio" && e.file && QA.isOn("lessons")) it.links.push({ text: "See the steps", href: "lesson.html?art=" + encodeURIComponent(e.file) });
     if (e.full || e.big) { it.src = e.full || e.big; return it; }
     it.small = e.img || "";
     if (NOSTROKES && !e.local && e.kind === "studio") {
-      it.note = "The big picture of this drawing has not been made yet. Watch it being drawn instead.";
+      it.note = it.watch ? "The big picture of this drawing has not been made yet. Tap Watch it being drawn." : "The big picture of this drawing has not been made yet. Watch it being drawn instead.";
       return it;
     }
     if (e.kind === "paper") {
@@ -1225,7 +1229,7 @@
   function postDone(r, good, undo) {
     if (r.ok) {
       setPub(r.post); cache.aj = null; QA.shelfAgain();
-      QA.toast(good); refresh();
+      QA.toast(r.noPics && QA.isOn("picwarn") ? "It is on show, but its pictures could not be made on this device, so phones show its name. On an iPad or a computer, open the Main timeline and tap Make sharp pictures." : good, r.noPics && QA.isOn("picwarn") ? 9000 : 0); refresh();
       return;
     }
     if (undo) undo();
