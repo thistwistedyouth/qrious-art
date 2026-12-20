@@ -175,7 +175,7 @@
     }
     img.classList.remove("gone");
     if (hero) { hero.destroy(); hero = null; }
-    if (piece.w > 0 && piece.h > 0) { c.width = piece.w; c.height = piece.h; }   // the frame takes the picture's shape
+    if (piece.w > 0 && piece.h > 0 && (c.width !== piece.w || c.height !== piece.h)) { c.width = piece.w; c.height = piece.h; }   // the frame takes the picture's shape
     img.src = QA.pieceUrl("art", piece.pic);
     img.hidden = false;
     coverAt = Date.now();
@@ -187,14 +187,23 @@
   // and shows the finished piece"). A tap on the big picture, or "See the picture", opens the finished picture
   // large: the one sent with the drawing, or, for a drawing with none, drawn here once from its strokes.
   var SEEPIC = QA.isOn("seepic") && !!$("picDlg");
-  function showPic(piece) {
-    if (!SEEPIC || !piece) return;
-    var dlg = $("picDlg"), box = $("picBox"), title = piece.demo ? "The egg" : piece.title || "Untitled";
+  // The lightbox (the switch `swipe`, 20 Dec 2026; Clive: "Should it load in a light box and allow swipe to next
+  // image?"). It goes through the Main timeline in the order of the pictures down the side: the arrows, a swipe
+  // sideways, or the arrow keys. A drawing that is not on the Main timeline (the example egg) is shown alone.
+  var SWIPE = SEEPIC && QA.isOn("swipe"), seeList = [], seeAt = 0;
+  function picTitle(piece) { return piece.demo ? "The egg" : piece.title || "Untitled"; }
+  function seeOne(piece, from) {
+    var box = $("picBox"), title = picTitle(piece);
     var q = piece.demo ? "" : "?art=" + encodeURIComponent(piece.file);
     box.textContent = "";
+    box.className = "pic-box" + (from ? " from-" + from : "");
     $("picH").textContent = title;
+    $("picBy").textContent = piece.demo ? "" : "by " + byOf(piece) + (piece.date ? ", " + piece.date : "");
     $("picSteps").href = "lesson.html" + q;
     $("picWatch").href = "replay.html" + q;
+    var many = SWIPE && seeList.length > 1;
+    $("picBack").hidden = $("picNext").hidden = $("picCount").hidden = !many;
+    if (many) $("picCount").textContent = (seeAt + 1) + " of " + seeList.length;
     if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.pic), alt: title }));
     else {
       var note = QA.el("p", { class: "soft", text: "Drawing the picture..." });
@@ -207,20 +216,69 @@
           P.free();
           box.replaceChild(c, note);
         }, 40);
-      }, function () { note.textContent = "This picture could not be opened."; });
+      }, function () { if (note.parentNode === box) note.textContent = "This picture could not be opened."; });
     }
+    // The pictures either side are asked for now, so a swipe shows the next one at once.
+    if (many) [seeAt - 1, seeAt + 1].forEach(function (k) {
+      var p = seeList[(k + seeList.length) % seeList.length];
+      if (p && p.pic) new Image().src = QA.pieceUrl("art", p.pic);
+    });
+  }
+  function seeStep(dir) {
+    if (!(SWIPE && seeList.length > 1)) return;
+    seeAt = (seeAt + dir + seeList.length) % seeList.length;
+    seeOne(seeList[seeAt], dir > 0 ? "right" : "left");
+  }
+  function showPic(piece) {
+    if (!SEEPIC || !piece) return;
+    var dlg = $("picDlg"), at = pieces.indexOf(piece);
+    seeList = at >= 0 ? pieces.slice() : [piece];
+    seeAt = Math.max(0, at);
+    seeOne(piece);
     if (dlg.showModal) { if (!dlg.open) dlg.showModal(); } else dlg.setAttribute("open", "");
   }
   if (SEEPIC) {
     $("picClose").addEventListener("click", function () { $("picDlg").close(); });
     $("picDlg").addEventListener("click", function (e) { if (e.target === this) this.close(); });   // a tap beside the picture
-    $("picDlg").addEventListener("close", function () { $("picBox").textContent = ""; });
+    $("picDlg").addEventListener("close", function () { $("picBox").textContent = ""; seeList = []; });
     $("page").classList.add("see");
     $("page").addEventListener("click", function () { showPic(pieces[heroIndex]); });
     $("heroSee").addEventListener("click", function () { showPic(pieces[heroIndex]); });
   }
+  if (SWIPE) {
+    $("picBack").addEventListener("click", function () { seeStep(-1); });
+    $("picNext").addEventListener("click", function () { seeStep(1); });
+    $("picDlg").addEventListener("keydown", function (e) {
+      if (e.key === "ArrowLeft") { seeStep(-1); e.preventDefault(); }
+      else if (e.key === "ArrowRight") { seeStep(1); e.preventDefault(); }
+    });
+    // A swipe: one finger, mostly sideways, at least 40 px. Not while the page is pinched bigger, when a finger
+    // moving sideways is looking round the picture.
+    var sx = 0, sy = 0, st = 0, one = false;
+    $("picDlg").addEventListener("touchstart", function (e) {
+      one = e.touches.length === 1;
+      if (one) { sx = e.touches[0].clientX; sy = e.touches[0].clientY; st = Date.now(); }
+    }, { passive: true });
+    $("picDlg").addEventListener("touchmove", function (e) { if (e.touches.length > 1) one = false; }, { passive: true });
+    $("picDlg").addEventListener("touchend", function (e) {
+      if (!one || e.touches.length) return;
+      one = false;
+      var t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if (window.visualViewport && window.visualViewport.scale > 1.05) return;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - st > 900) return;
+      seeStep(dx < 0 ? 1 : -1);
+    }, { passive: true });
+  }
 
-  var heroAsk = 0;
+  var heroAsk = 0, HERO_MS = 28000, HERO_MAX = 30000;
+  function endWithPic(piece) {
+    var img = $("heroPic");
+    cover(piece);                                    // the replay is put away, the picture stands in the frame
+    img.classList.add("gone");
+    requestAnimationFrame(function () { requestAnimationFrame(function () { img.classList.remove("gone"); }); });
+    coverAt = 0;
+    heroTimer = setTimeout(turnPage, 4000);
+  }
   function playHero(index) {
     clearTimeout(heroTimer);
     $("page").classList.remove("turn");
@@ -238,9 +296,21 @@
       if (hero) hero.destroy();
       names(piece, d);
       var tl = QA.journeyFacts(d);   // a zoom drawing plays its whole journey here
+      // 30 seconds at most (the switch `hero30`, 20 Dec 2026; Clive: "can we have it play back in a max of 30
+      // seconds?"). A drawing shorter than that plays at its real speed, a longer one quicker, so it takes about
+      // HERO_MS. A slow device can fall behind on a big stroke, so each frame the speed is raised if it must be.
+      // If it is still not finished at HERO_MAX, the finished picture the drawing carries fades in over it and the
+      // page turns as usual. Drawing what is left all at once would freeze a slow device for a minute or more.
+      var limit = QA.isOn("hero30"), started = Date.now(), stopped = false;
       hero = QA.replayer(d, $("heroCanvas"), {
         // 40% slower since 16 Dec 2026 (the switch `heroslow`; Clive: "on the front page reduce the speed of drawing by 40%").
-        skip: true, speed: Math.max(1, tl.totalSkip / 38000 * (QA.isOn("heroslow") ? 0.6 : 1)), sound: false,
+        skip: true, speed: limit ? Math.max(1, tl.totalSkip / HERO_MS) : Math.max(1, tl.totalSkip / 38000 * (QA.isOn("heroslow") ? 0.6 : 1)), sound: false,
+        onframe: limit ? function (pl) {
+          if (stopped || pl.ended) return;
+          var gone = Date.now() - started, left = pl.duration() - pl.clock, time = HERO_MS - gone;
+          if (gone >= HERO_MAX && piece.pic) { stopped = true; pl.pause(); setTimeout(function () { if (asked === heroAsk) endWithPic(piece); }, 0); return; }
+          if (left > 0 && left / pl.speed > Math.max(time, 400)) pl.setSpeed(left / Math.max(time, 400));
+        } : null,
         onend: function () { heroTimer = setTimeout(turnPage, 4000); }
       });
       hero.play();

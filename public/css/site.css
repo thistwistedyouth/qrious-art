@@ -116,6 +116,16 @@ button.as-link { background: none; border: 0; padding: 0; font: inherit; color: 
 dialog.pic-dlg { width: auto; max-width: calc(100vw - 12px); padding: 10px; }
 .pic-box img, .pic-box canvas { display: block; width: min(1100px, calc(100vw - 36px)); height: auto; max-height: calc(100vh - 120px); object-fit: contain; margin: 0 auto; border-radius: 6px; }
 .pic-box p { padding: 40px 24px; }
+.pic-stage { position: relative; }
+.pic-arrow { position: absolute; top: 50%; transform: translateY(-50%); width: 44px; height: 64px; border: 0; border-radius: 10px;
+  background: rgba(15, 17, 28, .55); color: #fff; font-size: 40px; line-height: 1; cursor: pointer; }
+.pic-arrow.back { left: 6px; }
+.pic-arrow.next { right: 6px; }
+.pic-arrow:hover, .pic-arrow:focus-visible { background: rgba(15, 17, 28, .8); }
+.pic-box.from-right { animation: picIn .25s ease-out both; --pic-from: 40px; }
+.pic-box.from-left { animation: picIn .25s ease-out both; --pic-from: -40px; }
+@keyframes picIn { from { opacity: 0; transform: translateX(var(--pic-from)); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .pic-box.from-right, .pic-box.from-left { animation: none; } }
 .pic-foot { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 10px; }
 @keyframes turn { to { transform: rotateY(-96deg); opacity: .2; } }
 .caption { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: baseline; margin-top: 14px; }

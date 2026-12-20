@@ -126,9 +126,15 @@
 </main>
 
 <dialog id="picDlg" class="pic-dlg" aria-labelledby="picH" data-switch="seepic">
-  <div class="pic-box" id="picBox"></div>
+  <div class="pic-stage">
+    <div class="pic-box" id="picBox"></div>
+    <button class="pic-arrow back" id="picBack" type="button" aria-label="The picture before" data-switch="swipe" hidden>&#8249;</button>
+    <button class="pic-arrow next" id="picNext" type="button" aria-label="The next picture" data-switch="swipe" hidden>&#8250;</button>
+  </div>
   <div class="pic-foot">
     <strong id="picH"></strong>
+    <span class="soft" id="picBy"></span>
+    <span class="soft" id="picCount" hidden></span>
     <span class="spacer"></span>
     <a class="btn small" id="picSteps" href="lesson.html" data-switch="lessons">See the steps</a>
     <a class="btn small" id="picWatch" href="replay.html">Watch it being drawn</a>

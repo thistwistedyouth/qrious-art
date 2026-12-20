@@ -380,7 +380,10 @@ grep -q '^    ghostfade: true,' public/js/core.js && grep -q '^    heroslow: tru
   && grep -q 'id="ghostFade" type="range" min="10" max="100"' public/studio.html \
   && grep -q '#ghost { pointer-events: none; opacity: var(--ghost-o, .6); }' public/css/site.css \
   && grep -q 'tl.totalSkip / 38000 \* (QA.isOn("heroslow") ? 0.6 : 1)' public/js/home.js \
-  && ok "The ghost's strength has a slider that can never hide it altogether, and the front page draws 40% slower." \
+  && grep -qF 'speed: limit ? Math.max(1, tl.totalSkip / HERO_MS)' public/js/home.js \
+  && grep -qF 'var heroAsk = 0, HERO_MS = 28000, HERO_MAX = 30000;' public/js/home.js \
+  && grep -qF 'if (gone >= HERO_MAX && piece.pic) { stopped = true; pl.pause();' public/js/home.js \
+  && ok "The ghost's strength has a slider that can never hide it altogether, and the front page draws 40% slower, in 30 seconds at most (switch hero30)." \
   || say "The ghost slider (public/studio.html, 10 to 100, switch ghostfade) or the front page's slower drawing (public/js/home.js, switch heroslow) has changed."
 
 # My timeline stays still (19 Dec 2026, Clive: "when we go to delete something it does not always seem to delete it.
@@ -502,8 +505,10 @@ grep -qF 'cover: true,' public/js/core.js && grep -qF 'seepic: true,' public/js/
   && grep -qF 'cover(COVER && piece.pic && !cache[piece.file] ? piece : null);' public/js/home.js \
   && grep -qF 'if (piece.pic) box.appendChild(QA.el("img", { src: QA.pieceUrl("art", piece.pic), alt: title }));' public/js/home.js \
   && grep -qF 'if (ev.persisted) { buildMine(); if (QA.isOn("homefresh")) readFeed(true); }' public/js/home.js \
+  && grep -qF 'swipe: true,' public/js/core.js && grep -qF 'hero30: true,' public/js/core.js \
+  && grep -qF 'id="picNext" type="button" aria-label="The next picture" data-switch="swipe" hidden' public/index.html \
   && ! grep -qE 'api/|credentials|method:' public/js/home.js \
-  && ok "The front page starts light (switches cover, seepic, homefresh): the finished picture shows at once, See the picture opens it large, and the list is read again on coming back; the front page asks the server's program nothing." \
+  && ok "The front page starts light (switches cover, seepic, homefresh, swipe): the finished picture shows at once, See the picture opens it large in a lightbox that goes through the Main timeline, and the list is read again on coming back; the front page asks the server's program nothing." \
   || say "public/index.html and public/js/home.js must keep the cover picture (switch cover), See the picture (switch seepic) and the fresh list on coming back (switch homefresh), and public/js/home.js must not talk to the server's program."
 
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
