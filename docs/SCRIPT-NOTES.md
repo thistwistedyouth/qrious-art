@@ -246,4 +246,5 @@ Purpose: what a later session needs to know before touching the steps `merge` an
 
 ## The simple front page (20 Dec 2026, switch simple)
 - home.js: `SIMPLE` (needs `frame`). `seeHref(piece)` is `timeline.html?line=main&see=FILE`. `buildPics()` fills #gallery (moved under the hero, class `pics`) with `QA.picOf` or a `.thumb-name` card, never drawing. The strip, `buildLessons` and the front page lightbox (`SEEPIC`) are off. `heroDrawn` and `stillBar()` show "Watch it draw" or "Watch it again"; `letGo(piece)` destroys the replay and drops the file once it has finished (onend, or `endWithPic`), so the frame keeps the last picture and no page turns.
-
+- `heroComing` (home.js, simple): a drawing asked for whose file is still coming; "Watch it again" stays hidden. A drawing with no picture paints its name and "Getting it ready..." on #heroCanvas meanwhile.
+- `NOSTROKES` (timeline.js, switch `nostrokes`, a touch screen): `thumbFor` puts a public drawing without a picture as a `.thumb-name` card, and `boxItem` gives it `{small, note}` with no `make`; lightbox.js shows such an item as it is, with the note.

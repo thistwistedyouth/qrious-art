@@ -374,11 +374,11 @@
     $("heroPlay").addEventListener("click", function () { playHero(heroIndex, "watch"); });
   } else if (SIMPLE) $("heroPlay").addEventListener("click", function () { playHero(heroIndex, "watch"); });
   // The simple front page: once the drawing has been drawn (or was shown still), "Watch it again" (or "Watch it draw").
-  var heroDrawn = false;
+  var heroDrawn = false, heroComing = false;   // heroComing: a drawing asked for, its file still on its way
   function stillBar() {
     var p = pieces[heroIndex];
     if (SIMPLE) {
-      $("heroPlay").hidden = heroLive || !p || p.demo || !(heroDrawn || still);
+      $("heroPlay").hidden = heroLive || heroComing || !p || p.demo || !(heroDrawn || still);
       $("heroPlay").textContent = heroDrawn ? "Watch it again" : "Watch it draw";
       return;
     }
@@ -410,10 +410,22 @@
     heroIndex = index % pieces.length;
     var piece = pieces[heroIndex], asked = ++heroAsk;
     markStrip();
-    heroLive = false;
-    if (LITE && still && piece.pic && how !== "watch") { endWithPic(piece); names(piece); return; }   // the finished picture only
+    heroLive = false; heroComing = true;
+    if (LITE && still && piece.pic && how !== "watch") { heroComing = false; endWithPic(piece); names(piece); return; }   // the finished picture only
     var hold = LITE && how === "tap" ? TAP_HOLD : COVER_MS;
     cover(COVER && piece.pic && (LITE ? how !== "watch" : !cache[piece.file]) ? piece : null);
+    // The simple front page: a drawing with no picture of its own shows its name while its file comes, not blank paper.
+    if (SIMPLE && !piece.pic && !piece.demo && !cache[piece.file] && how !== "watch") {
+      var hc = $("heroCanvas"), hx = hc.getContext("2d");
+      if (hero) { hero.destroy(); hero = null; }
+      names(piece);
+      hx.fillStyle = "#fbfbf8"; hx.fillRect(0, 0, hc.width, hc.height);
+      hx.fillStyle = "#8a8a95"; hx.textAlign = "center";
+      hx.font = "600 " + Math.round(hc.width / 22) + "px system-ui, sans-serif";
+      hx.fillText(piece.title || "Untitled", hc.width / 2, hc.height / 2, hc.width * 0.9);
+      hx.font = Math.round(hc.width / 34) + "px system-ui, sans-serif";
+      hx.fillText("Getting it ready...", hc.width / 2, hc.height / 2 + hc.width / 14, hc.width * 0.9);
+    }
     stillBar();
     getDoc(piece).then(function (d) {
       if (asked !== heroAsk) return;   // another picture was tapped while this one was on its way
@@ -459,7 +471,7 @@
           if (PHONE && !piece.pic) keepFromFrame(piece); stillBar(); heroTimer = setTimeout(turnPage, 4000);
         }
       });
-      heroLive = true;
+      heroLive = true; heroComing = false;
       hero.play();
       heroHold();
       stillBar();
@@ -467,6 +479,7 @@
       fit();
     }, function () {
       if (asked !== heroAsk) return;
+      heroComing = false;
       cover(null);
       if (pieces.length > 1) { pieces.splice(heroIndex, 1); buildStrip(); playHero(heroIndex); }
       else { pieces = [{ demo: true }]; buildStrip(); playHero(0); }

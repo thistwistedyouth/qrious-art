@@ -81,6 +81,7 @@
     swipe: true,    // the front page's picture viewer is a lightbox: arrows, a swipe sideways or the arrow keys go through the Main timeline (20 Dec 2026)
     hero30: true,   // the front page's drawing draws itself in 30 seconds at most (20 Dec 2026)
     sharp: true,    // a public drawing also carries a sharp picture (1600 across) for the lightbox; AJ can make them for older ones (20 Dec 2026)
+    nostrokes: true, // a phone or tablet never draws a whole public drawing from its strokes on the timeline (its small picture and its big view): with no picture of its own it shows its name, or its small picture, and "Watch it being drawn" (20 Dec 2026). Off, it is drawn as before
     tlbox: true,    // the timeline page has the lightbox: a tap on a public drawing's picture, or See the picture on My timeline (20 Dec 2026)
     simple: true,   // the simple front page: one drawing drawn once, the small pictures of the others below it opening the timeline's lightbox; no lightbox, side pictures or Draw along on the front page (20 Dec 2026). Off, the front page is as it was
     herolite: true, // the front page is light on phones: the drawing rests between frames, waits when it cannot be seen, and a struggling phone shows the finished pictures (20 Dec 2026)

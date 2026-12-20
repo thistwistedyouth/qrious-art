@@ -259,6 +259,12 @@
   // still opens the drawing to carry on with it, and "See the picture" opens it large. Either way the arrows, a
   // swipe or the arrow keys go through the pieces in the order they are listed.
   var TLBOX = QA.isOn("tlbox") && !!QA.lightbox, shownList = [];
+  // A phone or tablet never draws a whole public drawing from its strokes here (the switch `nostrokes`, 20 Dec 2026;
+  // Clive: "it is taking a time to start drawing and locks up if clicked image"). Drawing every stroke of a big
+  // drawing at once took a phone a minute or more, frozen. A drawing put on show without its pictures shows its
+  // name, and in the big view its small picture if this device has one, with "Watch it being drawn", which draws
+  // it a little at a time. AJ's "Make sharp pictures" gives such a drawing its pictures, once, from her device.
+  var NOSTROKES = QA.isOn("nostrokes") && navigator.maxTouchPoints > 0;
   // The whole finished picture of a studio drawing on this device. Where the studio kept a picture of each layer
   // for quick opening (QA.layerPics) and they are of this very drawing, those are laid down; otherwise it is drawn.
   function wholeOf(d) {
@@ -293,6 +299,10 @@
     if (!e.local && e.kind === "studio" && e.file && QA.isOn("lessons")) it.links.push({ text: "See the steps", href: "lesson.html?art=" + encodeURIComponent(e.file) });
     if (e.full || e.big) { it.src = e.full || e.big; return it; }
     it.small = e.img || "";
+    if (NOSTROKES && !e.local && e.kind === "studio") {
+      it.note = "The big picture of this drawing has not been made yet. Watch it being drawn instead.";
+      return it;
+    }
     if (e.kind === "paper") {
       it.make = function () {
         var get = e.local ? PP.store.get(e.local) : getJson(QA.pieceUrl("paper", e.file));
@@ -375,6 +385,7 @@
     a.style.aspectRatio = e.w + " / " + e.h;
     if (e.pic) a.appendChild(e.pic.cloneNode());
     else if (e.img) a.appendChild(QA.el("img", { src: e.img, alt: "", loading: "lazy" }));
+    else if (NOSTROKES && e.doc && !e.local) a.appendChild(QA.el("span", { class: "thumb-name", text: e.title }));   // never drawn from strokes on a phone
     else if (e.doc) {
       var c = QA.el("canvas", { width: 400, height: Math.round(400 * e.h / e.w) });
       a.appendChild(c);

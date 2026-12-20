@@ -4,7 +4,8 @@
    QA.lightbox.open(items, at): each item is
      { title, by, links: [{ text, href, onclick }], src: a picture's address, or
        small: a small picture to show at once, and make: function () => Promise of a canvas or an address,
-       for the full picture made on this device }. */
+       for the full picture made on this device, or
+       small and note: a small picture (or none) shown as it is, with a note, and nothing made }. */
 (function () {
   "use strict";
   var QA = window.QA;
@@ -70,6 +71,10 @@
       foot.appendChild(a);
     });
     if (it.src) { box.appendChild(QA.el("img", { src: it.src, alt: it.title || "" })); }
+    else if (!it.make) {
+      if (it.small) box.appendChild(QA.el("img", { src: it.small, alt: it.title || "" }));
+      box.appendChild(QA.el("p", { class: it.small ? "pic-wait" : "soft", text: it.note || "There is no picture of this one yet." }));
+    }
     else {
       var first = it.small ? QA.el("img", { src: it.small, alt: it.title || "", class: "pic-soft" }) : QA.el("p", { class: "soft", text: "Getting the picture ready..." });
       box.appendChild(first);

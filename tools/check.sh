@@ -526,6 +526,15 @@ grep -qF 'simple: true,' public/js/core.js \
   && ok "The simple front page (switch simple): one drawing drawn once, the others as small pictures that open the timeline's lightbox, nothing else drawn from strokes." \
   || say "public/js/home.js: with the switch simple, buildPics must only show pictures the server keeps (no drawing from strokes), and the strip, Draw along and the front page lightbox stay off. public/js/timeline.js must check the ?see= name."
 
+# A phone or tablet never draws a whole public drawing from its strokes on the timeline (20 Dec 2026, switch
+# nostrokes; Clive: "it is taking a time to start drawing and locks up if clicked image").
+grep -qF 'nostrokes: true,' public/js/core.js \
+  && grep -qF 'var NOSTROKES = QA.isOn("nostrokes") && navigator.maxTouchPoints > 0;' public/js/timeline.js \
+  && grep -qF 'if (NOSTROKES && !e.local && e.kind === "studio") {' public/js/timeline.js \
+  && grep -qF 'else if (NOSTROKES && e.doc && !e.local) a.appendChild(' public/js/timeline.js \
+  && ok "On a phone or tablet the timeline never draws a whole public drawing from its strokes (switch nostrokes)." \
+  || say "public/js/timeline.js: with the switch nostrokes, a phone or tablet must not draw a public drawing from its strokes (its card and its big view)."
+
 # The front page is light on phones (20 Dec 2026, switch herolite; Clive: "we do not want it to be a heavy loading
 # page"): the replay keeps 2 pictures, shows only what changed and rests after each frame; it waits when it cannot
 # be seen; a phone with little memory, or one found struggling, is shown the finished pictures. Nothing is drawn
