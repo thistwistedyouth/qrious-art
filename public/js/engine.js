@@ -57,6 +57,18 @@
  *     has paint, and the layer's outline and bare places stay exactly as they were.
  *   A drawing (each level) may also carry locks:{layer id: 1}: the layers the studio has "Colour inside only"
  *   switched on for. Like "names" it is only a setting the studio reads: it changes nothing about a replay.
+ * Added 20 Dec 2026, shaping a layer (docs/ideas/shape.md). Additions again: a drawing with none of these steps
+ *   is drawn exactly as before, and a copy of the site from before this leaves them out.
+ *   - {k:"merge", layer, from, a}: layer "from" is laid onto layer "layer" (a: at that many hundredths of its
+ *     strength, 1 to 99; no "a" is full strength), and layer "from" is gone. If there is no layer "from" then,
+ *     nothing is laid. Undo brings both layers back as they were.
+ *   - {k:"shape", layer, m:[a, b, c, d, e, f]}: the picture on "layer" is moved, resized, turned or flipped:
+ *     each dot (x, y) goes to (a x + c y + e, b x + d y + f). What leaves the page is gone.
+ *   - {k:"shape", layer, box:[x, y, w, h], w:[18 numbers]}: the picture is bent (warp). The nine grid points of
+ *     "box" (its corners, the middles of its sides and its middle, row by row from the top left) go to the
+ *     nine points in "w" (x then y, in tenths of a dot), and everything between follows the smooth curve
+ *     through them. Only what was inside the box is kept. Worked out dot by dot by this file's own sums.
+ *   A "shape" with neither a right "m" nor a right "w" changes nothing. Both steps are undone like a stroke.
  */
 (function () {
   "use strict";
@@ -694,9 +706,11 @@
     this.buffer = makeCanvas(this.w, this.h); this.bctx = this.buffer.getContext("2d");
     this.tmp = makeCanvas(this.w, this.h); this.tctx = this.tmp.getContext("2d");
     this.layers = []; this.snaps = [];
+    this.pose = null;   // the studio's look at a layer being moved or bent (below, _lay): never part of the drawing
     this.reset();
   }
   Painting.prototype.reset = function () {
+    this._dropPark();
     this.layers.forEach(function (l) { freeCanvas(l.canvas); });
     this.snaps.forEach(function (s) { freeCanvas(s.canvas); });
     this.layers = []; this.snaps = []; this.active = []; this.redo = []; this.vis = {}; this.fade = {}; this.live = null;
@@ -731,8 +745,10 @@
   };
   Painting.prototype.isVisible = function (id) { return this.vis[id] !== false; };
 
-  Painting.prototype._snap = function (layer) {
-    if (layer.n === 0 || layer.n % SNAP_EVERY) return;
+  // always: whatever the count. Just before a shape or a merge (so Undo of it is at once), and just after a
+  // merge whose layer was not kept aside (so an undo soon after need not make the merged layer again).
+  Painting.prototype._snap = function (layer, always) {
+    if (layer.n === 0 || (!always && layer.n % SNAP_EVERY)) return;
     for (var i = 0; i < this.snaps.length; i++) if (this.snaps[i].id === layer.id && this.snaps[i].n === layer.n) return;
     var c = makeCanvas(this.w, this.h);
     c.getContext("2d").drawImage(layer.canvas, 0, 0);
@@ -843,7 +859,7 @@
   };
   // Does what a step says, without touching the undo lists.
   Painting.prototype._do = function (op) {
-    var layer, i;
+    var layer, i, src;
     switch (op.k) {
       case "s":
         layer = this.layer(op.layer);
@@ -867,13 +883,234 @@
         }
         this._dropSnaps(op.id, -1);
         break;
+      case "shape":
+        layer = this.layer(op.layer);
+        if (!layer) return;
+        this._snap(layer, true);          // a picture of it as it is now, so that Undo of this step is at once
+        this._shape(op, layer);
+        layer.n++; this._snap(layer);
+        break;
+      case "merge":
+        layer = this.layer(op.layer);
+        if (!layer) return;
+        this._snap(layer, true);          // as it is now, so that Undo of the merge is at once
+        src = this.layer(op.from);
+        if (src && src !== layer) {
+          this._mergeOn(layer, src.canvas, op);
+          // The layer that goes is kept aside as it is (one page of memory, and only the latest), so that an
+          // Undo of this merge can put it straight back (_unmerge). A lite Painting keeps nothing aside.
+          this._dropPark();
+          i = this.layers.indexOf(src);
+          this.layers.splice(i, 1);
+          if (this.lite) { freeCanvas(src.canvas); this._dropSnaps(src.id, -1); }
+          else this.park = { op: op, layer: src, at: i };
+        }
+        layer.rev = ++REV;
+        // A picture after it only when nothing was kept aside: with the layer kept aside the merge is done
+        // again at once (_remerge), and a picture here would push out the one kept just before the merge.
+        layer.n++; this._snap(layer, !this.park || this.park.op !== op);
+        break;
     }
+  };
+
+  // ---------- shaping a layer (20 Dec 2026, docs/ideas/shape.md) ----------
+  function onLayer(o) { return o.k === "s" || o.k === "clear" || o.k === "shape" || o.k === "merge"; }
+  Painting.prototype._dropPark = function () {
+    var k = this.park;
+    this.park = null;
+    if (k) { freeCanvas(k.layer.canvas); this._dropSnaps(k.layer.id, -1); }
+  };
+  // A sheet that is not one of the drawing's layers, to make a picture on and throw away.
+  Painting.prototype._spare = function () {
+    var c = makeCanvas(this.w, this.h);
+    return { id: 0, canvas: c, ctx: c.getContext("2d"), n: 0, rev: 0 };
+  };
+  // Lays a whole picture onto a layer, as strongly as the merge step says.
+  Painting.prototype._mergeOn = function (layer, canvas, op) {
+    var x = layer.ctx;
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
+    x.globalCompositeOperation = "source-over";
+    x.globalAlpha = typeof op.a === "number" && op.a >= 1 && op.a < 100 ? op.a / 100 : 1;
+    x.drawImage(canvas, 0, 0);
+    x.restore();
+    layer.rev = ++REV;
+  };
+  // A merge done again when the layer that was merged in is long gone (a layer being made again from its
+  // steps): that layer's picture as it was at step "upto" of the undo list is made on a spare sheet first.
+  Painting.prototype._remerge = function (layer, op, upto) {
+    var k = this.park, s;
+    if (k && k.op === op) this._mergeOn(layer, k.layer.canvas, op);   // still kept aside, exactly as it was merged
+    else {
+      s = this._spare();
+      if (op.from !== op.layer && this._derive(s, op.from, upto)) this._mergeOn(layer, s.canvas, op);
+      freeCanvas(s.canvas);
+    }
+    layer.rev = ++REV;
+  };
+  // Undo of a merge, the quick way: the layer that went was kept aside as it was, so it is put back where it
+  // sat, and only the layer it was laid onto is made again. (Without it the whole drawing is drawn again.)
+  Painting.prototype._unmerge = function (op) {
+    var k = this.park;
+    if (!k || k.op !== op || !this.layer(op.layer) || this.layer(op.from)) return false;
+    this.park = null;
+    this.layers.splice(Math.min(k.at, this.layers.length), 0, k.layer);
+    k.layer.rev = ++REV;
+    this._rebuildLayer(op.layer);
+    return true;
+  };
+  function numbers(a, n) {
+    if (!Array.isArray(a) || a.length !== n) return false;
+    for (var i = 0; i < n; i++) if (typeof a[i] !== "number" || !isFinite(a[i])) return false;
+    return true;
+  }
+  function warpOk(op) { return numbers(op.box, 4) && numbers(op.w, 18) && op.box[2] >= 1 && op.box[3] >= 1 && op.box[2] <= 16000 && op.box[3] <= 16000; }
+  function warpPts(op) { return op.w.map(function (v) { return Math.max(-20000, Math.min(20000, v / 10)); }); }
+  // Does what a "shape" step says to a layer's picture.
+  Painting.prototype._shape = function (op, layer) {
+    var m = op.m, x = layer.ctx, t = this.tctx, W = this.w, H = this.h;
+    layer.rev = ++REV;
+    if (numbers(m, 6)) {
+      // Move, resize, turn, flip: the picture is put by on the second spare sheet and drawn back through m.
+      t.setTransform(1, 0, 0, 1, 0, 0);
+      t.globalAlpha = 1; t.globalCompositeOperation = "copy";
+      t.drawImage(layer.canvas, 0, 0);
+      t.globalCompositeOperation = "source-over";
+      x.save();
+      x.setTransform(1, 0, 0, 1, 0, 0);
+      x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+      x.clearRect(0, 0, W, H);
+      x.setTransform(m[0], m[1], m[2], m[3], m[4], m[5]);
+      x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+      x.drawImage(this.tmp, 0, 0);
+      x.restore();
+      return;
+    }
+    if (!warpOk(op)) return;
+    // Warp: the dots inside the box are read, bent by this file's own sums (below) and written back.
+    var b = op.box, mesh = warpMesh(b, warpPts(op), 1), D = null;
+    var sx = Math.max(0, Math.floor(b[0])), sy = Math.max(0, Math.floor(b[1]));
+    var sx1 = Math.min(W, Math.ceil(b[0] + b[2])), sy1 = Math.min(H, Math.ceil(b[1] + b[3]));
+    var dx = Math.max(0, Math.floor(mesh.x0)), dy = Math.max(0, Math.floor(mesh.y0));
+    var dx1 = Math.min(W, Math.ceil(mesh.x1) + 1), dy1 = Math.min(H, Math.ceil(mesh.y1) + 1);
+    if (sx1 > sx && sy1 > sy && dx1 > dx && dy1 > dy) {
+      var S = x.getImageData(sx, sy, sx1 - sx, sy1 - sy);
+      D = x.createImageData(dx1 - dx, dy1 - dy);
+      warpDraw(mesh, b, 1, S.data, S.width, S.height, sx, sy, D.data, D.width, D.height, dx, dy);
+    }
+    x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, W, H); x.restore();
+    if (D) x.putImageData(D, dx, dy);
+  };
+  // The box round what is on a layer, [x, y, w, h] in whole dots, or null if it is bare.
+  Painting.prototype.bounds = function (id) {
+    var l = this.layer(id);
+    if (!l) return null;
+    var W = this.w, H = this.h, d = new Uint32Array(l.ctx.getImageData(0, 0, W, H).data.buffer);
+    var x0 = W, y0 = H, x1 = -1, y1 = -1, x, y, p = 0;
+    for (y = 0; y < H; y++) for (x = 0; x < W; x++, p++) if (d[p] >>> 24) {
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      y1 = y;
+    }
+    return x1 < 0 ? null : [x0, y0, x1 - x0 + 1, y1 - y0 + 1];
+  };
+
+  // ---------- warp: bending a picture dot by dot ----------
+  // The box is cut into N by N small squares, and each into two triangles. Where the corners of the squares
+  // land comes from the nine points (the smooth curve through three points, across and then down). Inside a
+  // triangle every dot of the new picture works out where in the old picture it came from, and takes its
+  // colour from the four dots round that place, each by its share and by how much paint it has. Corners are
+  // held to sixteenths of a dot and the sums on them are whole numbers, so two triangles that share a side
+  // agree exactly on whose each dot is: no gaps and no seams, and the same picture on every device.
+  // k: the scale (1 for the real thing; the studio's quick look is a smaller picture).
+  function warpMesh(box, pts, k) {
+    var N = Math.max(6, Math.min(40, Math.round(Math.max(box[2], box[3]) * k / 24))), n1 = N + 1;
+    var X = new Float64Array(n1 * n1), Y = new Float64Array(n1 * n1), L = [0, 0, 0], M = [0, 0, 0], i, j, a, b, u, v, x, y, f;
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (j = 0; j <= N; j++) {
+      v = j / N; M[0] = 2 * (v - 0.5) * (v - 1); M[1] = -4 * v * (v - 1); M[2] = 2 * v * (v - 0.5);
+      for (i = 0; i <= N; i++) {
+        u = i / N; L[0] = 2 * (u - 0.5) * (u - 1); L[1] = -4 * u * (u - 1); L[2] = 2 * u * (u - 0.5);
+        x = 0; y = 0;
+        for (b = 0; b < 3; b++) for (a = 0; a < 3; a++) { f = L[a] * M[b]; x += f * pts[(b * 3 + a) * 2]; y += f * pts[(b * 3 + a) * 2 + 1]; }
+        x = Math.round(x * k * 16); y = Math.round(y * k * 16);
+        X[j * n1 + i] = x; Y[j * n1 + i] = y;
+        if (x < x0) x0 = x;
+        if (x > x1) x1 = x;
+        if (y < y0) y0 = y;
+        if (y > y1) y1 = y;
+      }
+    }
+    return { N: N, X: X, Y: Y, x0: x0 / 16, y0: y0 / 16, x1: x1 / 16, y1: y1 / 16 };
+  }
+  // S: the old dots (sw by sh, as getImageData gives them), whose corner is at (sx, sy). D: the new dots (dw by
+  // dh, all bare to begin with), whose corner is at (dx, dy). Whole numbers, in the mesh's own scale.
+  function warpDraw(mesh, box, k, S, sw, sh, sx, sy, D, dw, dh, dx, dy) {
+    var N = mesh.N, n1 = N + 1, X = mesh.X, Y = mesh.Y, bx = box[0] * k, by = box[1] * k, bw = box[2] * k, bh = box[3] * k;
+    var ox = dx * 16 + 8, oy = dy * 16 + 8, row = sw * 4, i, j, a, b, c, d, u0, u1, v0, v1;
+    function tri(xa, ya, ua, va, xb, yb, ub, vb, xc, yc, uc, vc) {
+      var area = (xb - xa) * (yc - ya) - (yb - ya) * (xc - xa);
+      if (!area) return;
+      var px0 = Math.max(0, Math.ceil((Math.min(xa, xb, xc) - ox) / 16)), px1 = Math.min(dw - 1, Math.floor((Math.max(xa, xb, xc) - ox) / 16));
+      var py0 = Math.max(0, Math.ceil((Math.min(ya, yb, yc) - oy) / 16)), py1 = Math.min(dh - 1, Math.floor((Math.max(ya, yb, yc) - oy) / 16));
+      if (px0 > px1 || py0 > py1) return;
+      var sg = area > 0 ? 1 : -1, inv = 1 / (area * sg);
+      var A0 = -(yc - yb) * 16 * sg, A1 = -(ya - yc) * 16 * sg, A2 = -(yb - ya) * 16 * sg;
+      var px, py, cx, cy, e0, e1, e2, l0, l1, l2, fx, fy, ix, iy, tx, ty, p, q, w, al, r, g, bl;
+      for (py = py0; py <= py1; py++) {
+        cy = py * 16 + oy; cx = px0 * 16 + ox;
+        e0 = ((xc - xb) * (cy - yb) - (yc - yb) * (cx - xb)) * sg;
+        e1 = ((xa - xc) * (cy - yc) - (ya - yc) * (cx - xc)) * sg;
+        e2 = ((xb - xa) * (cy - ya) - (yb - ya) * (cx - xa)) * sg;
+        q = (py * dw + px0) * 4;
+        for (px = px0; px <= px1; px++, e0 += A0, e1 += A1, e2 += A2, q += 4) {
+          if (e0 < 0 || e1 < 0 || e2 < 0) continue;
+          l0 = e0 * inv; l1 = e1 * inv; l2 = e2 * inv;
+          fx = l0 * ua + l1 * ub + l2 * uc - sx - 0.5;
+          fy = l0 * va + l1 * vb + l2 * vc - sy - 0.5;
+          ix = Math.floor(fx); iy = Math.floor(fy);
+          if (ix < -1 || iy < -1 || ix >= sw || iy >= sh) continue;
+          tx = fx - ix; ty = fy - iy;
+          p = iy * row + ix * 4;
+          al = 0; r = 0; g = 0; bl = 0;
+          if (iy >= 0) {
+            if (ix >= 0 && (w = S[p + 3] * (1 - tx) * (1 - ty))) { al += w; r += S[p] * w; g += S[p + 1] * w; bl += S[p + 2] * w; }
+            if (ix + 1 < sw && (w = S[p + 7] * tx * (1 - ty))) { al += w; r += S[p + 4] * w; g += S[p + 5] * w; bl += S[p + 6] * w; }
+          }
+          if (iy + 1 < sh) {
+            p += row;
+            if (ix >= 0 && (w = S[p + 3] * (1 - tx) * ty)) { al += w; r += S[p] * w; g += S[p + 1] * w; bl += S[p + 2] * w; }
+            if (ix + 1 < sw && (w = S[p + 7] * tx * ty)) { al += w; r += S[p + 4] * w; g += S[p + 5] * w; bl += S[p + 6] * w; }
+          }
+          if (al < 0.5) { D[q + 3] = 0; continue; }
+          D[q] = r / al; D[q + 1] = g / al; D[q + 2] = bl / al; D[q + 3] = al;
+        }
+      }
+    }
+    for (j = 0; j < N; j++) {
+      v0 = by + bh * j / N; v1 = by + bh * (j + 1) / N;
+      for (i = 0; i < N; i++) {
+        u0 = bx + bw * i / N; u1 = bx + bw * (i + 1) / N;
+        a = j * n1 + i; b = a + 1; c = a + n1; d = c + 1;
+        tri(X[a], Y[a], u0, v0, X[b], Y[b], u1, v0, X[d], Y[d], u1, v1);
+        tri(X[a], Y[a], u0, v0, X[d], Y[d], u1, v1, X[c], Y[c], u0, v1);
+      }
+    }
+  }
+  // The studio's quick look at a warp while a handle is dragged. S: a small picture of the whole layer (the
+  // page times k, as getImageData gives it). D: the same size; it is filled with that picture bent as "op"
+  // says. The very sums of the real thing, on fewer dots. false: op is not a warp.
+  QA.warpLook = function (S, k, op, D) {
+    if (!warpOk(op)) return false;
+    D.data.fill(0);
+    warpDraw(warpMesh(op.box, warpPts(op), k), op.box, k, S.data, S.width, S.height, 0, 0, D.data, D.width, D.height, 0, 0);
+    return true;
   };
 
   Painting.prototype._rebuildLayer = function (id) {
     var layer = this.layer(id);
     if (!layer) return;
-    var ops = this.active.filter(function (o) { return (o.k === "s" || o.k === "clear") && o.layer === id; });
+    var ops = this.active.filter(function (o) { return onLayer(o) && o.layer === id; });
     this._dropSnaps(id, ops.length);
     var best = null;
     this.snaps.forEach(function (s) { if (s.id === id && (!best || s.n > best.n)) best = s; });
@@ -888,7 +1125,12 @@
       var born = this._born(id, this.active.length);
       if (born && born.from && this._derive(layer, born.from, born.at)) this._keepBase(layer);
     }
-    for (var i = layer.n; i < ops.length; i++) this._do(ops[i]);
+    for (var i = layer.n; i < ops.length; i++) {
+      if (ops[i].k !== "merge") { this._do(ops[i]); continue; }
+      // A merge further back than any picture kept: the layer that was merged in is made again as it was then.
+      this._remerge(layer, ops[i], this.active.indexOf(ops[i]));
+      layer.n++; this._snap(layer, true);
+    }
   };
   // Where in the first "upto" steps of the undo list layer "id" came to be (at: -1 for the first layer, there
   // from the start) and which layer it was a copy of (from: 0 for none). null: there was no such layer then.
@@ -897,7 +1139,7 @@
     for (i = 0; i < upto; i++) {
       o = act[i];
       if (o.k === "layer+" && o.id === id) { if (!here) { here = true; at = i; from = typeof o.from === "number" ? o.from : 0; } }
-      else if (o.k === "layer-" && o.id === id) here = false;
+      else if ((o.k === "layer-" && o.id === id) || (o.k === "merge" && o.from === id && o.layer !== id)) here = false;
     }
     return here ? { at: at, from: from } : null;
   };
@@ -913,6 +1155,8 @@
       if (o.layer !== id) continue;
       if (o.k === "s") this._stroke(o, onto);
       else if (o.k === "clear") onto.ctx.clearRect(0, 0, this.w, this.h);
+      else if (o.k === "shape") this._shape(o, onto);
+      else if (o.k === "merge") this._remerge(onto, o, i);
     }
     return true;
   };
@@ -967,13 +1211,21 @@
         if (at >= 0) { ids.splice(at, 1); gone[op.id] = true; delete n[op.id]; delete copy[op.id]; }
         continue;
       }
+      if (op.k === "merge") {
+        // A merge (20 Dec 2026): it counts on the layer it was laid onto, and the layer merged in leaves the list.
+        if (ids.indexOf(op.layer) < 0) return false;
+        n[op.layer] = (n[op.layer] || 0) + 1;
+        at = ids.indexOf(op.from);
+        if (at >= 0 && op.from !== op.layer) { ids.splice(at, 1); gone[op.from] = true; delete n[op.from]; delete copy[op.from]; }
+        continue;
+      }
       if (op.k === "layer+" && gone[op.id]) return false;   // a number used twice: not the studio's doing, so it is simply drawn
       if (op.k === "layer+" && ids.indexOf(op.id) < 0) {
         // A copy of a layer sits just above it; its picture of how it began (n: 0) may come back too.
         at = typeof op.from === "number" ? ids.indexOf(op.from) : -1;
         if (at < 0) ids.push(op.id); else { ids.splice(at + 1, 0, op.id); copy[op.id] = true; }
       }
-      if (op.k === "s" || op.k === "clear") {
+      if (op.k === "s" || op.k === "clear" || op.k === "shape") {
         if (ids.indexOf(op.layer) < 0) return false;
         n[op.layer] = (n[op.layer] || 0) + 1;
       }
@@ -1010,7 +1262,8 @@
       case "undo":
         if (!this.active.length) return;
         o = this.active.pop(); this.redo.push(o);
-        if (o.k === "s" || o.k === "clear") this._rebuildLayer(o.layer); else this._rebuildAll();
+        if (o.k === "s" || o.k === "clear" || o.k === "shape") this._rebuildLayer(o.layer);
+        else if (o.k !== "merge" || !this._unmerge(o)) this._rebuildAll();
         break;
       case "redo":
         if (!this.redo.length) return;
@@ -1066,13 +1319,21 @@
   // spare sheet for a stroke still being drawn is made up inside the patch only, in the same way as for the whole page.
   Painting.prototype._lay = function (ctx, r) {
     ctx.drawImage(this.paper, 0, 0);
-    var L = this.live;
+    var L = this.live, po = this.pose;
     for (var i = 0; i < this.layers.length; i++) {
       var layer = this.layers[i];
       if (!this.isVisible(layer.id)) continue;
       var f = this.strength(layer.id);
       if (f < 100) ctx.globalAlpha = f / 100;       // a layer shown less strongly (the step "fade")
-      if (L && L.layer === layer && !isDirect(L.op.tool)) {
+      if (po && po.id === layer.id) {
+        // The studio is moving, turning or bending this layer: it is shown as it would be. Nothing is changed
+        // yet. m: the move so far. img: a picture to show in the layer's place (the quick look at a warp).
+        ctx.save();
+        if (po.m) ctx.transform(po.m[0], po.m[1], po.m[2], po.m[3], po.m[4], po.m[5]);
+        ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(po.img || layer.canvas, 0, 0, this.w, this.h);
+        ctx.restore();
+      } else if (L && L.layer === layer && !isDirect(L.op.tool)) {
         this._wet(L, r);
         ctx.drawImage(this.tmp, 0, 0);
       } else {
@@ -1153,6 +1414,7 @@
   };
   // Gives back all the memory. The Painting cannot be used afterwards.
   Painting.prototype.free = function () {
+    this._dropPark();
     this.layers.forEach(function (l) { freeCanvas(l.canvas); });
     this.snaps.forEach(function (s) { freeCanvas(s.canvas); });
     this.layers = []; this.snaps = []; this.active = []; this.redo = []; this.live = null;

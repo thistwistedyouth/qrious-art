@@ -28,6 +28,7 @@
   function applyView() {
     sheet.style.transform = "translate(" + V.x + "px," + V.y + "px) scale(" + V.s + ")";
     if (Z.pick) drawGuides();   // the box's corner stays the same size under a finger
+    if (pose) drawPose();       // so do the handles of a layer being moved or bent
   }
   function fit() {
     if (!doc) return;
@@ -356,7 +357,11 @@
     ensureLayer(); updateButtons(); scheduleSave();
     if (pubs) putPaint();
   }
-  function record(op) { if (RR || opening) return; doc.log.push(op); P.apply(op); afterChange(); }
+  function record(op) {
+    if (RR || opening) return;
+    if (pose) endPose(true);       // a layer was being moved or bent: that is kept first, as its own step
+    doc.log.push(op); P.apply(op); afterChange();
+  }
 
   function updateButtons() {
     $("undoBtn").disabled = !P.active.length;
@@ -704,6 +709,7 @@
     if (eb) { try { eb.focus(); eb.select(); } catch (e) {} }
     // The settings of the layer chosen, under the list.
     if (LAYERPLUS && !fading) { $("layerFade").value = P.strength(S.layer); $("layerFadeOut").textContent = P.strength(S.layer); }
+    if (MERGE) $("mergeLayer").disabled = P.layers.indexOf(P.layer(S.layer)) < 1;   // the bottom layer has nothing below it
     if (INSIDE) $("layerLock").checked = lockedIn(S.layer);
   }
   // ---------- more for a layer (20 Dec 2026, the switches `layerplus` and `inside`; docs/ideas/handy.md) ----------
@@ -725,7 +731,7 @@
   function layerHasPaint(id) {
     var has = false;
     P.active.forEach(function (o) {
-      if ((o.k === "s" && o.layer === id && !QA.TOOLS[o.tool].direct) || (o.k === "layer+" && o.id === id && typeof o.from === "number")) has = true;
+      if ((o.k === "s" && o.layer === id && !QA.TOOLS[o.tool].direct) || (o.k === "layer+" && o.id === id && typeof o.from === "number") || (o.k === "merge" && o.layer === id)) has = true;
       else if (o.k === "clear" && o.layer === id) has = false;
     });
     return has;
@@ -783,9 +789,325 @@
   });
   $("layersBtn").addEventListener("click", function () { $("layersPanel").hidden = !$("layersPanel").hidden; });
 
+  // ---------- shaping a layer (20 Dec 2026, the switches `merge`, `shape`, `warp`; docs/ideas/shape.md) ----------
+  // MERGE DOWN: the step {k:"merge", layer, from, a}: the layer chosen is laid onto the one just below it, as
+  // strongly as it was shown, and is gone. Undo brings both back.
+  // MOVE OR RESIZE: a frame with handles round what is on the layer. Drag anywhere to move it, a corner to make
+  // it bigger or smaller, a side to stretch it, the knob above to turn it. Nothing is written until Done:
+  // then one step, {k:"shape", layer, m}. While it lasts the engine shows the layer through P.pose.
+  // WARP: nine handles; the picture bends to follow them. The step {k:"shape", layer, box, w}. While a handle
+  // is dragged a small quick picture is shown (QA.warpLook); the real one is made on Done.
+  // While a layer is being shaped everything but the paper, the bar and the zoom buttons waits (body.posing).
+  var MERGE = QA.isOn("merge"), SHAPE = QA.isOn("shape"), WARP = QA.isOn("warp");
+  var pose = null, over = $("poseOver"), octx = over.getContext("2d");
+  var GRAB = 24, LOOK_DRAG = 160000, LOOK_REST = 1000000;   // how near a handle a touch must be (screen dots); how many dots the quick look has
+  // For each of the nine warp handles: how far the others go with it (handle number: share).
+  var WARP_SHARE = [{ 1: 0.5, 3: 0.5, 4: 0.25 }, { 4: 0.5 }, { 1: 0.5, 5: 0.5, 4: 0.25 }, { 4: 0.5 }, {}, { 4: 0.5 }, { 3: 0.5, 7: 0.5, 4: 0.25 }, { 4: 0.5 }, { 5: 0.5, 7: 0.5, 4: 0.25 }];
+  if (MERGE) $("mergeLayer").addEventListener("click", function () {
+    if (!doc || drawing || RR || opening || pose) return;
+    var i = P.layers.indexOf(P.layer(S.layer));
+    if (i < 1) return;
+    var from = S.layer, into = P.layers[i - 1].id, a = P.strength(from), low = P.strength(into), name = layerName(into);
+    if (!P.isVisible(from) || !P.isVisible(into)) { QA.toast("Show both layers first, then merge them."); return; }
+    var op = { k: "merge", layer: into, from: from, t: now() };
+    if (a < 100) op.a = Math.max(1, a);
+    S.layer = into;
+    record(op);
+    QA.toast("Merged into " + name + ". Undo brings both layers back." + (low < 100 ? " " + name + " is shown at " + low + "%, so what was merged is now shown that faintly too." : ""));
+  });
+  function rot(x, y, deg) {
+    var q = ((deg % 360) + 360) % 360, c, s;
+    if (q % 90 === 0) { c = [1, 0, -1, 0][q / 90]; s = [0, 1, 0, -1][q / 90]; }      // quarter turns are exact
+    else { c = Math.cos(q * Math.PI / 180); s = Math.sin(q * Math.PI / 180); }
+    return { x: x * c - y * s, y: x * s + y * c };
+  }
+  // The six numbers of the move so far. A plain move, a flip and a quarter turn land on whole dots.
+  function poseM() {
+    var b = pose.box, cx = b[0] + b[2] / 2, cy = b[1] + b[3] / 2, u = rot(pose.sx, 0, pose.r), v = rot(0, pose.sy, pose.r);
+    var m = [u.x, u.y, v.x, v.y].map(function (n) { return Math.round(n * 1e6) / 1e6; });
+    var e = pose.c.x - (m[0] * cx + m[2] * cy), f = pose.c.y - (m[1] * cx + m[3] * cy);
+    var whole = m.every(function (n) { return n === Math.round(n); });
+    m.push(whole ? Math.round(e) : Math.round(e * 100) / 100, whole ? Math.round(f) : Math.round(f * 100) / 100);
+    return m;
+  }
+  function gridPts(b) {
+    var out = [], i, j;
+    for (j = 0; j < 3; j++) for (i = 0; i < 3; i++) out.push(b[0] + b[2] * i / 2, b[1] + b[3] * j / 2);
+    return out;
+  }
+  // The step the pose would write, or null if nothing has been changed.
+  function poseOp() {
+    if (pose.mode === "warp") {
+      var g = gridPts(pose.wbox), w = pose.pts.map(function (n) { return Math.round(n * 10); });
+      if (!w.some(function (n, i) { return n !== Math.round(g[i] * 10); })) return null;
+      return { k: "shape", layer: pose.id, box: pose.wbox.slice(), w: w };
+    }
+    var m = poseM();
+    if (m[0] === 1 && m[1] === 0 && m[2] === 0 && m[3] === 1 && m[4] === 0 && m[5] === 0) return null;
+    return { k: "shape", layer: pose.id, m: m };
+  }
+  // Where the handles are, in the page's units. Move: four corners, four sides and the knob. Warp: the nine points.
+  function poseHandles() {
+    var out = [], i;
+    if (pose.mode === "warp") {
+      for (i = 0; i < 9; i++) out.push({ kind: "pt", i: i, x: pose.pts[i * 2], y: pose.pts[i * 2 + 1] });
+      return out;
+    }
+    var hw = pose.box[2] / 2, hh = pose.box[3] / 2, c = pose.c, q;
+    [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [1, 0], [0, 1], [-1, 0]].forEach(function (h) {
+      q = rot(pose.sx * h[0] * hw, pose.sy * h[1] * hh, pose.r);
+      out.push({ kind: h[0] && h[1] ? "corner" : "side", hx: h[0], hy: h[1], x: c.x + q.x, y: c.y + q.y });
+    });
+    q = rot(0, -(Math.abs(pose.sy) * hh + 46 / V.s), pose.r);
+    out.push({ kind: "turn", x: c.x + q.x, y: c.y + q.y });
+    return out;
+  }
+  // For the walks that try the studio with a pretend finger: where each handle is on the stage, in screen dots.
+  QA.poseHandles = function () { return pose ? poseHandles().map(function (h) { return { kind: h.kind, x: h.x * V.s + V.x, y: h.y * V.s + V.y }; }) : []; };
+  // The frame and the handles, drawn over the whole stage in the screen's own dots.
+  function drawPose() {
+    var r = stage.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+    if (over.width !== W || over.height !== H) { over.width = W; over.height = H; }
+    var g = octx, hs = poseHandles(), i, j, a, p;
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.clearRect(0, 0, r.width, r.height);
+    function sx(x) { return x * V.s + V.x; }
+    function sy(y) { return y * V.s + V.y; }
+    function path(pts) { g.beginPath(); for (var k = 0; k < pts.length; k += 2) { if (k) g.lineTo(sx(pts[k]), sy(pts[k + 1])); else g.moveTo(sx(pts[k]), sy(pts[k + 1])); } }
+    function line(pts, shut, faint) {
+      path(pts); if (shut) g.closePath();
+      g.lineWidth = 4; g.strokeStyle = faint ? "rgba(255,255,255,.5)" : "rgba(255,255,255,.9)"; g.stroke();
+      g.lineWidth = 1.6; g.strokeStyle = faint ? "rgba(31,111,224,.6)" : "#1f6fe0"; g.stroke();
+    }
+    g.lineJoin = "round";
+    if (pose.mode === "warp") {
+      // The bent frame: each line of the three by three grid, as the smooth curve through its three points.
+      var P9 = pose.pts, at = function (u, v) {
+        var L = [2 * (u - 0.5) * (u - 1), -4 * u * (u - 1), 2 * u * (u - 0.5)], M = [2 * (v - 0.5) * (v - 1), -4 * v * (v - 1), 2 * v * (v - 0.5)], x = 0, y = 0, f;
+        for (j = 0; j < 3; j++) for (i = 0; i < 3; i++) { f = L[i] * M[j]; x += f * P9[(j * 3 + i) * 2]; y += f * P9[(j * 3 + i) * 2 + 1]; }
+        return [x, y];
+      };
+      [0, 0.5, 1].forEach(function (f) {
+        var across = [], down = [];
+        for (a = 0; a <= 24; a++) { across = across.concat(at(a / 24, f)); down = down.concat(at(f, a / 24)); }
+        line(across, false, f === 0.5); line(down, false, f === 0.5);
+      });
+    } else {
+      line([hs[0].x, hs[0].y, hs[1].x, hs[1].y, hs[2].x, hs[2].y, hs[3].x, hs[3].y], true, false);
+      line([hs[4].x, hs[4].y, hs[8].x, hs[8].y], false, false);
+    }
+    for (i = 0; i < hs.length; i++) {
+      p = hs[i];
+      g.beginPath(); g.arc(sx(p.x), sy(p.y), p.kind === "side" ? 7 : 10, 0, 6.2832);
+      g.fillStyle = p.kind === "turn" ? "#ffffff" : "#1f6fe0"; g.fill();
+      g.lineWidth = 3; g.strokeStyle = p.kind === "turn" ? "#1f6fe0" : "#ffffff"; g.stroke();
+    }
+  }
+  // Shows the layer as the pose has it. Move: the engine draws the layer through the six numbers. Warp: a
+  // small picture of the layer, bent, takes its place until Done.
+  function showPose(rest) {
+    if (!pose) return;
+    if (pose.mode === "warp") {
+      var L = rest ? pose.fine : pose.quick, op = { box: pose.wbox, w: pose.pts.map(function (n) { return n * 10; }) };
+      if (QA.warpLook(L.S, L.k, op, L.D)) { L.x.putImageData(L.D, 0, 0); P.pose = { id: pose.id, img: L.c }; }
+    } else P.pose = { id: pose.id, m: poseM() };
+    dirty = true;
+    drawPose();
+  }
+  // A small copy of the layer for the quick look: about "dots" dots, and never bigger than the layer.
+  function lookOf(dots) {
+    var k = Math.min(1, Math.sqrt(dots / (doc.w * doc.h))), w = Math.max(1, Math.round(doc.w * k)), h = Math.max(1, Math.round(doc.h * k));
+    var c = QA.el("canvas", { width: w, height: h }), x = c.getContext("2d");
+    x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+    x.drawImage(P.layer(pose.id).canvas, 0, 0, w, h);
+    var S = x.getImageData(0, 0, w, h);
+    return { k: w / doc.w, c: c, x: x, S: S, D: x.createImageData(w, h) };
+  }
+  function freeLooks() {
+    if (!pose) return;
+    [pose.quick, pose.fine].forEach(function (L) { if (L) L.c.width = L.c.height = 0; });
+    pose.quick = pose.fine = null;
+  }
+  function poseBar() {
+    var warp = pose.mode === "warp";
+    $("poseCap").textContent = warp
+      ? "Drag any of the nine round handles and the picture bends to follow. Done keeps it."
+      : "Drag to move it. A corner makes it bigger or smaller, a side stretches it, the knob on top turns it. Done keeps it.";
+    $("poseMove").setAttribute("aria-pressed", warp ? "false" : "true");
+    $("poseWarp").setAttribute("aria-pressed", warp ? "true" : "false");
+    ["poseFlipX", "poseFlipY", "poseTurn"].forEach(function (id) { $(id).hidden = warp; });
+  }
+  // Sets a mode up afresh from what is on the layer now. false: the layer is bare.
+  function setPoseMode(mode) {
+    var b = P.bounds(pose.id);
+    freeLooks();
+    pose.drag = null;
+    if (!b) return false;
+    pose.mode = mode; pose.box = b;
+    if (mode === "warp") {
+      // The box is two dots bigger all round than the paint, so the rim of the bent picture is bare and stays soft.
+      pose.wbox = [b[0] - 2, b[1] - 2, b[2] + 4, b[3] + 4];
+      pose.pts = gridPts(pose.wbox);
+      pose.quick = lookOf(LOOK_DRAG); pose.fine = lookOf(LOOK_REST);
+      P.pose = null;                                 // nothing is bent yet: the layer itself shows
+      dirty = true; drawPose();
+    } else {
+      pose.c = { x: b[0] + b[2] / 2, y: b[1] + b[3] / 2 }; pose.r = 0; pose.sx = 1; pose.sy = 1;
+      showPose();
+    }
+    poseBar();
+    return true;
+  }
+  function startPose(mode) {
+    if (!doc || drawing || RR || opening || pose || Z.pick) return;
+    if (A && A.show) stopShow();
+    if (!P.isVisible(S.layer)) { QA.toast("This layer is hidden. Show it first."); return; }
+    pose = { id: S.layer };
+    if (!setPoseMode(mode)) { pose = null; QA.toast("This layer has nothing on it yet."); return; }
+    tap = null; clearTimeout(holdTimer); cursor.style.display = "none";
+    if (BRUSHES) closeTray();
+    if (window.matchMedia && matchMedia("(max-width: 900px)").matches) $("layersPanel").hidden = true;
+    document.body.classList.add("posing");
+    $("poseBar").hidden = false; over.hidden = false;
+    fit(); drawPose();
+  }
+  // Writes what the pose has done as one step, if it has done anything. Answers true if it wrote one.
+  function keepPose() {
+    var op = poseOp();
+    if (!op) return false;
+    op.t = now();
+    var p = pose;
+    pose = null; P.pose = null;                       // record() must see no pose: the step is done on the layer itself
+    record(op);
+    pose = p;
+    return true;
+  }
+  function endPose(keep) {
+    if (!pose) return;
+    var wrote = keep && keepPose(), warp = pose.mode === "warp";
+    freeLooks();
+    pose = null; P.pose = null;
+    document.body.classList.remove("posing");
+    $("poseBar").hidden = true; over.hidden = true; over.width = over.height = 0;
+    dirty = true;
+    fit();
+    if (wrote) QA.toast(warp ? "Bent. Undo puts it back." : "Done. Undo puts it back.");
+  }
+  // From Move to Warp or back: what has been done so far is kept as a step first.
+  function switchPose(mode) {
+    if (!pose || pose.mode === mode || pose.drag) return;
+    keepPose();
+    if (!setPoseMode(mode)) { endPose(false); QA.toast("Nothing of this layer is left on the page. Undo brings it back."); }
+  }
+  function poseDown(e) {
+    var role = "ignore", d = pose.drag;
+    if (e.pointerType === "touch") {
+      if (fingersOn && e.isPrimary) dropTouches(e.pointerId);     // the first finger down: any other the list holds has gone
+      d = pose.drag;
+      var touches = 0;
+      pointers.forEach(function (p) { if (p.type === "touch" && p.role !== "ignore") touches++; });
+      if (d && d.type !== "touch") role = "ignore";               // a hand resting while the pencil or the mouse drags
+      else if (!fingerDraws()) role = fingersOn && TOUCH.lock ? "ignore" : "pan";   // with a pencil, fingers move the paper
+      else if (!touches && !d) role = "pose";
+      else if (fingersOn && TOUCH.lock) role = "ignore";
+      else {                                                      // a second finger: what the first began is put back, and the two move the paper
+        if (d) endPoseDrag(true);
+        pointers.forEach(function (p) { if (p.type === "touch" && p.role !== "ignore") p.role = "pan"; });
+        role = "pan";
+      }
+    } else if (e.pointerType === "pen") { penSeen = true; role = d ? "ignore" : "pose"; }
+    else if (e.button === 1 || (e.button === 0 && spaceDown)) role = "pan";
+    else if (e.button === 0) role = d ? "ignore" : "pose";
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, role: role });
+    try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+    if (role === "pose") startPoseDrag(e);
+    else if (role === "pan") startGesture();
+  }
+  function startPoseDrag(e) {
+    var pt = toDoc(e), hs = poseHandles(), best = null, bd = (e.pointerType === "mouse" ? 16 : GRAB) / V.s, i, dd;
+    for (i = 0; i < hs.length; i++) {
+      dd = Math.sqrt(Math.pow(hs[i].x - pt.x, 2) + Math.pow(hs[i].y - pt.y, 2));
+      if (dd < bd) { bd = dd; best = hs[i]; }
+    }
+    var d = pose.drag = { id: e.pointerId, type: e.pointerType, h: best, p0: pt };
+    // Off by how much the touch missed the handle, so the handle does not jump to the finger.
+    d.ox = best ? pt.x - best.x : 0; d.oy = best ? pt.y - best.y : 0;
+    if (pose.mode === "warp") d.was = pose.pts.slice();
+    else d.was = { c: { x: pose.c.x, y: pose.c.y }, r: pose.r, sx: pose.sx, sy: pose.sy };
+  }
+  function movePoseDrag(e) {
+    var d = pose.drag, pt = toDoc(e), h = d.h, w = d.was, x = pt.x - d.ox, y = pt.y - d.oy, i, q, o, k;
+    if (pose.mode === "warp") {
+      // A corner takes the middles of its two sides half as far and the middle a quarter as far, so the picture
+      // stretches evenly and its sides stay straight. The middle of a side takes the middle half as far (the side
+      // bows). The middle moves alone. Not on a handle: the whole thing moves.
+      var share = h ? WARP_SHARE[h.i] : null;
+      for (i = 0; i < 9; i++) {
+        k = !h ? 1 : i === h.i ? 1 : share[i] || 0;
+        pose.pts[i * 2] = round1(w[i * 2] + (pt.x - d.p0.x) * k); pose.pts[i * 2 + 1] = round1(w[i * 2 + 1] + (pt.y - d.p0.y) * k);
+      }
+      if (!d.raf) d.raf = requestAnimationFrame(function () { d.raf = 0; if (pose && pose.drag === d) showPose(false); });
+      return;
+    }
+    var hw = pose.box[2] / 2, hh = pose.box[3] / 2;
+    if (!h) {                                                     // anywhere else: move, by whole dots
+      pose.c.x = w.c.x + Math.round(pt.x - d.p0.x); pose.c.y = w.c.y + Math.round(pt.y - d.p0.y);
+    } else if (h.kind === "turn") {
+      var deg = Math.atan2(y - pose.c.y, x - pose.c.x) * 180 / Math.PI + 90, near = Math.round(deg / 90) * 90;
+      deg = Math.abs(deg - near) < 4 ? near : Math.round(deg * 10) / 10;                      // it clicks into each quarter turn
+      pose.r = ((deg % 360) + 360) % 360;
+    } else if (h.kind === "corner") {
+      // The opposite corner stays where it is, and the shape is kept.
+      o = rot(-w.sx * h.hx * hw, -w.sy * h.hy * hh, w.r); o.x += w.c.x; o.y += w.c.y;
+      q = rot(x - o.x, y - o.y, -w.r);
+      var gx = w.sx * h.hx * hw * 2, gy = w.sy * h.hy * hh * 2;
+      k = Math.max(0.02, (q.x * gx + q.y * gy) / (gx * gx + gy * gy));
+      pose.sx = w.sx * k; pose.sy = w.sy * k;
+      q = rot(pose.sx * h.hx * hw, pose.sy * h.hy * hh, w.r);
+      pose.c.x = o.x + q.x; pose.c.y = o.y + q.y;
+    } else {
+      // A side: the opposite side stays where it is, and only that way stretches. Pulled past it, it flips.
+      o = rot(-w.sx * h.hx * hw, -w.sy * h.hy * hh, w.r); o.x += w.c.x; o.y += w.c.y;
+      q = rot(x - o.x, y - o.y, -w.r);
+      if (h.hx) { k = q.x / (h.hx * hw * 2); pose.sx = Math.abs(k) < 0.02 ? (w.sx < 0 ? -0.02 : 0.02) : k; }
+      else { k = q.y / (h.hy * hh * 2); pose.sy = Math.abs(k) < 0.02 ? (w.sy < 0 ? -0.02 : 0.02) : k; }
+      q = rot(pose.sx * h.hx * hw, pose.sy * h.hy * hh, w.r);
+      pose.c.x = o.x + q.x; pose.c.y = o.y + q.y;
+    }
+    showPose();
+  }
+  // back: put the pose back as it was when this drag began (a second finger landed, or the tablet took the touch away).
+  function endPoseDrag(back) {
+    var d = pose && pose.drag;
+    if (!d) return;
+    pose.drag = null;
+    if (d.raf) cancelAnimationFrame(d.raf);
+    if (back) {
+      if (pose.mode === "warp") pose.pts = d.was;
+      else { pose.c = d.was.c; pose.r = d.was.r; pose.sx = d.was.sx; pose.sy = d.was.sy; }
+    }
+    showPose(true);                                   // at rest a warp is shown with more dots
+  }
+  if (SHAPE) {
+    $("shapeLayer").addEventListener("click", function () { startPose("move"); });
+    $("poseMove").addEventListener("click", function () { switchPose("move"); });
+    $("poseFlipX").addEventListener("click", function () { if (pose && pose.mode === "move" && !pose.drag) { pose.r = (360 - pose.r) % 360; pose.sx = -pose.sx; showPose(); } });
+    $("poseFlipY").addEventListener("click", function () { if (pose && pose.mode === "move" && !pose.drag) { pose.r = (360 - pose.r) % 360; pose.sy = -pose.sy; showPose(); } });
+    $("poseTurn").addEventListener("click", function () { if (pose && pose.mode === "move" && !pose.drag) { pose.r = (pose.r + 90) % 360; showPose(); } });
+  }
+  if (WARP) {
+    $("warpLayer").addEventListener("click", function () { startPose("warp"); });
+    $("poseWarp").addEventListener("click", function () { switchPose("warp"); });
+  }
+  if (SHAPE || WARP) {
+    $("poseReset").addEventListener("click", function () { if (pose && !pose.drag) setPoseMode(pose.mode); });
+    $("poseCancel").addEventListener("click", function () { endPose(false); });
+    $("poseDone").addEventListener("click", function () { endPose(true); });
+  }
+
   // ---------- undo ----------
-  function undo() { if (!drawing && !RR && P.active.length) record({ k: "undo", t: now() }); }
-  function redo() { if (!drawing && !RR && P.redo.length) record({ k: "redo", t: now() }); }
+  function undo() { if (!drawing && !RR && !pose && P.active.length) record({ k: "undo", t: now() }); }
+  function redo() { if (!drawing && !RR && !pose && P.redo.length) record({ k: "redo", t: now() }); }
   $("undoBtn").addEventListener("click", undo);
   $("redoBtn").addEventListener("click", redo);
 
@@ -826,6 +1148,7 @@
       pointers.delete(id);
       if (drawing && drawing.id === id) endDraw();
       if (drop && drop.id === id) endDrop(false);
+      if (pose && pose.drag && pose.drag.id === id) endPoseDrag(false);
     });
     if (tap) tap = null;
     startGesture();
@@ -1043,6 +1366,7 @@
     if (RR) { e.preventDefault(); return; }   // a replay is playing over the paper: no drawing until "Back to drawing"
     if (A && A.show) { stopShow(); e.preventDefault(); return; }   // a tap on the paper ends "Show me"
     if (Z.pick) { if (!Z.drag) pickDown(e); e.preventDefault(); return; }   // choosing the zoom box: no drawing
+    if (pose) { poseDown(e); e.preventDefault(); return; }                  // a layer is being moved or bent: no drawing
     clearTimeout(holdTimer);
     if (dropArmed) {                                              // "Pick up" was pressed: this touch picks a colour
       if (!drop) {
@@ -1106,6 +1430,7 @@
     p.x = e.clientX; p.y = e.clientY;
     if (TAPS && e.pointerType === "touch") tapMove(e);
     if (p.role === "drop") { if (drop && drop.id === e.pointerId) moveDrop(e); return; }
+    if (p.role === "pose") { if (pose && pose.drag && pose.drag.id === e.pointerId) movePoseDrag(e); return; }
     if (p.role === "draw" && drawing && drawing.id === e.pointerId) {
       if (!drawing.far && Math.abs(e.clientX - drawing.cx) + Math.abs(e.clientY - drawing.cy) > FAR) drawing.far = true;
       moveDraw(e);
@@ -1121,6 +1446,7 @@
     var wasTap = TAPS && e.pointerType === "touch" && !cancelled && tapping(e.pointerId);
     if (tap && cancelled) tap.bad = true;
     if (p.role === "drop") { if (drop && drop.id === e.pointerId) endDrop(!cancelled); }
+    else if (p.role === "pose") { if (pose && pose.drag && pose.drag.id === e.pointerId) endPoseDrag(cancelled); }
     else if (p.role === "draw" && drawing && drawing.id === e.pointerId) { if (cancelled || wasTap) cancelDraw(); else endDraw(); }
     else if (p.role === "pan") startGesture();
     if (TAPS && e.pointerType === "touch") tapUp(e.pointerId, wasTap);
@@ -1405,6 +1731,12 @@
     var tag = (e.target.tagName || "").toLowerCase();
     if (tag === "input" && e.target.type === "text") return;
     var mod = e.ctrlKey || e.metaKey, key = e.key.toLowerCase();
+    if (pose) {                                    // a layer is being moved or bent: Esc cancels, Enter keeps
+      if (key === "escape") endPose(false);
+      else if (key === "enter" && tag !== "button") endPose(true);
+      else if (key === " ") { spaceDown = true; if (tag !== "button" && tag !== "select") e.preventDefault(); }
+      return;
+    }
     if (mod && key === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
     else if (mod && key === "y") { e.preventDefault(); redo(); }
     else if (key === "escape" && Z.pick) endPick();

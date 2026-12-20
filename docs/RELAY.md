@@ -118,3 +118,21 @@ Paste this into a fresh session. Change the numbers after "Extras" to the ones w
 Paste this into a fresh session, only when the answer is yes:
 
 > QRIOUSART, `eyes`: Yes, go live. Read `CLAUDE.md`, `STATUS.md` and `docs/ideas/eyes.md` first. Join the side line `side/eyes` onto `main` and nothing more, watch the upload, and write it into `STATUS.md`.
+
+## Run: `shape` (merge down, then move, resize, turn and flip, then warp)
+The plan: `docs/ideas/shape.md`. Mode: GO FAST (plain page parts; nothing is sent anywhere, no server change). The side line: `claude/wizardly-goldberg-ukwq7i`. Clive, 20 Dec 2026: "the merge down and move resize turn and flip a then warp as a one stop relay".
+
+ALL THE LEGS ARE DONE, IN ONE SESSION, 20 Dec 2026. NOT LIVE: it waits for Clive's "go live".
+
+| Leg | What | State |
+|---|---|---|
+| 1 | The contract (the top of `public/js/engine.js`) and the switches `merge`, `shape`, `warp` | DONE |
+| 2 | The engine: the steps, undo of each, quick open, the warp sums, the preview | DONE |
+| 3 | The studio: three buttons in Layers, the bar, the frame and its handles, the pointer rules | DONE |
+| 4 | The walk (old drawings the same to the dot, new ones the same every way, each switch off, fingers, speed) | DONE |
+| 5 | The notes, STOP for Clive's yes | DONE, waiting |
+
+### The baton for going live
+Paste this into a fresh session, only when the answer is yes:
+
+> QRIOUSART, `shape`: Yes, go live. Read `CLAUDE.md`, `STATUS.md` and `docs/ideas/shape.md` first. Join the side line `claude/wizardly-goldberg-ukwq7i` onto `main` and nothing more (if `main` has moved, join `main` into the side line first and run `node tools/build-index.js` and `bash tools/check.sh`), watch the upload, and write it into `STATUS.md`.

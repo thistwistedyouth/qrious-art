@@ -95,7 +95,10 @@
     pick: true, // the studio: pick up a colour from the picture, by the Pick up button or by holding a finger still on the paper (20 Dec 2026). Off, both are gone
     taps: true, // the studio: two fingers tapped on the paper is Undo, three is Redo (20 Dec 2026). Off, taps do nothing
     catchup: true, // the studio: kept layer pictures of an earlier moment of the same drawing are used, and only the steps since are done (20 Dec 2026). Off, pictures that are even one step behind are not used
-    standing: true // a drawing drawn again whole (the studio's long way, and every small picture made from strokes) draws only the steps left standing, not the undone ones (20 Dec 2026). Off, every step is done in turn
+    standing: true, // a drawing drawn again whole (the studio's long way, and every small picture made from strokes) draws only the steps left standing, not the undone ones (20 Dec 2026). Off, every step is done in turn
+    merge: true, // the studio: Merge down in Layers, the step "merge" (20 Dec 2026, docs/ideas/shape.md). Off, the button is gone (a drawing that has merges still draws)
+    shape: true, // the studio: Move or resize in Layers (move, resize, turn, flip), the step "shape" with m (20 Dec 2026). Off, the button is gone
+    warp: true // the studio: Warp in Layers and on the Move bar, the step "shape" with box and w (20 Dec 2026). Off, the button is gone
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 

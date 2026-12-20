@@ -63,6 +63,19 @@
     <label for="rrSpeed" class="small">Speed <select id="rrSpeed"><option value="64" selected>Fastest (64 times)</option><option value="16">16 times</option><option value="4">4 times</option><option value="1">Real speed</option></select></label>
     <button class="btn small primary" id="rrBack" type="button">Back to drawing</button>
   </div>
+  <div class="along" id="poseBar" hidden>
+    <span class="along-cap" id="poseCap"></span>
+    <span class="along-acts">
+      <button class="btn small pose-mode" id="poseMove" type="button" data-switch="shape" aria-pressed="false">Move</button>
+      <button class="btn small pose-mode" id="poseWarp" type="button" data-switch="warp" aria-pressed="false">Warp</button>
+      <button class="btn small" id="poseFlipX" type="button">Flip left-right</button>
+      <button class="btn small" id="poseFlipY" type="button">Flip up-down</button>
+      <button class="btn small" id="poseTurn" type="button">Quarter turn</button>
+      <button class="btn small" id="poseReset" type="button">Start again</button>
+      <button class="btn small" id="poseCancel" type="button">Cancel</button>
+      <button class="btn small primary" id="poseDone" type="button">Done</button>
+    </span>
+  </div>
   <div class="along" id="pickBar" hidden>
     <span class="along-cap" id="pickCap"></span>
     <span class="along-acts">
@@ -115,6 +128,7 @@
     </div>
     <div id="cursor"></div>
     <div id="dropRing" hidden></div>
+    <canvas id="poseOver" hidden></canvas>
     <div id="promptTag" hidden></div>
   </div>
 
@@ -130,6 +144,9 @@
     <div class="layer-acts">
       <button class="btn small" id="addLayer" type="button">Add a layer</button>
       <button class="btn small" id="dupLayer" type="button" data-switch="layerplus">Copy this layer</button>
+      <button class="btn small" id="mergeLayer" type="button" data-switch="merge">Merge down</button>
+      <button class="btn small" id="shapeLayer" type="button" data-switch="shape">Move or resize</button>
+      <button class="btn small" id="warpLayer" type="button" data-switch="warp">Warp</button>
       <button class="btn small" id="clearLayer" type="button">Wipe this layer</button>
       <button class="btn small danger" id="delLayer" type="button">Delete this layer</button>
     </div>

@@ -172,6 +172,16 @@ body.studio { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overf
 .drop-btn[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 #dropRing { position: absolute; left: 0; top: 0; width: 64px; height: 64px; border-radius: 50%; border: 4px solid #fff; box-shadow: 0 0 0 2px #000, 0 6px 18px rgba(0, 0, 0, .45); pointer-events: none; z-index: 6; }
 #dropRing[hidden] { display: none; }
+/* Shaping a layer (20 Dec 2026, docs/ideas/shape.md): the frame and its handles are drawn over the whole stage, and
+   while a layer is being moved or bent everything but the paper, the bar and the zoom buttons waits. */
+#poseOver { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
+#poseOver[hidden] { display: none; }
+.pose-mode[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+body.posing .stage { cursor: move; }
+body.posing #cursor { display: none !important; }
+body.posing .rail, body.posing .layers, body.posing .brush-tray, body.posing .strip > label, body.posing .strip > .blendset,
+body.posing .strip > #trailBtn, body.posing .topbar > .btn, body.posing .topbar > .title-input, body.posing #alongBar,
+body.posing #levelsBar { pointer-events: none; opacity: .4; }
 .layer-set { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
 .layer-set label { display: flex; align-items: center; gap: 6px; }
 .layer-set label[hidden] { display: none; }

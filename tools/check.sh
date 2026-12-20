@@ -471,6 +471,27 @@ grep -q '^    catchup: true' public/js/core.js \
   && ok "Opening is quicker (switches catchup, standing): older kept pictures are used and caught up, a deleted layer no longer stops quick open, and a drawing drawn again draws only the steps left standing; switched off, every step is done in turn as before." \
   || say "Quicker opening has changed (public/js/engine.js: standing, lay, adopt, QA.renderFinal; public/js/studio.js: showLevel; the switches catchup and standing). The picture must be the same to the dot whichever way a drawing is opened."
 
+# Shaping a layer (20 Dec 2026, docs/ideas/shape.md; Clive: "the merge down and move resize turn and flip a then warp
+# as a one stop relay"). Three steps added to the format, each undone like a stroke, each behind a switch; a drawing
+# with none of them is drawn exactly as before. Nothing is sent anywhere.
+grep -q '^    merge: true,' public/js/core.js && grep -q '^    shape: true,' public/js/core.js && grep -q '^    warp: true' public/js/core.js \
+  && grep -qF 'case "merge":' public/js/engine.js && grep -qF 'case "shape":' public/js/engine.js \
+  && grep -qF 'function onLayer(o) { return o.k === "s" || o.k === "clear" || o.k === "shape" || o.k === "merge"; }' public/js/engine.js \
+  && grep -qF 'else if (o.k !== "merge" || !this._unmerge(o)) this._rebuildAll();' public/js/engine.js \
+  && grep -qF 'Painting.prototype._remerge = function (layer, op, upto) {' public/js/engine.js \
+  && grep -qF 'function warpDraw(mesh, box, k, S, sw, sh, sx, sy, D, dw, dh, dx, dy) {' public/js/engine.js \
+  && grep -qF 'if (po && po.id === layer.id) {' public/js/engine.js \
+  && grep -qF 'id="mergeLayer" type="button" data-switch="merge"' public/studio.html \
+  && grep -qF 'id="shapeLayer" type="button" data-switch="shape"' public/studio.html \
+  && grep -qF 'id="warpLayer" type="button" data-switch="warp"' public/studio.html \
+  && grep -qF 'var op = { k: "merge", layer: into, from: from, t: now() };' public/js/studio.js \
+  && grep -qF 'return { k: "shape", layer: pose.id, m: m };' public/js/studio.js \
+  && grep -qF 'return { k: "shape", layer: pose.id, box: pose.wbox.slice(), w: w };' public/js/studio.js \
+  && grep -qF 'if (pose) { poseDown(e); e.preventDefault(); return; }' public/js/studio.js \
+  && grep -qF 'if (pose) endPose(true);' public/js/studio.js \
+  && ok "A layer can be shaped (switches merge, shape, warp): Merge down, Move or resize (move, resize, turn, flip) and Warp are steps in the drawing, undone like a stroke; while a layer is being shaped nothing is drawn." \
+  || say "Shaping a layer has changed (public/js/engine.js: the steps merge and shape, _unmerge, _remerge, warpDraw, pose; public/js/studio.js: the Merge down button and the pose; public/studio.html: the three buttons; the switches merge, shape, warp). A drawing must come out the same to the dot drawn whole, replayed, undone and opened quickly."
+
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both
 # kinds of replay, a jump along the bar is drawn in short turns, and the end card sits in the controls, not on the picture.
