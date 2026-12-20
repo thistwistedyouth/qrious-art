@@ -87,7 +87,13 @@
     calm: true, // My timeline stays still: the list is no longer rebuilt every 5 seconds while a copy waits, its buttons say what they are doing and never stay stuck, and a dropped device store is opened afresh (19 Dec 2026)
     editcopy: true, // My timeline: "Edit picture" opens a piece as it is, with no older version kept first, and "Edit as a new copy" opens a copy and leaves the piece alone (20 Dec 2026)
     brushes: true, // the studio: a Brushes tile with a tray of eight more brushes, the dry set (charcoal, chalk, crayon, marker) and the paint set (airbrush, dry brush, splatter, glow pen) (20 Dec 2026). Off, the tile is gone; drawings made with them still replay
-    blendset: true // the studio: the Blender and Smudge have Strength, Hardness and Keep edges on the strip, kept in each stroke as bs, bh, bk (20 Dec 2026). Off, they blend as they always did
+    blendset: true, // the studio: the Blender and Smudge have Strength, Hardness and Keep edges on the strip, kept in each stroke as bs, bh, bk (20 Dec 2026). Off, they blend as they always did
+    strength: true, // the studio: a Strength slider for every brush that lays colour, kept in each stroke as a (20 Dec 2026). Off, every stroke is laid at full strength; strokes that carry it still draw as made
+    drip: true, // the studio: the Drip brush in the Brushes tray (20 Dec 2026). Off, it is not in the tray; drawings that have it still draw
+    layerplus: true, // the studio: a layer has a Strength slider (the step fade) and "Copy this layer" (layer+ with from) (20 Dec 2026). Off, both are gone; drawings that have them still draw
+    inside: true, // the studio: "Colour inside only" for a layer, kept as locks:{id: 1} and in each stroke as in:1 (20 Dec 2026). Off, the tick box is gone and colour goes everywhere
+    pick: true, // the studio: pick up a colour from the picture, by the Pick up button or by holding a finger still on the paper (20 Dec 2026). Off, both are gone
+    taps: true // the studio: two fingers tapped on the paper is Undo, three is Redo (20 Dec 2026). Off, taps do nothing
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };
 
@@ -584,7 +590,8 @@
     airbrush: { f: 6200, q: 0.3, v: 0.07 },
     drybrush: { f: 900, q: 0.5, v: 0.1 },
     splatter: { f: 1100, q: 2.2, v: 0.06 },
-    neon: { f: 4400, q: 1.2, v: 0.04 }
+    neon: { f: 4400, q: 1.2, v: 0.04 },
+    drip: { f: 420, q: 0.6, v: 0.07 }
   };
   function ensureAudio() {
     if (ac) return true;

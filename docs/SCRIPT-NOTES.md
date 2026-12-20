@@ -149,3 +149,45 @@ Added 20 Dec 2026 (the switches `brushes` and `blendset`, the plan `docs/ideas/b
   this drawing's paper. `setTool` lights the Brushes tile and names it. The last tray brush is kept on the device
   (`qa-brush`), and so are the blend settings for each of the two tools (`qa-blendset`). `startDraw` writes `bs`,
   `bh` and, when ticked, `bk` into a blend stroke.
+
+## js/engine.js and js/studio.js: the handy tools
+Added 20 Dec 2026 (the switches `strength`, `drip`, `layerplus`, `inside`, `pick`, `taps`; the plan is
+`docs/ideas/handy.md`). The format notes are at the top of `js/engine.js`.
+
+- BRUSH STRENGTH (`a` on a colour stroke). `laidAlpha(op, T)` is the one place that reads it: the tool's own
+  strength times a hundredths. `_commit` and the live preview (`_wet`) both use it. No `a` is `T.alpha`, as before.
+- THE DRIP BRUSH (`drip`). `Stroker.stamp` lays a round dab and, by the stroke's own seeded chance, starts a drip
+  (`this.drips`: where, how wide, how long, how far it has run). `Stroker.run(d)` runs every drip d further and
+  tells the patch (`touch`) how far it reached; `Stroker.end`, called by `_commit`, runs them all to their ends.
+  The studio's tray gives the drip brush the bottom strip of its sample sheet, so drips run off the sheet.
+- A LAYER'S STRENGTH (the step `fade`). Kept in `Painting.fade`, exactly as `vis` is kept in `Painting.vis`: set by
+  `apply`, carried through `_rebuildAll` and `adopt`, saved and put back by the Player's kept places, kept by
+  `js/slim.js`. It is not in the undo list. `_lay` and `drawInk` show the layer through `globalAlpha`; the layer's
+  own picture never changes. `Painting.strength(id)` answers 0 to 100.
+- COPYING A LAYER (`layer+` with `from`). `_addLayer(id, src)` puts the new layer just above `src`, copies its
+  picture, and keeps that first picture among the undo pictures as `{id, n: 0}` (`_keepBase`). `_rebuildLayer`
+  starts from it. If it has been let go (there are only six undo pictures in all, shared), `_born` finds the step
+  that made the layer and `_derive` draws the first picture again from the steps: the source's own first picture
+  if it was a copy too, then every stroke and wipe of the source up to that moment, onto the layer being rebuilt
+  (`_stroke(op, layer)` draws a stroke onto any layer). `adopt` (quick open) puts a copy just above its source
+  and takes back an `n: 0` picture only for a layer that is a copy.
+- COLOUR INSIDE ONLY (`in:1` on a colour stroke). In `_commit`: an ordinary brush is laid `source-atop`, which is
+  only where the layer has paint and as much as it has. Watercolour (`multiply`) cannot be both in one step, so
+  the layer with the stroke laid the usual way is made up on `P.tmp` and that is laid `source-atop`. The live
+  preview (`_wet`) makes watercolour up another way (the stroke cut to the layer, then the layer laid over it
+  with `multiply`): do not use `destination-in` with the layer on a sheet that already holds the layer, it dims
+  thin paint everywhere and the patch painter then disagrees with the whole-page one.
+- THE STUDIO (`js/studio.js`). Strength for each brush is kept on the device (`qa-strength`) and written by
+  `startDraw`. The lock is `doc.locks`, read by `lockedIn`; `startDraw` writes `in:1`, and refuses with words on
+  a layer with nothing on it (`layerHasPaint`). The layer's Strength slider changes `P.fade` as it moves and
+  records one `fade` step on `change`. "Copy this layer" records `layer+` with `from`, then a `fade` for the copy
+  if the source had one, and copies the name and the lock.
+- PICK UP A COLOUR. `armHold` starts a timer when a finger or the mouse begins a line (never a pencil), or when one
+  finger alone begins to move the paper; if the pointer has not moved `HOLD_FAR` by `HOLD_MS`, the line is
+  cancelled and the pointer's role becomes "drop". `colourAt` reads one dot of the paper canvas (`showNow` first,
+  so the cancelled dot is not on it). The "Pick up" button arms the next touch instead (`dropArmed`). Nothing is
+  written into the drawing.
+- FINGER TAPS. `tapDown`, `tapMove`, `tapUp` keep their own small list of the touches that are down, apart from
+  the list the drawing code keeps, so they work whatever fingers are set to do. `release` cancels (not ends) a
+  line a finger drew while a tap was still possible, and `tapUp` puts the view back before it calls `undo` or
+  `redo`. A pencil coming down, a finger landing late, moving or staying too long makes it not a tap.

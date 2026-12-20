@@ -74,3 +74,23 @@ ALL THE LEGS ARE DONE AND IT IS LIVE (20 Dec 2026, Clive: "Yes go live", save `a
 Paste this into a fresh session, only when the answer is yes:
 
 > QRIOUSART, `brushes`: Yes, go live. Read `CLAUDE.md`, `STATUS.md` and `docs/ideas/brushes.md` first. Join the side line `claude/wizardly-goldberg-ukwq7i` onto `main` and nothing more, watch the upload, and write it into `STATUS.md`.
+
+
+## Run: `handy` (six handy tools for the studio)
+The plan: `docs/ideas/handy.md`. Mode: GO FAST (plain page parts; nothing is sent anywhere, no server change). The side line: `claude/wizardly-goldberg-ukwq7i`. Clive, 20 Dec 2026: "Run the handy tools relay please."
+
+ALL THE LEGS ARE BUILT ON THE SIDE LINE (20 Dec 2026). NOT LIVE: it waits for Clive's "go live".
+
+| Leg | What | State |
+|---|---|---|
+| 0 | Catch up | DONE 20 Dec 2026: the side line was level with `main` at `fa5b902` |
+| 1 | The contract: `a`, `in`, the tool `drip`, the step `fade`, `from` on `layer+`, `locks`, and the switches `strength`, `drip`, `layerplus`, `inside`, `pick`, `taps` | DONE 20 Dec 2026 |
+| 2 | The engine: brush strength, the drip brush | DONE 20 Dec 2026 |
+| 3 | The engine: a layer's strength, copying a layer, colour inside only | DONE 20 Dec 2026 |
+| 4 | The studio: the sliders, the layer controls, Pick up and its ring, the finger taps | DONE 20 Dec 2026 |
+| 5 | The walk, the notes, STOP for Clive's yes | DONE 20 Dec 2026. What was tried is in `STATUS.md` |
+
+### The baton for going live
+Paste this into a fresh session, only when the answer is yes:
+
+> QRIOUSART, `handy`: Yes, go live. Read `CLAUDE.md`, `STATUS.md` and `docs/ideas/handy.md` first. Join the side line `claude/wizardly-goldberg-ukwq7i` onto `main` and nothing more, watch the upload, and write it into `STATUS.md`.

@@ -24,7 +24,7 @@
       if (!op || typeof op !== "object") continue;
       if (op.k === "undo") { if (act.length) redo.push(act.pop()); }
       else if (op.k === "redo") { if (redo.length) act.push(redo.pop()); }
-      else if (op.k === "vis") keep[i] = true;
+      else if (op.k === "vis" || op.k === "fade") keep[i] = true;
       else { act.push(i); redo.length = 0; }
     }
     act.forEach(function (j) { keep[j] = true; });

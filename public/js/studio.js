@@ -328,6 +328,7 @@
     $("redoBtn").disabled = !P.redo.length;
     $("delLayer").disabled = P.layers.length <= 1;
     $("addLayer").disabled = P.layers.length >= 6;
+    if (LAYERPLUS) $("dupLayer").disabled = P.layers.length >= 6;
     var zb = $("zoomInto");
     zb.textContent = doc.deeper ? "Move the zoom box" : "Zoom into";
     zb.disabled = Z.pick || (!doc.deeper && chain.length >= QA.MAX_LEVELS);
@@ -649,8 +650,13 @@
         box.addEventListener("blur", settle);
         kids = [box];
       } else {
+        // After the name, in a few letters: how strongly the layer is shown, and "inside" for colour inside only.
+        var tag = [];
+        if (LAYERPLUS && P.strength(l.id) < 100) tag.push(P.strength(l.id) + "%");
+        if (lockedIn(l.id)) tag.push("inside");
         kids = [QA.el("button", { class: "lname", type: "button", text: name, "aria-pressed": l.id === S.layer ? "true" : "false",
           onclick: function () { S.layer = l.id; buildLayers(); } })];
+        if (tag.length) kids.push(QA.el("span", { class: "ltag", text: tag.join(" \u00b7 ") }));
         if (namesOn) kids.push(QA.el("button", { class: "eye", type: "button", text: "Name", "aria-label": "Give " + name + " a name",
           onclick: function () { naming = l.id; buildLayers(); } }));
         kids.push(QA.el("button", { class: "eye", type: "button", text: shown ? "Shown" : "Hidden", "aria-label": name + (shown ? " is shown. Hide it." : " is hidden. Show it."),
@@ -661,6 +667,69 @@
     // Straight away, inside the tap itself: a tablet only brings its keyboard up that way.
     var eb = list.querySelector(".lname-edit");
     if (eb) { try { eb.focus(); eb.select(); } catch (e) {} }
+    // The settings of the layer chosen, under the list.
+    if (LAYERPLUS && !fading) { $("layerFade").value = P.strength(S.layer); $("layerFadeOut").textContent = P.strength(S.layer); }
+    if (INSIDE) $("layerLock").checked = lockedIn(S.layer);
+  }
+  // ---------- more for a layer (20 Dec 2026, the switches `layerplus` and `inside`; docs/ideas/handy.md) ----------
+  // Strength: how strongly the whole layer is shown, kept in the drawing as the step {k:"fade", id, a}. While
+  // the slider is dragged the paper follows it; the step is written once, when it is let go.
+  // Copy this layer: the step {k:"layer+", id, from}. The copy takes the name (with "copy"), the strength and
+  // the lock of the layer it was made from.
+  // Colour inside only: doc.locks:{layer id: 1}. While it is on, each stroke of colour on that layer carries
+  // in:1 and is laid only where the layer already has paint. The rubber and the blend tools are not changed.
+  var LAYERPLUS = QA.isOn("layerplus"), INSIDE = QA.isOn("inside"), fading = 0;
+  function lockedIn(id) { return !!(INSIDE && doc.locks && doc.locks[id]); }
+  function setLock(id, on) {
+    if (on) { if (!doc.locks || typeof doc.locks !== "object") doc.locks = {}; doc.locks[id] = 1; }
+    else if (doc.locks) { delete doc.locks[id]; if (!Object.keys(doc.locks).length) delete doc.locks; }
+    doc.updated = root.updated = Date.now();
+    scheduleSave();
+  }
+  // Has this layer anything on it? (A stroke of its own, or it began as a copy, and it has not been wiped since.)
+  function layerHasPaint(id) {
+    var has = false;
+    P.active.forEach(function (o) {
+      if ((o.k === "s" && o.layer === id && !QA.TOOLS[o.tool].direct) || (o.k === "layer+" && o.id === id && typeof o.from === "number")) has = true;
+      else if (o.k === "clear" && o.layer === id) has = false;
+    });
+    return has;
+  }
+  if (LAYERPLUS) {
+    $("layerFade").addEventListener("input", function (e) {
+      if (!doc || RR || opening || drawing) return;
+      var v = Number(e.target.value);
+      if (!fading) fading = { id: S.layer, was: P.strength(S.layer) };
+      $("layerFadeOut").textContent = v;
+      P.fade[fading.id] = v; dirty = true;             // shown at once; written as a step when the slider is let go
+    });
+    $("layerFade").addEventListener("change", function (e) {
+      var f = fading, v = Number(e.target.value);
+      fading = 0;
+      if (!doc || RR || opening) return;
+      if (!f) f = { id: S.layer, was: P.strength(S.layer) };
+      if (!P.layer(f.id)) return;
+      P.fade[f.id] = f.was;
+      if (v !== f.was) record({ k: "fade", id: f.id, a: v, t: now() }); else { dirty = true; buildLayers(); }
+    });
+    $("dupLayer").addEventListener("click", function () {
+      if (P.layers.length >= 6 || drawing || RR || opening) return;
+      var from = S.layer, id = doc.nextLayer++, name = layerName(from), a = P.strength(from), lock = lockedIn(from);
+      record({ k: "layer+", id: id, from: from, t: now() });
+      if (a < 100) record({ k: "fade", id: id, a: a, t: now() });
+      if (namesOn) { if (!doc.names || typeof doc.names !== "object") doc.names = {}; doc.names[id] = (name.slice(0, NAME_MAX - 5) + " copy"); }
+      if (lock) setLock(id, true);
+      S.layer = id; buildLayers();
+      QA.toast("Layer copied. The copy sits just above it. Undo takes it away.");
+    });
+  }
+  if (INSIDE) {
+    $("layerLock").addEventListener("change", function (e) {
+      if (!doc) return;
+      setLock(S.layer, e.target.checked);
+      buildLayers();
+      if (e.target.checked && !layerHasPaint(S.layer)) QA.toast("Colour inside only is on. This layer has nothing on it yet, so nothing can be coloured until it is switched off.");
+    });
   }
   $("addLayer").addEventListener("click", function () {
     if (P.layers.length >= 6) return;
@@ -721,8 +790,98 @@
     gone.forEach(function (id) {
       pointers.delete(id);
       if (drawing && drawing.id === id) endDraw();
+      if (drop && drop.id === id) endDrop(false);
     });
+    if (tap) tap = null;
     startGesture();
+  }
+
+  // ---------- pick up a colour from the picture (20 Dec 2026, the switch `pick`; docs/ideas/handy.md) ----------
+  // Two ways. The "Pick up" button under the colours: the next touch on the paper picks. Or hold still: a
+  // finger (or the mouse) that starts a line and has not moved after HOLD_MS becomes the picker, and the dot
+  // it began is thrown away. A ring above the finger shows the colour under it; lifting chooses that colour.
+  // Nothing is drawn and nothing is written into the drawing. A pencil never picks by holding (it may rest
+  // on the page), and a second finger landing ends a pick that began by holding.
+  var PICK = QA.isOn("pick"), HOLD_MS = 550, HOLD_FAR = 8, drop = null, dropArmed = false, holdTimer = 0;
+  function showNow() { if (dirty && P) { if (dirty === 1) P.paint(vctx); else P.render(vctx); dirty = false; } }
+  function colourAt(e) {
+    var pt = toDoc(e), x = Math.floor(pt.x), y = Math.floor(pt.y);
+    if (!(x >= 0 && y >= 0 && x < doc.w && y < doc.h)) return "";
+    var d;
+    try { d = vctx.getImageData(x, y, 1, 1).data; } catch (err) { return ""; }
+    return "#" + [d[0], d[1], d[2]].map(function (v) { return (v < 16 ? "0" : "") + v.toString(16); }).join("");
+  }
+  function moveDrop(e) {
+    var r = stage.getBoundingClientRect(), ring = $("dropRing"), c = colourAt(e);
+    drop.c = c;
+    ring.style.background = c || "transparent";
+    ring.style.transform = "translate(" + (e.clientX - r.left - 32) + "px," + Math.max(4, e.clientY - r.top - 104) + "px)";
+  }
+  function startDrop(e, id) {
+    clearTimeout(holdTimer);
+    showNow();                                    // the paper as it really is, without the dot just thrown away
+    drop = { id: id, c: "" };
+    $("dropRing").hidden = false; cursor.style.display = "none";
+    moveDrop(e);
+  }
+  function endDrop(take) {
+    var c = drop && drop.c;
+    drop = null; $("dropRing").hidden = true;
+    if (dropArmed) { dropArmed = false; $("dropBtn").setAttribute("aria-pressed", "false"); }
+    if (take && c) { setColour(c); QA.toast("Colour picked up."); }
+  }
+  // After HOLD_MS: is that pointer still down, in the same place, and the only one at work? Then it picks.
+  function armHold(id) {
+    clearTimeout(holdTimer);
+    if (!PICK) return;
+    holdTimer = setTimeout(function () {
+      var p = pointers.get(id), others = 0;
+      if (!p || p.moved || drop || RR || opening) return;
+      pointers.forEach(function (q, k) { if (k !== id && q.role !== "ignore") others++; });
+      if (others) return;
+      if (p.role === "draw" && drawing && drawing.id === id) cancelDraw();
+      else if (p.role === "pan") gesture = null;
+      else return;
+      p.role = "drop";
+      startDrop({ clientX: p.x, clientY: p.y }, id);
+    }, HOLD_MS);
+  }
+  if (PICK) {
+    $("dropBtn").addEventListener("click", function () {
+      if (drop) return;
+      dropArmed = !dropArmed;
+      $("dropBtn").setAttribute("aria-pressed", dropArmed ? "true" : "false");
+      if (dropArmed) QA.toast("Touch the picture where the colour you want is.");
+    });
+  }
+
+  // ---------- two fingers tapped: Undo. Three: Redo (20 Dec 2026, the switch `taps`) ----------
+  // A tap is two or three fingers that land together (within PINCH_MS of the first), stay where they landed
+  // (TAP_FAR) and are all up again within TAP_MS. Anything a finger began meanwhile is thrown away, and the
+  // paper is put back exactly where it was. A pencil touching the page during it means it was not a tap.
+  var TAPS = QA.isOn("taps"), TAP_MS = 400, TAP_FAR = 12, tap = null;
+  function tapDown(e) {
+    var t = performance.now();
+    if (!tap || !tap.down.size || e.isPrimary) tap = { t0: t, down: new Map(), n: 0, bad: !!(drawing && drawing.pen) || !!drop, V: { s: V.s, x: V.x, y: V.y } };
+    else if (t - tap.t0 > PINCH_MS) tap.bad = true;
+    tap.down.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (++tap.n > 3) tap.bad = true;
+  }
+  function tapMove(e) {
+    var q = tap && !tap.bad && tap.down.get(e.pointerId);
+    if (q && Math.abs(e.clientX - q.x) + Math.abs(e.clientY - q.y) > TAP_FAR) tap.bad = true;
+  }
+  // Is the finger that is lifting part of what may still be a tap?
+  function tapping(id) { return !!(tap && !tap.bad && tap.n >= 2 && tap.down.has(id) && performance.now() - tap.t0 < TAP_MS); }
+  function tapUp(id, was) {
+    if (!tap || !tap.down.delete(id) || tap.down.size) return;
+    var T = tap; tap = null;
+    if (!was || drawing || RR || opening) return;
+    V.s = T.V.s; V.x = T.V.x; V.y = T.V.y; applyView();
+    var b = $(T.n === 2 ? "undoBtn" : "redoBtn");
+    if (b.disabled) return;
+    if (T.n === 2) undo(); else redo();
+    b.classList.add("flash"); setTimeout(function () { b.classList.remove("flash"); }, 380);
   }
 
   function tiltOf(e) {
@@ -756,6 +915,14 @@
     }
     // Blending with settings (the switch `blendset`): how strong, how crisp the rim, and whether edges are kept.
     if (BLENDSET && BSET[tool]) { op.bs = BSET[tool].s; op.bh = BSET[tool].h; if (BSET[tool].k) op.bk = 1; }
+    // The handy tools (20 Dec 2026): how strongly the colour is laid, and colour inside only for a locked layer.
+    if (!QA.TOOLS[tool].direct) {
+      if (STRENGTH && strengthOf(tool) < 100) op.a = strengthOf(tool);
+      if (lockedIn(S.layer)) {
+        if (!layerHasPaint(S.layer)) { QA.toast("Colour inside only is on for this layer, and it has nothing on it yet. Switch it off (Layers) to draw here."); return false; }
+        op.in = 1;
+      }
+    }
     if (!P.beginStroke(op)) return false;
     var pen = e.pointerType === "pen";
     drawing = { id: e.pointerId, op: op, pen: pen, type: e.pointerType, sx: pt.x, sy: pt.y, rx: pt.x, ry: pt.y, lx: pt.x, ly: pt.y, lt: e.timeStamp || performance.now(), vp: 0.6, lp: 0.6 };
@@ -841,6 +1008,22 @@
     if (RR) { e.preventDefault(); return; }   // a replay is playing over the paper: no drawing until "Back to drawing"
     if (A && A.show) { stopShow(); e.preventDefault(); return; }   // a tap on the paper ends "Show me"
     if (Z.pick) { if (!Z.drag) pickDown(e); e.preventDefault(); return; }   // choosing the zoom box: no drawing
+    clearTimeout(holdTimer);
+    if (dropArmed) {                                              // "Pick up" was pressed: this touch picks a colour
+      if (!drop) {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, role: "drop" });
+        try { stage.setPointerCapture(e.pointerId); } catch (err) {}
+        startDrop(e, e.pointerId);
+      }
+      e.preventDefault(); return;
+    }
+    if (drop) {                                                   // a pick that began by holding: another touch ends it
+      var dp = pointers.get(drop.id);
+      if (dp) dp.role = "ignore";
+      endDrop(false);
+    }
+    if (TAPS && e.pointerType === "touch") tapDown(e);
+    else if (tap && e.pointerType === "pen") tap.bad = true;
     var role = "ignore";
     if (e.pointerType === "pen") { penSeen = true; role = drawing ? "ignore" : "draw"; }
     else if (e.pointerType === "touch") {
@@ -872,8 +1055,8 @@
     }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, role: role });
     try { stage.setPointerCapture(e.pointerId); } catch (err) {}
-    if (role === "draw") { if (!startDraw(e)) pointers.get(e.pointerId).role = "ignore"; }
-    else if (role === "pan") startGesture();
+    if (role === "draw") { if (!startDraw(e)) pointers.get(e.pointerId).role = "ignore"; else if (e.pointerType !== "pen") armHold(e.pointerId); }
+    else if (role === "pan") { startGesture(); if (e.pointerType === "touch") armHold(e.pointerId); }
     e.preventDefault();
   });
   stage.addEventListener("pointermove", function (e) {
@@ -881,7 +1064,13 @@
     if (Z.drag) { if (Z.drag.id === e.pointerId) pickMove(e); return; }
     if (e.pointerType !== "touch") showCursor(e);
     if (!p) return;
+    if (!p.moved) {
+      if (p.x0 === undefined) { p.x0 = p.x; p.y0 = p.y; }
+      if (Math.abs(e.clientX - p.x0) + Math.abs(e.clientY - p.y0) > HOLD_FAR) p.moved = true;
+    }
     p.x = e.clientX; p.y = e.clientY;
+    if (TAPS && e.pointerType === "touch") tapMove(e);
+    if (p.role === "drop") { if (drop && drop.id === e.pointerId) moveDrop(e); return; }
     if (p.role === "draw" && drawing && drawing.id === e.pointerId) {
       if (!drawing.far && Math.abs(e.clientX - drawing.cx) + Math.abs(e.clientY - drawing.cy) > FAR) drawing.far = true;
       moveDraw(e);
@@ -893,8 +1082,13 @@
     var p = pointers.get(e.pointerId);
     if (!p) return;
     pointers.delete(e.pointerId);
-    if (p.role === "draw" && drawing && drawing.id === e.pointerId) { if (cancelled) cancelDraw(); else endDraw(); }
+    // Two or three fingers tapped (the switch `taps`): what a finger drew meanwhile is thrown away.
+    var wasTap = TAPS && e.pointerType === "touch" && !cancelled && tapping(e.pointerId);
+    if (tap && cancelled) tap.bad = true;
+    if (p.role === "drop") { if (drop && drop.id === e.pointerId) endDrop(!cancelled); }
+    else if (p.role === "draw" && drawing && drawing.id === e.pointerId) { if (cancelled || wasTap) cancelDraw(); else endDraw(); }
     else if (p.role === "pan") startGesture();
+    if (TAPS && e.pointerType === "touch") tapUp(e.pointerId, wasTap);
   }
   stage.addEventListener("pointerup", function (e) { release(e, false); });
   stage.addEventListener("pointercancel", function (e) { release(e, true); });
@@ -944,31 +1138,36 @@
       $("brushName").textContent = trayBrush ? QA.TOOLS[trayBrush].name : "Brushes";
     }
     if (BLENDSET) showBlendSet(tool);
+    if (STRENGTH) showStrength(tool);
   }
 
   // ---------- the Brushes tray (the switch `brushes`, 20 Dec 2026): the dry set and the paint set ----------
   var BRUSHES = QA.isOn("brushes"), TRAY_SETS = [["dry", "Dry"], ["paint", "Paint"]];
-  var TRAY_SIZE = { charcoal: 26, chalk: 26, crayon: 16, marker: 22, airbrush: 50, drybrush: 40, splatter: 56, neon: 11 };
+  var TRAY_SIZE = { charcoal: 26, chalk: 26, crayon: 16, marker: 22, airbrush: 50, drybrush: 40, splatter: 56, neon: 11, drip: 13 };
+  var DRIP = QA.isOn("drip");   // the drip brush (20 Dec 2026): off, it is not in the tray (a drawing that has it still draws)
   var trayBrush = "";
   try { trayBrush = localStorage.getItem(QA.bookKey("qa-brush")) || ""; } catch (e) {}
-  if (!QA.TOOLS[trayBrush] || !QA.TOOLS[trayBrush].set) trayBrush = "";
+  if (!QA.TOOLS[trayBrush] || !QA.TOOLS[trayBrush].set || (trayBrush === "drip" && !DRIP)) trayBrush = "";
   function trayTools() {
     var out = [];
-    TRAY_SETS.forEach(function (s) { Object.keys(QA.TOOLS).forEach(function (k) { if (QA.TOOLS[k].set === s[0]) out.push(k); }); });
+    TRAY_SETS.forEach(function (s) { Object.keys(QA.TOOLS).forEach(function (k) { if (QA.TOOLS[k].set === s[0] && (k !== "drip" || DRIP)) out.push(k); }); });
     return out;
   }
   // A little line drawn with each brush, in the colour chosen, on this drawing's paper: one small sheet, cut into strips.
   function traySamples(tools) {
     var W = 372, H = 92, d = QA.newDoc("square", doc ? doc.paper : "white", "", ""), out = {};
     d.w = W; d.h = H * tools.length;
-    tools.forEach(function (tool, n) {
-      var p = [], i, y0 = n * H + H / 2;
+    // The drip brush has the bottom strip of the sheet, so its drips run off the sheet and not into another's strip.
+    var rows = tools.filter(function (t) { return t !== "drip"; });
+    if (rows.length < tools.length) rows.push("drip");
+    rows.forEach(function (tool, n) {
+      var p = [], i, y0 = n * H + (tool === "drip" ? 26 : H / 2);
       for (i = 0; i <= 40; i++) p.push(Math.round((34 + i * 7.6) * 10), Math.round((y0 + Math.sin(i / 6.4) * 16) * 10), Math.round(70 + 150 * Math.sin(Math.PI * i / 40)), 8, 0);
       d.log.push({ k: "s", tool: tool, color: S.color, size: TRAY_SIZE[tool] || QA.TOOLS[tool].def, layer: 1, mirror: 0, seed: 7 + n, t: n, p: p });
     });
     var Pt = QA.renderFinal(d), all = document.createElement("canvas");
     all.width = d.w; all.height = d.h; Pt.render(all.getContext("2d")); Pt.free();
-    tools.forEach(function (tool, n) {
+    rows.forEach(function (tool, n) {
       var c = document.createElement("canvas"); c.width = W; c.height = H;
       c.getContext("2d").drawImage(all, 0, n * H, W, H, 0, 0, W, H);
       out[tool] = c;
@@ -1038,6 +1237,32 @@
     $("bStrength").addEventListener("input", function (e) { if (BSET[S.tool]) { BSET[S.tool].s = Number(e.target.value); $("bStrengthOut").textContent = e.target.value; blendKeep(); } });
     $("bHard").addEventListener("input", function (e) { if (BSET[S.tool]) { BSET[S.tool].h = Number(e.target.value); $("bHardOut").textContent = e.target.value; blendKeep(); } });
     $("bKeep").addEventListener("change", function (e) { if (BSET[S.tool]) { BSET[S.tool].k = e.target.checked ? 1 : 0; blendKeep(); } });
+  }
+
+  // ---------- how strongly a brush lays its colour (the switch `strength`, 20 Dec 2026) ----------
+  // One number for each brush, 5 to 100, kept on the device. Under 100 it goes into the stroke as "a". The
+  // rubber has none, and the blend tools have their own Strength (above).
+  var STRENGTH = QA.isOn("strength"), STR = {};
+  (function () {
+    try {
+      var m = JSON.parse(localStorage.getItem(QA.bookKey("qa-strength"))) || {};
+      Object.keys(m).forEach(function (t) { if (QA.TOOLS[t] && !QA.TOOLS[t].direct && m[t] >= 5 && m[t] < 100) STR[t] = Math.round(m[t]); });
+    } catch (e) {}
+  })();
+  function strengthOf(tool) { return STR[tool] >= 5 && STR[tool] < 100 ? STR[tool] : 100; }
+  function showStrength(tool) {
+    var on = !QA.TOOLS[tool].direct;
+    $("strengthSet").hidden = !on;
+    if (on) { $("strength").value = strengthOf(tool); $("strengthOut").textContent = strengthOf(tool); }
+  }
+  if (STRENGTH) {
+    $("strength").addEventListener("input", function (e) {
+      if (QA.TOOLS[S.tool].direct) return;
+      var v = Number(e.target.value);
+      if (v >= 100) delete STR[S.tool]; else STR[S.tool] = Math.max(5, Math.round(v));
+      $("strengthOut").textContent = strengthOf(S.tool);
+      try { localStorage.setItem(QA.bookKey("qa-strength"), JSON.stringify(STR)); } catch (err) {}
+    });
   }
 
   // ---------- the doodle trail: which doodles it leaves ----------

@@ -101,6 +101,7 @@
     </button>
     <hr>
     <div class="rail-label">Colour</div>
+    <button class="btn small drop-btn" id="dropBtn" type="button" data-switch="pick" aria-pressed="false" aria-label="Pick up a colour from the picture">Pick up</button>
     <div class="swatches" id="swatches"></div>
     <input class="custom-colour" id="customColour" type="color" value="#2b2b33" aria-label="Pick any colour">
   </div>
@@ -113,6 +114,7 @@
       <canvas id="guides"></canvas>
     </div>
     <div id="cursor"></div>
+    <div id="dropRing" hidden></div>
     <div id="promptTag" hidden></div>
   </div>
 
@@ -121,8 +123,13 @@
   <aside class="layers" id="layersPanel" hidden aria-label="Layers">
     <h2>Layers</h2>
     <div id="layerList"></div>
+    <div class="layer-set">
+      <label for="layerFade" data-switch="layerplus">Strength <input id="layerFade" type="range" min="5" max="100" value="100"><output id="layerFadeOut" for="layerFade">100</output></label>
+      <label for="layerLock" data-switch="inside"><input id="layerLock" type="checkbox"> Colour inside only</label>
+    </div>
     <div class="layer-acts">
       <button class="btn small" id="addLayer" type="button">Add a layer</button>
+      <button class="btn small" id="dupLayer" type="button" data-switch="layerplus">Copy this layer</button>
       <button class="btn small" id="clearLayer" type="button">Wipe this layer</button>
       <button class="btn small danger" id="delLayer" type="button">Delete this layer</button>
     </div>
@@ -156,6 +163,7 @@
 
 <footer class="strip">
   <label for="size">Size <input id="size" type="range" min="1" max="40" value="4"><output id="sizeOut" for="size">4</output></label>
+  <label for="strength" id="strengthSet" data-switch="strength">Strength <input id="strength" type="range" min="5" max="100" value="100"><output id="strengthOut" for="strength">100</output></label>
   <label for="steady">Steady hand <input id="steady" type="range" min="0" max="100" value="20"><output id="steadyOut" for="steady">20</output></label>
   <label for="mirror"><input id="mirror" type="checkbox"> Mirror</label>
   <label for="guide">Guide

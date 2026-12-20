@@ -426,6 +426,35 @@ grep -q '^    brushes: true' public/js/core.js \
   && ok "The studio has the Brushes tray (eight brushes, switch brushes) and Strength, Hardness and Keep edges for the blend tools (switch blendset); a blend stroke with no settings is rubbed as it always was." \
   || say "The brushes or the blend settings have changed (public/js/engine.js: QA.TOOLS, Stroker.rub and stamp; public/js/studio.js; public/studio.html; the switches brushes and blendset). An old blend stroke must still be rubbed exactly as before."
 
+# The handy tools (20 Dec 2026, Clive: "Run the handy tools relay please"; switches strength, drip, layerplus,
+# inside, pick, taps; docs/ideas/handy.md). The engine knows the new things whatever the switches say, so a drawing
+# that has them always replays. A stroke with no "a" is laid at the tool's own strength and one with no "in" goes
+# everywhere, as always. A copied layer's first picture can always be made again from the steps. Picking a colour
+# and the finger taps write nothing into a drawing but an ordinary undo or redo.
+grep -q '^    strength: true' public/js/core.js \
+  && grep -q '^    drip: true' public/js/core.js \
+  && grep -q '^    layerplus: true' public/js/core.js \
+  && grep -q '^    inside: true' public/js/core.js \
+  && grep -q '^    pick: true' public/js/core.js \
+  && grep -q '^    taps: true' public/js/core.js \
+  && grep -qF 'function laidAlpha(op, T) { return typeof op.a === "number" && op.a >= 1 && op.a < 100 ? T.alpha * op.a / 100 : T.alpha; }' public/js/engine.js \
+  && grep -qE '^    drip: \{ name: "Drip", ' public/js/engine.js \
+  && grep -qF 'x.globalAlpha = al; x.globalCompositeOperation = inside ? "source-atop" : T.blend;' public/js/engine.js \
+  && grep -qF 'if (!this.layer(op.id)) this._addLayer(op.id, typeof op.from === "number" ? this.layer(op.from) : null);' public/js/engine.js \
+  && grep -qF 'if (born && born.from && this._derive(layer, born.from, born.at)) this._keepBase(layer);' public/js/engine.js \
+  && [ "$(grep -c 'this.fade\[op.id\] = Number(op.a);' public/js/engine.js)" = "1" ] \
+  && grep -qF 'else if (op.k === "fade") fade[op.id] = Number(op.a);' public/js/engine.js \
+  && grep -qF 'else if (op.k === "vis" || op.k === "fade") keep[i] = true;' public/js/slim.js \
+  && grep -qF 'if (STRENGTH && strengthOf(tool) < 100) op.a = strengthOf(tool);' public/js/studio.js \
+  && grep -qF 'if (take && c) { setColour(c); QA.toast("Colour picked up."); }' public/js/studio.js \
+  && grep -qF 'if (T.n === 2) undo(); else redo();' public/js/studio.js \
+  && grep -qF 'id="strengthSet" data-switch="strength"' public/studio.html \
+  && grep -qF 'id="dupLayer" type="button" data-switch="layerplus"' public/studio.html \
+  && grep -qF 'for="layerLock" data-switch="inside"' public/studio.html \
+  && grep -qF 'id="dropBtn" type="button" data-switch="pick"' public/studio.html \
+  && ok "The studio has the handy tools (brush Strength, the Drip brush, a layer's Strength and Copy, Colour inside only, Pick up, finger taps for Undo and Redo), each behind its switch; strokes and steps without them are done as they always were." \
+  || say "The handy tools have changed (public/js/engine.js: laidAlpha, _commit, _addLayer, _derive, the step fade; public/js/studio.js; public/studio.html; public/js/slim.js; the switches strength, drip, layerplus, inside, pick, taps). A stroke with no a and no in must still be laid exactly as before."
+
 # Smooth controls on a replay (16 Dec 2026, Clive: "The speed and play sliders are also fairly unresponsive on playback
 # of a picture"; "could it just cover the bottom play controls?"). A frame of a replay draws against a deadline, both
 # kinds of replay, a jump along the bar is drawn in short turns, and the end card sits in the controls, not on the picture.

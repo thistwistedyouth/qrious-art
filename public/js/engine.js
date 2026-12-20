@@ -3,6 +3,7 @@
  * A drawing is a list of steps (the "log"). Nothing is saved as pixels.
  * Stroke step:  {k:"s", tool, color, size, layer, mirror, seed, t, p:[x*10, y*10, pressure 0-255, ms since last point, tilt 0-90, ...]}
  * Other steps:  {k:"undo"} {k:"redo"} {k:"layer+", id} {k:"layer-", id} {k:"clear", layer} {k:"vis", id, on}   (all carry t)
+ *               and, since 20 Dec 2026, {k:"fade", id, a} and {k:"layer+", id, from} (the handy tools, below)
  * Added 7 Dec 2026, the doodle trail: a stroke with tool "trail" also carries d:[doodle ids], and the drawing
  *   carries stamps:{id:{lines:[{w, p:[x,y,...]}]}}, each doodle drawn in a square 1000 across. The doodles a
  *   drawing uses travel inside it, so it replays anywhere. A drawing with no trail strokes has no "stamps".
@@ -42,6 +43,20 @@
  *   is rubbed with the strength worked into the dab, which keeps colours true however much a place is rubbed.
  *   A stroke with none of the three is rubbed exactly as it always was: strength from pressure alone, the one
  *   soft dab, the same sums.
+ * Added 20 Dec 2026, the handy tools (docs/ideas/handy.md). Each is an addition: a drawing with none of them
+ *   is drawn exactly as before, and a copy of the site from before this simply leaves them out.
+ *   - A stroke that lays colour may carry a (1 to 99): how strongly it is laid, in hundredths of the tool's
+ *     own strength. No "a" (or 100) is full strength, as it always was.
+ *   - One more tool a stroke may name, "drip": a wet round line that lets drips run straight down the page.
+ *   - {k:"fade", id, a}: layer "id" is shown at a hundredths of its strength (0 to 100) from now on. Like
+ *     "vis" it is how a layer is shown, not paint: it is not undone by Undo, and the layer's own picture
+ *     does not change. No "fade" step means full strength.
+ *   - {k:"layer+", id, from}: the new layer starts as a copy of layer "from" as it is at that moment, and
+ *     sits just above it. If there is no layer "from" then, it is a plain new layer on top. Undo takes it away.
+ *   - A stroke that lays colour may carry in:1 (colour inside only): it is laid only where its layer already
+ *     has paint, and the layer's outline and bare places stay exactly as they were.
+ *   A drawing (each level) may also carry locks:{layer id: 1}: the layers the studio has "Colour inside only"
+ *   switched on for. Like "names" it is only a setting the studio reads: it changes nothing about a replay.
  */
 (function () {
   "use strict";
@@ -78,7 +93,8 @@
     airbrush: { name: "Airbrush", min: 10, max: 300, def: 110, alpha: 1, blend: "source-over", set: "paint" },
     drybrush: { name: "Dry brush", min: 8, max: 200, def: 60, alpha: 0.95, blend: "source-over", set: "paint" },
     splatter: { name: "Splatter", min: 10, max: 240, def: 90, alpha: 0.96, blend: "source-over", set: "paint" },
-    neon: { name: "Glow pen", min: 2, max: 60, def: 10, alpha: 1, blend: "source-over", set: "paint" }
+    neon: { name: "Glow pen", min: 2, max: 60, def: 10, alpha: 1, blend: "source-over", set: "paint" },
+    drip: { name: "Drip", min: 4, max: 80, def: 16, alpha: 0.96, blend: "source-over", set: "paint" }
   };
   // A "direct" tool works straight on its layer (the rubber and the blend tools). The others are drawn on a
   // spare sheet first and laid onto the layer when the stroke ends.
@@ -352,6 +368,9 @@
         }
         this.ux = this.tx = 1; this.uy = this.ty = 0;   // the way the brush is going, and the way it is turning to
       }
+      // The drip brush: the drips that are still running, how many there have been, and how far the line
+      // has gone since it last let one go.
+      if (op.tool === "drip") { this.drips = []; this.dripN = 0; this.wet = 0; }
       if (op.tool === "trail") {
         var all = (P.meta && P.meta.stamps) || {}, ids = Array.isArray(op.d) ? op.d : [];
         this.dood = []; this.k = 0;
@@ -450,6 +469,31 @@
   // The end of the line, before it is laid on the layer: a dry brush that was only tapped leaves its one dab.
   Stroker.prototype.end = function () {
     if (this.first) { var f = this.first; this.first = null; this.stamp(f[0], f[1], f[2], f[3]); }
+    if (this.drips && this.drips.length) this.run(1e9);
+  };
+  // The drip brush: every drip still running goes d further down the page (the mirror side too). A drip is
+  // widest where it leaves the line, thins as it runs, and swells into a drop at its end.
+  Stroker.prototype.run = function (d) {
+    var ctx = this.ctx, D = this.drips, keep = [], i, k, to, at, rw, rb, mx;
+    ctx.globalAlpha = 1;
+    ctx.beginPath();
+    for (i = 0; i < D.length; i++) {
+      k = D[i]; to = Math.min(k.len, k.at + d); mx = this.W - k.x; rb = Math.max(0.7, k.w * k.bead);
+      this.touch(k.x, k.y + k.at, rb + 1); this.touch(k.x, k.y + to, rb + 1);
+      for (at = k.at; at < to; at += Math.max(0.4, rw * 0.35)) {
+        rw = Math.max(0.5, k.w * (1 - 0.6 * at / k.len), rb * (1 - (k.len - at) / (rb * 2.6)));
+        ctx.moveTo(k.x + rw, k.y + at); ctx.arc(k.x, k.y + at, rw, 0, 6.2832);
+        if (this.mirror) { ctx.moveTo(mx + rw, k.y + at); ctx.arc(mx, k.y + at, rw, 0, 6.2832); }
+      }
+      k.at = to;
+      if (to < k.len) { keep.push(k); continue; }
+      rw = rb;
+      this.touch(k.x, k.y + k.len, rw + 1);
+      ctx.moveTo(k.x + rw, k.y + k.len); ctx.arc(k.x, k.y + k.len, rw, 0, 6.2832);
+      if (this.mirror) { ctx.moveTo(mx + rw, k.y + k.len); ctx.arc(mx, k.y + k.len, rw, 0, 6.2832); }
+    }
+    ctx.fill();
+    this.drips = keep;
   };
   Stroker.prototype.done = function () {
     if (this.work) { freeCanvas(this.work); freeCanvas(this.small); freeCanvas(this.held[0]); freeCanvas(this.held[1]); freeCanvas(this.cut); }
@@ -587,6 +631,27 @@
         ctx.fill();
         return Math.max(3, this.size * 0.22);
       }
+      case "drip": {
+        // A wet round line. Now and then, more often when it is pressed hard, it lets a drip go, and every
+        // drip runs a little further with each dab. The ones still running when the pen lifts run to their ends.
+        r = Math.max(0.6, this.size * 0.5 * (0.45 + 0.75 * pr));
+        var gone = Math.max(0.35, r * 0.18), luck = this.rand();
+        this.touch(x, y, r);
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(x, y, r, 0, 6.2832);
+        if (this.mirror) { ctx.moveTo(mx + r, y); ctx.arc(mx, y, r, 0, 6.2832); }
+        ctx.fill();
+        this.wet += gone;
+        var apart = Math.max(r, 7);    // thin lines do not drip any closer together than thick ones
+        if (this.dripN < 60 && (this.n === 0 ? luck < 0.75 : this.wet > apart * 2.4 && luck < gone / (apart * 4.5) * (0.4 + 1.6 * pr))) {
+          var dw = Math.max(0.6, r * (0.3 + 0.28 * this.rand())), far = this.rand();
+          this.drips.push({ x: x + (this.rand() - 0.5) * r * 0.9, y: y, w: dw, at: 0,
+            len: Math.max(r * 3, this.size * (1.2 + 9 * far * far) * (0.45 + 0.85 * pr)), bead: 1.15 + 0.5 * this.rand() });
+          this.dripN++; this.wet = 0;
+        }
+        if (this.drips.length) this.run(gone * 1.6);
+        return gone;
+      }
       case "neon": {
         // The halo goes behind whatever this stroke has already laid, so it never dulls the bright line.
         r = Math.max(1, this.size * 0.5 * (0.55 + 0.6 * pr));
@@ -613,6 +678,8 @@
 
   // ---------- the painting: paper, layers, undo ----------
   var SNAP_EVERY = 16, SNAP_MAX = 6;
+  // How strongly a stroke's colour is laid: the tool's own strength, less if the stroke carries "a".
+  function laidAlpha(op, T) { return typeof op.a === "number" && op.a >= 1 && op.a < 100 ? T.alpha * op.a / 100 : T.alpha; }
 
   // lite: for the pad stage, where four drawings replay at once. A lite Painting keeps no paper of its own
   // (it is only ever drawn with drawInk) and fewer snapshots, so it needs about half the memory.
@@ -630,14 +697,31 @@
   Painting.prototype.reset = function () {
     this.layers.forEach(function (l) { freeCanvas(l.canvas); });
     this.snaps.forEach(function (s) { freeCanvas(s.canvas); });
-    this.layers = []; this.snaps = []; this.active = []; this.redo = []; this.vis = {}; this.live = null;
+    this.layers = []; this.snaps = []; this.active = []; this.redo = []; this.vis = {}; this.fade = {}; this.live = null;
     this._chg = "all";
     this._addLayer(1);
   };
-  Painting.prototype._addLayer = function (id) {
+  // src: the layer this one starts as a copy of (20 Dec 2026). It goes just above it. A picture of how it
+  // starts is kept with the undo pictures (n: 0), so an undo on it does not have to make that again.
+  Painting.prototype._addLayer = function (id, src) {
     var c = makeCanvas(this.w, this.h);
     // rev: a number that changes every time the layer's picture does (the studio keeps a picture only of a layer that changed).
-    this.layers.push({ id: id, canvas: c, ctx: c.getContext("2d"), n: 0, rev: ++REV });
+    var layer = { id: id, canvas: c, ctx: c.getContext("2d"), n: 0, rev: ++REV };
+    if (!src) { this.layers.push(layer); return; }
+    this.layers.splice(this.layers.indexOf(src) + 1, 0, layer);
+    layer.ctx.drawImage(src.canvas, 0, 0);
+    this._keepBase(layer);
+  };
+  Painting.prototype._keepBase = function (layer) {
+    var c = makeCanvas(this.w, this.h);
+    c.getContext("2d").drawImage(layer.canvas, 0, 0);
+    this.snaps.push({ id: layer.id, n: 0, canvas: c });
+    this._trimSnaps();
+  };
+  // How strongly a layer is shown, 0 to 100.
+  Painting.prototype.strength = function (id) {
+    var a = this.fade[id];
+    return typeof a === "number" && a >= 0 && a < 100 ? a : 100;
   };
   Painting.prototype.layer = function (id) {
     for (var i = 0; i < this.layers.length; i++) if (this.layers[i].id === id) return this.layers[i];
@@ -651,6 +735,9 @@
     var c = makeCanvas(this.w, this.h);
     c.getContext("2d").drawImage(layer.canvas, 0, 0);
     this.snaps.push({ id: layer.id, n: layer.n, canvas: c });
+    this._trimSnaps();
+  };
+  Painting.prototype._trimSnaps = function () {
     var max = this.lite ? 2 : SNAP_MAX;
     while (this.snaps.length > max) {
       if (!SWIFT) { freeCanvas(this.snaps.shift().canvas); continue; }
@@ -676,7 +763,7 @@
     st.end();
     layer.rev = ++REV;
     if (isDirect(op.tool)) { layer.ctx.restore(); if (st.keep) this._keepEdges(layer, st.rects()); return; }
-    var b = this.bctx, R = st.rects(), i, x = layer.ctx;
+    var b = this.bctx, R = st.rects(), i, x = layer.ctx, t = this.tctx, al = laidAlpha(op, T), inside = op.in === 1;
     for (i = 0; i < R.length; i++) {
       b.save(); clipTo(b, R[i]);
       b.globalAlpha = 1;
@@ -694,12 +781,28 @@
       }
       b.restore();
       x.save(); clipTo(x, R[i]);
-      x.globalAlpha = T.alpha; x.globalCompositeOperation = T.blend;
-      x.drawImage(this.buffer, 0, 0);
+      if (inside && T.blend !== "source-over") {
+        // Colour inside only, for watercolour: the layer with the stroke laid on it the usual way is made up
+        // on the second spare sheet, and that goes onto the layer only where the layer has paint.
+        t.save(); clipTo(t, R[i]);
+        t.globalAlpha = 1; t.globalCompositeOperation = "source-over";
+        t.clearRect(R[i][0], R[i][1], R[i][2], R[i][3]);
+        t.drawImage(layer.canvas, 0, 0);
+        t.globalAlpha = al; t.globalCompositeOperation = T.blend;
+        t.drawImage(this.buffer, 0, 0);
+        t.restore();
+        x.globalAlpha = 1; x.globalCompositeOperation = "source-atop";
+        x.drawImage(this.tmp, 0, 0);
+      } else {
+        // Colour inside only: laid "atop", which is only where the layer has paint, and as much as it has.
+        x.globalAlpha = al; x.globalCompositeOperation = inside ? "source-atop" : T.blend;
+        x.drawImage(this.buffer, 0, 0);
+      }
       x.restore();
     }
     b.globalAlpha = 1; b.globalCompositeOperation = "source-over";
     x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+    if (inside) { t.globalAlpha = 1; t.globalCompositeOperation = "source-over"; }
   };
 
   // Keep edges, at the end of a blend stroke. The layer as it was is on the spare sheet, and the second spare
@@ -730,6 +833,12 @@
     b.clearRect(0, 0, this.w, this.h);
   };
 
+  // Draws one whole stroke onto a layer.
+  Painting.prototype._stroke = function (op, layer) {
+    var st = new Stroker(this, op, layer), p = op.p;
+    for (var i = 0; i + STRIDE <= p.length; i += STRIDE) st.add(p[i] / 10, p[i + 1] / 10, p[i + 2] / 255, p[i + 4]);
+    this._commit(op, layer, st); st.done();
+  };
   // Does what a step says, without touching the undo lists.
   Painting.prototype._do = function (op) {
     var layer, i;
@@ -737,9 +846,7 @@
       case "s":
         layer = this.layer(op.layer);
         if (!layer) return;
-        var st = new Stroker(this, op, layer), p = op.p;
-        for (i = 0; i + STRIDE <= p.length; i += STRIDE) st.add(p[i] / 10, p[i + 1] / 10, p[i + 2] / 255, p[i + 4]);
-        this._commit(op, layer, st); st.done();
+        this._stroke(op, layer);
         layer.n++; this._snap(layer);
         break;
       case "clear":
@@ -750,7 +857,7 @@
         layer.n++; this._snap(layer);
         break;
       case "layer+":
-        if (!this.layer(op.id)) this._addLayer(op.id);
+        if (!this.layer(op.id)) this._addLayer(op.id, typeof op.from === "number" ? this.layer(op.from) : null);
         break;
       case "layer-":
         for (i = 0; i < this.layers.length; i++) if (this.layers[i].id === op.id) {
@@ -773,12 +880,44 @@
     layer.ctx.clearRect(0, 0, this.w, this.h);
     layer.n = 0; layer.rev = ++REV; this._chg = "all";
     if (best) { layer.ctx.drawImage(best.canvas, 0, 0); layer.n = best.n; }
+    else {
+      // A layer that began as a copy of another, and the picture of how it began has been let go: that
+      // picture is made again from the steps, and kept again.
+      var born = this._born(id, this.active.length);
+      if (born && born.from && this._derive(layer, born.from, born.at)) this._keepBase(layer);
+    }
     for (var i = layer.n; i < ops.length; i++) this._do(ops[i]);
   };
+  // Where in the first "upto" steps of the undo list layer "id" came to be (at: -1 for the first layer, there
+  // from the start) and which layer it was a copy of (from: 0 for none). null: there was no such layer then.
+  Painting.prototype._born = function (id, upto) {
+    var act = this.active, here = id === 1, at = -1, from = 0, i, o;
+    for (i = 0; i < upto; i++) {
+      o = act[i];
+      if (o.k === "layer+" && o.id === id) { if (!here) { here = true; at = i; from = typeof o.from === "number" ? o.from : 0; } }
+      else if (o.k === "layer-" && o.id === id) here = false;
+    }
+    return here ? { at: at, from: from } : null;
+  };
+  // Draws onto a wiped layer the picture that layer "id" had when the first "upto" steps of the undo list
+  // had been done: what it began as (if it was a copy), then every stroke and wipe of its own, in order.
+  // The very same steps that made that picture the first time. false: there was no such layer then.
+  Painting.prototype._derive = function (onto, id, upto) {
+    var act = this.active, born = this._born(id, upto), i, o;
+    if (!born) return false;
+    if (born.from) this._derive(onto, born.from, born.at);
+    for (i = born.at + 1; i < upto; i++) {
+      o = act[i];
+      if (o.layer !== id) continue;
+      if (o.k === "s") this._stroke(o, onto);
+      else if (o.k === "clear") onto.ctx.clearRect(0, 0, this.w, this.h);
+    }
+    return true;
+  };
   Painting.prototype._rebuildAll = function () {
-    var act = this.active, redo = this.redo, vis = this.vis;
+    var act = this.active, redo = this.redo, vis = this.vis, fade = this.fade;
     this.reset();
-    this.active = act; this.redo = redo; this.vis = vis;
+    this.active = act; this.redo = redo; this.vis = vis; this.fade = fade;
     for (var i = 0; i < act.length; i++) this._do(act[i]);
   };
 
@@ -788,18 +927,23 @@
   // pics: {layers: [{id, img}], snaps: [{id, n, img}]}. Answers false, and changes nothing, unless every
   // picture fits the log exactly. The result is the very same Painting that drawing every step would make.
   Painting.prototype.adopt = function (log, pics) {
-    var act = [], redo = [], vis = {}, ids = [1], n = {}, i, op, self = this;
+    var act = [], redo = [], vis = {}, fade = {}, ids = [1], copy = {}, n = {}, i, op, at, self = this;
     for (i = 0; i < log.length; i++) {
       op = log[i];
       if (op.k === "undo") { if (act.length) redo.push(act.pop()); }
       else if (op.k === "redo") { if (redo.length) act.push(redo.pop()); }
       else if (op.k === "vis") vis[op.id] = !!op.on;
+      else if (op.k === "fade") fade[op.id] = Number(op.a);
       else { act.push(op); redo.length = 0; }
     }
     for (i = 0; i < act.length; i++) {
       op = act[i];
       if (op.k === "layer-") return false;   // rare: such a drawing is simply drawn
-      if (op.k === "layer+" && ids.indexOf(op.id) < 0) ids.push(op.id);
+      if (op.k === "layer+" && ids.indexOf(op.id) < 0) {
+        // A copy of a layer sits just above it; its picture of how it began (n: 0) may come back too.
+        at = typeof op.from === "number" ? ids.indexOf(op.from) : -1;
+        if (at < 0) ids.push(op.id); else { ids.splice(at + 1, 0, op.id); copy[op.id] = true; }
+      }
       if (op.k === "s" || op.k === "clear") {
         if (ids.indexOf(op.layer) < 0) return false;
         n[op.layer] = (n[op.layer] || 0) + 1;
@@ -818,12 +962,12 @@
       l.ctx.drawImage(byId[id], 0, 0); l.n = n[id] || 0; l.rev = ++REV;
     });
     (pics.snaps || []).forEach(function (s) {
-      if (!s.img || s.img.width !== self.w || s.img.height !== self.h || !(s.n > 0 && s.n <= (n[s.id] || 0)) || ids.indexOf(s.id) < 0) return;
+      if (!s.img || s.img.width !== self.w || s.img.height !== self.h || !((s.n > 0 || (s.n === 0 && copy[s.id])) && s.n <= (n[s.id] || 0)) || ids.indexOf(s.id) < 0) return;
       var c = makeCanvas(self.w, self.h);
       c.getContext("2d").drawImage(s.img, 0, 0);
       self.snaps.push({ id: s.id, n: s.n, canvas: c });
     });
-    this.active = act; this.redo = redo; this.vis = vis;
+    this.active = act; this.redo = redo; this.vis = vis; this.fade = fade;
     return true;
   };
 
@@ -843,6 +987,9 @@
         break;
       case "vis":
         this.vis[op.id] = !!op.on;
+        break;
+      case "fade":
+        this.fade[op.id] = Number(op.a);
         break;
       default:
         this._do(op); this.active.push(op); this.redo.length = 0;
@@ -892,24 +1039,40 @@
     for (var i = 0; i < this.layers.length; i++) {
       var layer = this.layers[i];
       if (!this.isVisible(layer.id)) continue;
+      var f = this.strength(layer.id);
+      if (f < 100) ctx.globalAlpha = f / 100;       // a layer shown less strongly (the step "fade")
       if (L && L.layer === layer && !isDirect(L.op.tool)) {
-        var T = QA.TOOLS[L.op.tool], t = this.tctx;
-        if (r) {
-          t.save(); clipTo(t, r);
-          t.globalAlpha = 1; t.globalCompositeOperation = "source-over";
-          t.clearRect(r[0], r[1], r[2], r[3]);
-        } else {
-          t.globalAlpha = 1; t.globalCompositeOperation = "copy";
-        }
-        t.drawImage(layer.canvas, 0, 0);
-        t.globalAlpha = T.alpha; t.globalCompositeOperation = T.blend;
-        t.drawImage(this.buffer, 0, 0);
-        if (r) t.restore();
+        this._wet(L, r);
         ctx.drawImage(this.tmp, 0, 0);
       } else {
         ctx.drawImage(layer.canvas, 0, 0);
       }
+      if (f < 100) ctx.globalAlpha = 1;
     }
+  };
+  // The layer with the stroke still being drawn on it, made up on the second spare sheet (inside the patch r
+  // only, or the whole page) the way the stroke will be laid for good: as strongly, and with "colour inside
+  // only" only where the layer has paint. A stroke with neither is made up exactly as it always was.
+  Painting.prototype._wet = function (L, r) {
+    var t = this.tctx, T = QA.TOOLS[L.op.tool] || QA.TOOLS.pencil, al = laidAlpha(L.op, T), inside = L.op.in === 1;
+    if (r) { t.save(); clipTo(t, r); }
+    if (inside && T.blend !== "source-over") {
+      // Watercolour, inside only: the stroke is cut to where the layer has paint, and the layer is then
+      // laid over it. (Mixed the way watercolour mixes, that comes to the same as the stroke over the layer.)
+      t.globalAlpha = 1; t.globalCompositeOperation = "source-over";
+      if (r) t.clearRect(r[0], r[1], r[2], r[3]); else t.clearRect(0, 0, this.w, this.h);
+      t.globalAlpha = al; t.drawImage(this.buffer, 0, 0);
+      t.globalAlpha = 1; t.globalCompositeOperation = "destination-in"; t.drawImage(L.layer.canvas, 0, 0);
+      t.globalCompositeOperation = T.blend; t.drawImage(L.layer.canvas, 0, 0);
+    } else {
+      t.globalAlpha = 1;
+      if (r) { t.globalCompositeOperation = "source-over"; t.clearRect(r[0], r[1], r[2], r[3]); }
+      else t.globalCompositeOperation = "copy";
+      t.drawImage(L.layer.canvas, 0, 0);
+      t.globalAlpha = al; t.globalCompositeOperation = inside ? "source-atop" : T.blend;
+      t.drawImage(this.buffer, 0, 0);
+    }
+    if (r) t.restore();
   };
   // Brings a canvas that this Painting keeps up to date (the studio's paper) up to date again, going over only
   // the patches that changed since the last time: the dabs of a stroke being drawn, and a stroke just laid
@@ -935,20 +1098,19 @@
   // Lays what was drawn, with no paper, on top of whatever the canvas already shows, at the canvas's own
   // scale, place and strength. A stroke that is still being drawn is included. The pad stage mixes with this.
   Painting.prototype.drawInk = function (ctx) {
-    var L = this.live;
+    var L = this.live, ga = ctx.globalAlpha;
     for (var i = 0; i < this.layers.length; i++) {
       var layer = this.layers[i];
       if (!this.isVisible(layer.id)) continue;
+      var f = this.strength(layer.id);
+      if (f < 100) ctx.globalAlpha = ga * f / 100;
       if (L && L.layer === layer && !isDirect(L.op.tool)) {
-        var T = QA.TOOLS[L.op.tool], t = this.tctx;
-        t.globalAlpha = 1; t.globalCompositeOperation = "copy";
-        t.drawImage(layer.canvas, 0, 0);
-        t.globalAlpha = T.alpha; t.globalCompositeOperation = T.blend;
-        t.drawImage(this.buffer, 0, 0);
+        this._wet(L, null);
         ctx.drawImage(this.tmp, 0, 0);
       } else {
         ctx.drawImage(layer.canvas, 0, 0);
       }
+      if (f < 100) ctx.globalAlpha = ga;
     }
   };
   // The same, on a cleared canvas the size of the drawing. The ghost lines of a lesson are made from this.
@@ -1122,10 +1284,11 @@
     if (at < this._gap) return;
     var bytes = P.layers.length * P.w * P.h * 4;
     if (bytes > (TOUCH ? KEY_BYTES : KEY_BYTES / 2)) return;
-    var vis = {}, id;
+    var vis = {}, fade = {}, id;
     for (id in P.vis) vis[id] = P.vis[id];
+    for (id in P.fade) fade[id] = P.fade[id];
     K.push({
-      i: this.i, bytes: bytes, active: P.active.slice(), redo: P.redo.slice(), vis: vis,
+      i: this.i, bytes: bytes, active: P.active.slice(), redo: P.redo.slice(), vis: vis, fade: fade,
       layers: P.layers.map(function (l) {
         var c = makeCanvas(P.w, P.h);
         c.getContext("2d").drawImage(l.canvas, 0, 0);
@@ -1164,6 +1327,8 @@
     P.active = best.active.slice(); P.redo = best.redo.slice();
     P.vis = {};
     for (var id in best.vis) P.vis[id] = best.vis[id];
+    P.fade = {};
+    for (id in best.fade) P.fade[id] = best.fade[id];
     this._zero();
     this.i = best.i; this.clock = this._keyTime(best);
     return true;
