@@ -3,7 +3,7 @@
 ## Now (8 Dec 2026)
 LIVE at https://qriousart.com/ since 7 Dec 2026: the front page, the studio, the replay, the paper desk, watching a paper piece, the timeline, the tiny-doodle tool (the doodle desk, the doodle trail brush in the studio, and the egg drawn from AJ's own doodles, behind the switch `doodles`), step cards and drawing along (behind the switch `lessons`), the pad stage, first and second parts (behind the switch `pads`, live since 8 Dec 2026: pads that hold a drawing, a paper piece, words or a beat, with the mirror, the kaleidoscope and Shatter), and the camera pad (behind its own switch `camera`, live since 8 Dec 2026). Since 8 Dec 2026 also infinite zoom; and the blend tools (both below). `docs/PLAN.md` says what each does. Clive said "Yes, go live" to each. A save to `main` goes straight onto the live site.
 
-## Quicker opening: BUILT ON THE SIDE LINE, NOT LIVE (20 Dec 2026; switches `catchup`, `standing`; waits for Clive's "go live")
+## Quicker opening: LIVE since 20 Dec 2026 (switches `catchup`, `standing`; Clive: "Okay please put quicker opening on the site")
 Clive: "In her new drawing from yesterday it always seems to load with the stroke count and sticks at stroke 468 for a moment so is this doing a replay? I think we need to do the small fixes". Yes: that note means the studio is drawing every stroke again.
 - WHY IT WAS ALWAYS THE LONG WAY, made to happen in a test browser with the live code: the pictures the studio keeps of each layer (so it need not draw again) are made a few seconds after a save, and only in a pause. Leaving by Home straight after a stroke left them one stroke behind, and pictures that were even one step behind were not used at all. So a drawing worked on and then closed was drawn again from its first stroke every time.
 - WHY THE LONG WAY WAS SO LONG: it did every step in turn, so it drew every stroke that was later undone, and each Undo in the list then drew part of its layer again. An Undo of a layer step drew the whole drawing again. That is very likely the "sticks at stroke 468".
@@ -14,6 +14,12 @@ Clive: "In her new drawing from yesterday it always seems to load with the strok
 - NOT TRIED: a real iPad or Safari. Whether AJ's drawing was slow for this reason is not known for certain until it is tried there; if it is still slow, the note will say why. `tools/locker-test.sh` was not run (the server's code and `public/js/aj.js` are not changed).
 - NOT MENDED: one very long stroke is still drawn in one go; the first opening on a new device still draws the drawing once.
 - DISCUSSED WITH CLIVE, NOT AGREED YET: merging a layer down; keeping the layer pictures with the drawing in the locker so any device opens at once (a SAFE part); a "settle" point for big drawings; more than six layers; moving, resizing and warping a layer.
+
+## A smaller airbrush: LIVE since 20 Dec 2026 (no switch: a slider number only)
+Clive: "my daughter would like the airbrush to go down to a smaller size". The Airbrush size slider now goes from 2 to 300 (it was 10 to 300), for a fine soft mist, such as the shading in an eye. The smallest spray dot is now 1 instead of 2 (`public/js/engine.js`); that only reaches sizes under 5, which no older drawing has, so every older drawing replays as before. The quick round passed. NOT TRIED: a real iPad. WATCH: on a long slider (2 to 300) the small numbers are close together; extra 6 of the `eyes` run (quick sizes) would make them one tap.
+
+## The `eyes` run: PLANNED 20 Dec 2026, not started
+Clive: "Can you make a one stop relay for the air brush job and 1 and 2 ... Suggest 10". The plan: `docs/ideas/eyes.md` (a circle tool, a round mirror for iris spokes, and ten small extras Clive picks from). The legs and the baton: `docs/RELAY.md`, `eyes`.
 
 ## The handy tools: LIVE since 20 Dec 2026 (switches `strength`, `drip`, `layerplus`, `inside`, `pick`, `taps`; Clive: "Go live please")
 Clive: "Run the handy tools relay please." The plan and what the build found: `docs/ideas/handy.md`. The run: `docs/RELAY.md`, `handy`. Live with the save `d5966ee`; the upload ("Check and upload") passed, and it reads the live page and its scripts itself. The live pages were not looked at from this session (the site cannot be reached from here).
