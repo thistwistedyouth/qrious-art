@@ -61,7 +61,7 @@ A tick box under the list, for the layer chosen. While it is on, every stroke of
 - THE DRIPS first looked like sticks with a ball on the end, and thin lines dripped too often. They now swell into a drop, and thin lines drip no closer together than thick ones.
 
 ## The legs
-ALL BUILT on 20 Dec 2026, in one go as Clive asked. The state of each leg is in `docs/RELAY.md`.
+ALL BUILT on 20 Dec 2026, in one go as Clive asked, and LIVE the same day (Clive: "Go live please", save `d5966ee`). The state of each leg is in `docs/RELAY.md`.
 | Leg | What |
 |---|---|
 | 0 | Catch up: the side line and `main` |

@@ -79,7 +79,7 @@ Paste this into a fresh session, only when the answer is yes:
 ## Run: `handy` (six handy tools for the studio)
 The plan: `docs/ideas/handy.md`. Mode: GO FAST (plain page parts; nothing is sent anywhere, no server change). The side line: `claude/wizardly-goldberg-ukwq7i`. Clive, 20 Dec 2026: "Run the handy tools relay please."
 
-ALL THE LEGS ARE BUILT ON THE SIDE LINE (20 Dec 2026). NOT LIVE: it waits for Clive's "go live".
+ALL THE LEGS ARE DONE AND IT IS LIVE (20 Dec 2026, Clive: "Go live please", save `d5966ee`). The baton below is spent.
 
 | Leg | What | State |
 |---|---|---|
@@ -88,7 +88,7 @@ ALL THE LEGS ARE BUILT ON THE SIDE LINE (20 Dec 2026). NOT LIVE: it waits for Cl
 | 2 | The engine: brush strength, the drip brush | DONE 20 Dec 2026 |
 | 3 | The engine: a layer's strength, copying a layer, colour inside only | DONE 20 Dec 2026 |
 | 4 | The studio: the sliders, the layer controls, Pick up and its ring, the finger taps | DONE 20 Dec 2026 |
-| 5 | The walk, the notes, STOP for Clive's yes | DONE 20 Dec 2026. What was tried is in `STATUS.md` |
+| 5 | The walk, the notes, STOP for Clive's yes | DONE 20 Dec 2026. What was tried is in `STATUS.md`. Then live, save `d5966ee` |
 
 ### The baton for going live
 Paste this into a fresh session, only when the answer is yes:
