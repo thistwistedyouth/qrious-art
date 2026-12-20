@@ -122,7 +122,7 @@ Paste this into a fresh session, only when the answer is yes:
 ## Run: `shape` (merge down, then move, resize, turn and flip, then warp)
 The plan: `docs/ideas/shape.md`. Mode: GO FAST (plain page parts; nothing is sent anywhere, no server change). The side line: `claude/wizardly-goldberg-ukwq7i`. Clive, 20 Dec 2026: "the merge down and move resize turn and flip a then warp as a one stop relay".
 
-ALL THE LEGS ARE DONE, IN ONE SESSION, 20 Dec 2026. NOT LIVE: it waits for Clive's "go live".
+ALL THE LEGS ARE DONE AND IT IS LIVE (20 Dec 2026, Clive: "Go live."). The baton below is spent.
 
 | Leg | What | State |
 |---|---|---|
@@ -130,7 +130,7 @@ ALL THE LEGS ARE DONE, IN ONE SESSION, 20 Dec 2026. NOT LIVE: it waits for Clive
 | 2 | The engine: the steps, undo of each, quick open, the warp sums, the preview | DONE |
 | 3 | The studio: three buttons in Layers, the bar, the frame and its handles, the pointer rules | DONE |
 | 4 | The walk (old drawings the same to the dot, new ones the same every way, each switch off, fingers, speed) | DONE |
-| 5 | The notes, STOP for Clive's yes | DONE, waiting |
+| 5 | The notes, STOP for Clive's yes | DONE, and live |
 
 ### The baton for going live
 Paste this into a fresh session, only when the answer is yes:

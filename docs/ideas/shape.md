@@ -1,6 +1,6 @@
 # Shaping a layer: a plan
 
-Purpose: the plan for one relay that adds Merge down, then Move (move, resize, turn, flip), then Warp, to the studio's layers | Read when: before any leg of the `shape` run | Written: 20 Dec 2026, from the chat where Clive asked for it
+Purpose: the plan for one relay that adds Merge down, then Move (move, resize, turn, flip), then Warp, to the studio's layers | Read when: before any leg of the `shape` run | Written: 20 Dec 2026, from the chat where Clive asked for it | BUILT AND LIVE 20 Dec 2026 (Clive: "Go live.")
 
 ## What Clive said (20 Dec 2026)
 "Okay please put quicker opening on the site and the merge down and move resize turn and flip a then warp as a one stop relay." Before that he had asked to "duplicate, resize and warp layers" (19 Dec), and whether merging a layer "when happy with it" could help with speed and size.
