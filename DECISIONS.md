@@ -289,3 +289,9 @@ The questions are `docs/artist-questions.html`. What she chose:
   - Buttons that leave the studio ask first when the save did not work (the browser's own OK or Cancel box).
   - The time limit for the device's store is 10 seconds, then 25 on a store opened afresh.
 - "Go live please" (Clive, 21 Dec 2026): the save protection went onto qriousart.com (save `5c4be29`), with the same protection for the pages that came up empty ("When I go back to timeline or main it often does not show and needs refreshing several times to show any images").
+
+## Saving a step at a time: the plan (Clive, 21 Dec 2026)
+- "Is there any other way of handling this for example a save snapshot auto to make auto save less frequent but more likely to work please discuss"
+- "If you were planning the one stop relay to improve this situation, would you be able to combine these together? I like the idea of it saving straight to server, but would this get too much if there were a lot of people logged in and doing this? Are we able to plan for that kind of scaling"
+- "Yes." to: a full plan in the project, sized for a class of 30 at once. The plan is `docs/ideas/step-save.md`. Nothing is built.
+- Said in the session, for Clive to overrule: saving less often does not by itself make a save more likely to work; saving less each time does. The whole copy stays frequent until the new way has proved itself. The server's limits (10 MB, 40 MB, 5,000 drawings, 10 GB) do not change. The server's new question is a SAFE part and needs his yes.
