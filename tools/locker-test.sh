@@ -685,6 +685,104 @@ ask locker-take '{"id":"done1"}' "$JA"
 check "Taking a drawing out for good takes its small picture too" '[ ! -e "$PRIV/locker-book-aj-0/done1.pic.php" ] && [ ! -e "$PRIV/locker-book-aj-0/done1.php" ]'
 ask locker-out '{}' "$JP"
 
+echo "== a step at a time: the new steps of a drawing (locker-add, the switch stepsend; made-up test drawings)"
+# AJ's own sign-in is her sketchbook (aj). Pat signs in again to be "somebody else".
+ask locker-in "{\"name\":\"Pat Pen\",\"password\":\"$NEWPW\"}" "$JP"
+AJB="$PRIV/locker-book-aj-0"
+sdoc='{"app":"qriousart","v":1,"id":"dstep1","title":"Steps","w":800,"h":600,"paper":"white","created":1,"updated":1000,"nextLayer":2,"names":{},"log":[{"k":"s","tool":"pencil","t":10,"p":[1,2,3,0,0]},{"k":"s","tool":"pencil","t":20,"p":[4,5,6,0,0]}]}'
+add() { # $1 the piece (text), $2 cookie jar, [$3 extra header]
+  local out; printf '%s' "$1" > "$HERE/add.json"
+  out="$(curl -sS -X POST "$B?a=locker-add" -H 'Content-Type: application/json' -H "${3:-X-QriousArt: 1}" -b "$2" -c "$2" --data-binary "@$HERE/add.json" -w '\n%{http_code}')"
+  CODE="${out##*$'\n'}"; RES="${out%$'\n'*}"
+}
+P1='{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":20,"ops":[{"k":"s","tool":"ink","t":30,"p":[7,8,9,0,0]},{"k":"undo","t":40}]}]}'
+get locker-add "$JA";                                   want "New steps are never taken at a plain address" 404 '"error":"unknown"'
+add "$P1" "$JN";                                        want "A visitor cannot add steps" 401 '"error":"signed-out"'
+add "$P1" "$JA";                                        want "Steps for a drawing that is not in the locker are refused" 404 '"error":"gone"'
+put "$sdoc" "$JA";                                      want "The drawing goes up whole the first time" 200 '"id":"dstep1"'
+add '{"id":"dstep1","parts":[]}' "$JA";                 want "Asked with no steps, the server says where its copy ends" 200 '"ok":true,"n":[2],"last":[20],"extra":0'
+check "and nothing was written for that" '[ ! -e "$AJB/dstep1.steps.php" ]'
+add "$P1" "$JA" "X-Nothing: 1";                         want "Steps sent without the site's own header are refused" 403 'forbidden'
+out="$(curl -sS -X POST "$B?a=locker-add" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -H 'Origin: https://elsewhere.example' -b "$JA" --data "$P1" -w '\n%{http_code}')"
+CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "Steps sent from another website are refused" 403 'forbidden'
+add "$P1" "$JP";                                        want "Somebody else's sign-in cannot add to AJ's drawing (it is found from the sign-in)" 404 '"error":"gone"'
+check "Nothing was kept by any of those" '[ ! -e "$AJB/dstep1.steps.php" ] && [ -z "$(find "$PRIV" -name "dstep1.steps.php")" ]'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":3,"prev":20,"ops":[{"k":"s","t":30,"p":[]}]}]}' "$JA";  want "Steps that start in the wrong place are not taken" 409 '"error":"whole","n":[2],"last":[20]'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":19,"ops":[{"k":"s","t":30,"p":[]}]}]}' "$JA";  want "Steps made after a different step are not taken" 409 '"error":"whole"'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":1,"from":0,"prev":0,"ops":[{"k":"s","t":30,"p":[]}]}]}' "$JA";   want "Steps for a level the drawing does not have are not taken" 409 '"error":"whole"'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":20,"ops":["x"]}]}' "$JA";                       want "A step that is not a step is refused" 400 '"error":"steps"'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":20,"ops":[{"t":30}]}]}' "$JA";                  want "A step with no kind is refused" 400 '"error":"steps"'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":20,"ops":[],"log":[]}]}' "$JA";                 want "A piece with anything else in it is refused" 400 '"error":"steps"'
+add '{"id":"dstep1","updated":2000,"voice":"x","parts":[]}' "$JA";                                                  want "A piece carrying anything but steps is refused" 400 '"error":"steps"'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":20,"ops":[]}]}' "$JA";                          want "A piece with nothing in it is refused" 400 '"error":"steps"'
+long="$(head -c 2100 /dev/zero | tr '\0' 'a')"
+add "{\"id\":\"dstep1\",\"updated\":2000,\"parts\":[{\"lv\":0,\"from\":2,\"prev\":20,\"ops\":[{\"k\":\"s\",\"t\":30,\"note\":\"$long\"}]}]}" "$JA"; want "A step with long text tucked in (a photo or sound would be one) is refused" 400 '"error":"steps"'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":20,"ops":[],"head":{"app":"qriousart","id":"dstep1","w":800,"h":600,"frames":[1]}}]}' "$JA"; want "A head that would turn it into something else is refused" 400 '"error":"steps"'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":20,"ops":[],"head":{"app":"qriousart","id":"other","w":800,"h":600}}]}' "$JA";   want "A head for another drawing is refused" 400 '"error":"steps"'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":20,"ops":[],"head":{"app":"qriousart","id":"dstep1","w":800,"h":600,"log":[]}}]}' "$JA"; want "A head that carries steps is refused" 400 '"error":"steps"'
+add '{"id":"dstep1","updated":2000,"parts":[{"lv":0,"from":2,"prev":20,"ops":[],"head":{"app":"qriousart","id":"dstep1","w":800,"h":600,"deeper":{"box":[1,2,3]}}}]}' "$JA"; want "A head that adds a level is not taken (the whole drawing must come)" 409 '"error":"whole"'
+printf '{"id":"dstep1","updated":2000,\n"parts":[{"lv":0,"from":2,"prev":20,"ops":[{"k":"s","t":30,"p":[]}]}]}' > "$HERE/add.json"
+out="$(curl -sS -X POST "$B?a=locker-add" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -b "$JA" --data-binary "@$HERE/add.json" -w '\n%{http_code}')"
+CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A piece on more than one line is refused" 400 '"error":"steps"'
+head -c 2200000 /dev/zero | tr '\0' ' ' > "$HERE/add.json"
+out="$(curl -sS -X POST "$B?a=locker-add" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -b "$JA" --data-binary "@$HERE/add.json" -w '\n%{http_code}')"
+CODE="${out##*$'\n'}"; RES="${out%$'\n'*}";            want "A piece over 2 MB is refused" 413 '"error":"big","max":2097152'
+check "After every refusal the drawing is as it was, and no steps are kept" '[ ! -e "$AJB/dstep1.steps.php" ] && tail -n +2 "$AJB/dstep1.php" | cmp -s - "$HERE/put.json"'
+add "$P1" "$JA";                                        want "Steps that join on exactly are taken" 200 '"ok":true,"n":[4],"last":[40],"extra":'
+check "They are added to a file beside the drawing, one piece to a line, as sent" '[ "$(tail -n +2 "$AJB/dstep1.steps.php")" = "$P1" ]'
+check "That file shows nothing if it is ever asked for" 'head -1 "$AJB/dstep1.steps.php" | grep -q "http_response_code(404); exit; __halt_compiler();"'
+check "The whole copy was not rewritten" 'tail -n +2 "$AJB/dstep1.php" | cmp -s - "$HERE/put.json"'
+add "$P1" "$JA";                                        want "The same steps sent twice are not taken twice" 409 '"error":"whole","n":[4],"last":[40]'
+get locker-list "$JA";                                  want "The list shows the new count and time" 200 '"id":"dstep1","title":"Steps","updated":2000,"strokes":3'
+P2='{"id":"dstep1","updated":3000,"parts":[{"lv":0,"from":4,"prev":40,"ops":[{"k":"s","tool":"pencil","t":50,"p":[1.5,-2,0.25,0,0]}],"head":{"app":"qriousart","v":1,"id":"dstep1","title":"Steps, renamed","w":800,"h":600,"paper":"white","created":1,"nextLayer":3,"names":{"2":"Sky"}}}]}'
+add "$P2" "$JA";                                        want "More steps, with a new name and layer names, are taken" 200 '"ok":true,"n":[5],"last":[50]'
+get locker-list "$JA";                                  want "The list shows the new name" 200 '"title":"Steps, renamed","updated":3000,"strokes":4'
+back '{"id":"dstep1"}' "$JA";                           want "Handed back, the drawing is whole" 200 '"ok":true,"doc":{"app":"qriousart"'
+wantdoc='{"app":"qriousart","v":1,"id":"dstep1","title":"Steps, renamed","w":800,"h":600,"paper":"white","created":1,"updated":3000,"nextLayer":3,"names":{"2":"Sky"},"log":[{"k":"s","tool":"pencil","t":10,"p":[1,2,3,0,0]},{"k":"s","tool":"pencil","t":20,"p":[4,5,6,0,0]},{"k":"s","tool":"ink","t":30,"p":[7,8,9,0,0]},{"k":"undo","t":40},{"k":"s","tool":"pencil","t":50,"p":[1.5,-2,0.25,0,0]}]}'
+check "with every step in order and the new name, exactly" '[ "$(cat "$HERE/back.json")" = "{\"ok\":true,\"doc\":$wantdoc}" ]'
+back '{"id":"dstep1"}' "$JP";                           want "Somebody else is still handed nothing" 404 '"error":"gone"'
+# An empty {} must stay {} and an empty [] stay [].
+put '{"app":"qriousart","v":1,"id":"dstep2","title":"Braces","w":800,"h":600,"created":1,"updated":10,"names":{},"locks":[],"log":[{"k":"s","t":1,"p":[]}]}' "$JA"
+add '{"id":"dstep2","updated":20,"parts":[{"lv":0,"from":1,"prev":1,"ops":[{"k":"s","t":2,"p":[],"o":{}}]}]}' "$JA"
+back '{"id":"dstep2"}' "$JA"
+check "An empty {} stays {} and an empty [] stays [] when steps are joined" '[ "$(cat "$HERE/back.json")" = "{\"ok\":true,\"doc\":{\"app\":\"qriousart\",\"v\":1,\"id\":\"dstep2\",\"title\":\"Braces\",\"w\":800,\"h\":600,\"created\":1,\"updated\":20,\"names\":{},\"locks\":[],\"log\":[{\"k\":\"s\",\"t\":1,\"p\":[]},{\"k\":\"s\",\"t\":2,\"p\":[],\"o\":{}}]}}" ]'
+# Zoom levels: steps on a deeper level, and its own head.
+put '{"app":"qriousart","v":1,"id":"dstep3","title":"Deep","w":800,"h":600,"paper":"white","created":1,"updated":10,"log":[{"k":"s","t":1,"p":[]}],"deeper":{"box":[100,100,200],"doc":{"app":"qriousart","v":1,"id":"dstep3","w":800,"h":600,"paper":"white","log":[]}}}' "$JA"
+add '{"id":"dstep3","parts":[]}' "$JA";                 want "A drawing with a zoom level: the server says where each level ends" 200 '"n":[1,0],"last":[1,0]'
+add '{"id":"dstep3","updated":30,"parts":[{"lv":0,"from":1,"prev":1,"ops":[{"k":"s","t":5,"p":[]}]},{"lv":1,"from":0,"prev":0,"ops":[{"k":"s","t":7,"p":[]},{"k":"s","t":9,"p":[]}]}]}' "$JA"; want "Steps for two levels at once are taken" 200 '"n":[2,2],"last":[5,9]'
+add '{"id":"dstep3","updated":40,"parts":[{"lv":0,"from":2,"prev":5,"ops":[],"head":{"app":"qriousart","v":1,"id":"dstep3","title":"Deep","w":800,"h":600,"paper":"white","created":1,"deeper":{"box":[120,100,200]}}}]}' "$JA"; want "A zoom box that moved is taken" 200 '"n":[2,2]'
+back '{"id":"dstep3"}' "$JA"
+check "Handed back: both levels whole, the box moved, the deeper level still in its place" '[ "$(cat "$HERE/back.json")" = "{\"ok\":true,\"doc\":{\"app\":\"qriousart\",\"v\":1,\"id\":\"dstep3\",\"title\":\"Deep\",\"w\":800,\"h\":600,\"paper\":\"white\",\"created\":1,\"updated\":40,\"log\":[{\"k\":\"s\",\"t\":1,\"p\":[]},{\"k\":\"s\",\"t\":5,\"p\":[]}],\"deeper\":{\"box\":[120,100,200],\"doc\":{\"app\":\"qriousart\",\"v\":1,\"id\":\"dstep3\",\"w\":800,\"h\":600,\"paper\":\"white\",\"log\":[{\"k\":\"s\",\"t\":7,\"p\":[]},{\"k\":\"s\",\"t\":9,\"p\":[]}],\"updated\":30}}}}" ]'
+# A whole copy lets go of the steps added before it, and new steps join on to it.
+put "$wantdoc" "$JA";                                   want "A whole copy still goes up as before" 200 '"id":"dstep1"'
+check "and the steps added before it are let go" '[ ! -e "$AJB/dstep1.steps.php" ]'
+add '{"id":"dstep1","parts":[]}' "$JA";                 want "New steps now join on to the whole copy" 200 '"n":[5],"last":[50],"extra":0'
+add "$P1" "$JA";                                        want "Old steps sent late are not taken" 409 '"error":"whole"'
+# A drawing kept before this was built has no ends noted: only a whole copy is taken for it.
+php -r '$f = $argv[1]; $t = file_get_contents($f); $at = strpos($t, "\n"); $d = json_decode(substr($t, $at + 1), true); unset($d["dstep2"]["n"], $d["dstep2"]["last"]); file_put_contents($f, substr($t, 0, $at + 1) . json_encode($d));' "$AJB/index.php"
+add '{"id":"dstep2","updated":30,"parts":[{"lv":0,"from":2,"prev":2,"ops":[{"k":"s","t":3,"p":[]}]}]}' "$JA"; want "A drawing kept before this was built takes a whole copy first" 409 '"error":"whole"'
+# Taking a drawing out for good takes its added steps too.
+add '{"id":"dstep3","updated":50,"parts":[{"lv":0,"from":2,"prev":5,"ops":[{"k":"s","t":11,"p":[]}]}]}' "$JA"
+check "(steps are waiting beside dstep3)" '[ -f "$AJB/dstep3.steps.php" ]'
+ask locker-take '{"id":"dstep3"}' "$JA"
+check "Taking a drawing out for good takes its added steps too" '[ ! -e "$AJB/dstep3.steps.php" ] && [ ! -e "$AJB/dstep3.php" ]'
+add '{"id":"dstep3","updated":60,"parts":[{"lv":0,"from":3,"prev":11,"ops":[{"k":"s","t":12,"p":[]}]}]}' "$JA"; want "and steps for it are then refused" 404 '"error":"gone"'
+# The drawing, steps and all, stays inside the limit it always had.
+php -r '$f = $argv[1]; $t = file_get_contents($f); $at = strpos($t, "\n"); $d = json_decode(substr($t, $at + 1), true); $d["dstep1"]["bytes"] = 41943040 - 50; file_put_contents($f, substr($t, 0, $at + 1) . json_encode($d));' "$AJB/index.php"
+add '{"id":"dstep1","updated":4000,"parts":[{"lv":0,"from":5,"prev":50,"ops":[{"k":"s","t":60,"p":[1,2,3,4,5,6,7,8,9,10]}]}]}' "$JA"; want "Steps that would take a drawing past its limit are refused" 413 '"error":"big"'
+check "and nothing was added" '[ ! -e "$AJB/dstep1.steps.php" ]'
+# Thirty pieces sent at the same moment: every one is answered, none is lost, none is doubled.
+put "$sdoc" "$JA"
+for i in $(seq 1 30); do
+  ( curl -sS -o "$HERE/par-$i.txt" -X POST "$B?a=locker-add" -H 'Content-Type: application/json' -H 'X-QriousArt: 1' -b "$JA" --data-binary '{"id":"dstep1","updated":5000,"parts":[{"lv":0,"from":2,"prev":20,"ops":[{"k":"s","t":'"$((100 + i))"',"p":[]}]}]}' ) &
+done
+wait
+okn="$(grep -l '"ok":true' "$HERE"/par-*.txt | wc -l | tr -d ' ')"; wh="$(grep -l '"error":"whole"' "$HERE"/par-*.txt | wc -l | tr -d ' ')"
+check "Thirty pieces for the same place at the same moment: exactly one is taken, the rest are told to look again ($okn taken, $wh told)" '[ "$okn" = "1" ] && [ "$wh" = "29" ]'
+check "and exactly one line was added" '[ "$(tail -n +2 "$AJB/dstep1.steps.php" | wc -l | tr -d " ")" = "1" ]'
+ask locker-take '{"id":"dstep1"}' "$JA"; ask locker-take '{"id":"dstep2"}' "$JA"
+ask locker-out '{}' "$JP"
+
 echo "== AJ's own sign-in still works as before"
 get state "$JA";                                        want "AJ's sign-in is still signed in" 200 '"ready":true,"signedIn":true'
 ask hide '{"kind":"art","file":"test-piece.json"}' "$JA"; want "Hide still works for AJ" 200 '"art":["test-piece.json"]'

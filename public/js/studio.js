@@ -110,6 +110,7 @@
     root = d; rootThumb = "";
     SV.id = d.id; SV.upd = d.updated || 0; SV.since = 0;   // as it was opened, it is as saved as it will ever be
     JR.id = ""; JR.n = null;                               // and until it is known to be in the store, its first save is a whole copy
+    openedUpd = d.updated || 0;
     chain = zoomOn ? QA.allLevels(d) : [d];
     endPick();
     Z.chips = [];
@@ -295,11 +296,11 @@
       if (QA.area) chain.forEach(function (d) { QA.area.tidy(d, d === doc && AR ? AR.id : 0); });
       saved = STEP ? writeOut(meta, force, upd) : QA.store.save(root, meta);
     } catch (e) { if (!SAFE) throw e; saved = Promise.reject(e); }
-    saved.then(function () {
-      keepSoon(); slimCheck();
+    saved.then(function () { keepSoon(); slimCheck(); return true; }, function () { return false; }).then(function (ok) {
       // The locker kept up to date by itself (js/aj.js): a copy follows a little later, in the background.
-      if (QA.aj && !root.snapOf) QA.aj.autoKeep(root.id);
-    }, function () {});
+      // (The switch `stepsend`: the new steps go from this page itself, so they go even when the device could not save.)
+      if (QA.aj && root && !root.snapOf && (ok || SEND)) QA.aj.autoKeep(root.id);
+    });
     if (!SAFE) return saved.catch(function () {
       QA.toast("Couldn't save on this device. Use More, then Download drawing file, to keep it.");
     });
@@ -321,6 +322,9 @@
   // A step that is slow to be written (QA.STEP_WAIT) or fails is not waited for: the whole copy is written at
   // once instead, as it always was, and whole copies only for the next QA.STEP_REST.
   QA.WHOLE_EVERY = 30000; QA.STEP_WAIT = 5000; QA.STEP_REST = 120000;
+  // (the switch `stepsend`) js/aj.js asks this page which drawing is open, and takes its new steps from here.
+  var SEND = QA.isOn("savesafe") && QA.isOn("stepsave") && QA.isOn("stepsend") && !!QA.parts, openedUpd = 0;
+  if (SEND && QA.aj && QA.aj.live) QA.aj.live(function () { return root && !root.snapOf ? { doc: root, was: openedUpd } : null; });
   var STEP = QA.isOn("savesafe") && QA.isOn("stepsave") && !!QA.parts, JR = { id: "", n: null, heads: null, at: 0, seen: 0, rest: 0 };
   function inStore(d) { var st = QA.parts.state(d); JR.id = d.id; JR.n = st.n; JR.heads = st.heads; JR.at = Date.now(); JR.seen = d.updated || 0; }
   function writeOut(meta, force, upd) {

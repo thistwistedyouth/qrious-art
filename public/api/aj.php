@@ -183,6 +183,11 @@ const FRIEND_WAIT = 20;        // drawings one friend may have waiting for AJ
 const FRIEND_ALL = 200;        // waiting from all friends together
 const AJ_KEY = 'aj';           // AJ's own sign-in is this sketchbook (16 Dec 2026): nobody else can take the name
 const WHERES = ['', 'scrap', 'bin'];   // where a drawing in a locker sits: on its owner's timeline, in the scrapbook, in the bin
+// A STEP AT A TIME (21 Dec 2026, Clive: "Yes build legs 1 to 3"; the switch `stepsend`; docs/ideas/step-save.md).
+// The open studio page sends the NEW STEPS of a drawing that is already in its owner's locker, a few KB, and
+// they are added to the end of a file beside it. Only where they join on exactly; never a whole drawing.
+const STEPS_ONE = 2097152;     // one piece of new steps: 2 MB at most
+const LEVELS_MAX = 8;          // a drawing has 8 zoom levels at most (public/js/engine.js)
 const LOCKER_SMALL = 131072;   // the small picture kept with a drawing in a locker: 128 KB at most
 const LINE_MAX = 10;           // public timelines at most, Main and Community among them
 const LINE_NAME = 30;          // the longest name of a public timeline
@@ -656,6 +661,7 @@ function lockerWhere($w): string
 function lockerBack(string $book, string $id): void
 {
     if ($book === '') return;
+    bookLock($book);
     $index = lockerIndex($book);
     if (!isset($index[$id]) || lockerWhere($index[$id]['where'] ?? '') === '') return;
     $index[$id]['where'] = '';
@@ -669,7 +675,9 @@ function lockerPicFile(string $book, string $id): string
 }
 
 // Is this a studio drawing, and nothing else? Its card if so, null if not.
-function lockerDrawing(string $raw): ?array
+// ends (asked for by the locker only): how many steps each level has and the time of each level's last step,
+// which is what new steps must join on to (lockerEnds, below).
+function lockerDrawing(string $raw, ?array &$ends = null): ?array
 {
     $d = json_decode($raw, true, 24);
     if (!is_array($d) || ($d['app'] ?? null) !== 'qriousart' || isset($d['kind']) || isset($d['frames']) || isset($d['voice'])) return null;
@@ -689,6 +697,7 @@ function lockerDrawing(string $raw): ?array
     // No long text anywhere: a photo or a sound tucked into a drawing would be one. Read without copying (15 Dec
     // 2026: array_walk_recursive doubled the memory, too much for a 10 MB drawing), and names are checked too.
     if (!lockerNoLongText($d)) return null;
+    $ends = lockerEnds($d);
     $title = isset($d['title']) && is_string($d['title']) ? $d['title'] : '';
     $updated = $d['updated'] ?? 0;
     $updated = (is_int($updated) || is_float($updated)) && $updated > 0 && $updated < 9e15 ? (int) $updated : 0;
@@ -696,6 +705,162 @@ function lockerDrawing(string $raw): ?array
     $created = (is_int($created) || is_float($created)) && $created > 0 && $created < 9e15 ? (int) $created : 0;
     return ['id' => $id, 'title' => function_exists('mb_substr') ? mb_substr($title, 0, 120, 'UTF-8') : substr($title, 0, 120),
         'updated' => $updated, 'strokes' => $strokes, 'w' => (int) $d['w'], 'h' => (int) $d['h'], 'created' => $created];
+}
+
+// ---------------------------------------------------------------- a step at a time (the switch `stepsend`)
+// One lock for each sketchbook. The question that adds steps takes this one and NOT the lock for the whole
+// site, so thirty people drawing at once never wait for each other. Every other question that changes a
+// sketchbook's list takes the site's lock first and then this one, so the two never cross.
+function bookLock(string $book): void
+{
+    static $held = [];
+    if ($book === '' || isset($held[$book])) return;
+    $h = @fopen(privateDir() . '/' . $book . '.lock', 'c');
+    if ($h) { flock($h, LOCK_EX); $held[$book] = $h; }
+}
+
+function lockerStepsFile(string $book, string $id): string
+{
+    return privateDir() . '/' . $book . '/' . $id . '.steps.php';
+}
+
+function stepTime($op)
+{
+    $t = is_array($op) ? ($op['t'] ?? 0) : (is_object($op) ? ($op->t ?? 0) : 0);
+    return is_int($t) || is_float($t) ? $t : 0;
+}
+
+// Where each level of a drawing ends: n, how many steps it has; last, the time of its last step (0 if none).
+// Null if the drawing's levels cannot be read that way: then no steps are added to it, only a whole copy.
+function lockerEnds(array $d): ?array
+{
+    $n = [];
+    $last = [];
+    $lv = $d;
+    while (true) {
+        $log = $lv['log'] ?? null;
+        if (!is_array($log) || !array_is_list($log) || count($n) >= LEVELS_MAX) return null;
+        $n[] = count($log);
+        $last[] = $log ? stepTime($log[count($log) - 1]) : 0;
+        $deeper = $lv['deeper'] ?? null;
+        $next = is_array($deeper) ? ($deeper['doc'] ?? null) : null;
+        if (!is_array($next)) break;
+        $lv = $next;
+    }
+    return ['n' => $n, 'last' => $last];
+}
+
+// The new steps as they were sent, looked over. card: what the locker's list says of the drawing.
+// Answers ['n', 'last', 'strokes', 'title'] (the ends after these steps), 'whole' if they do not join on, or
+// null if this is not a piece of new steps at all.
+function lockerSteps(array $d, string $id, array $card)
+{
+    foreach ($d as $k => $v) if (!in_array($k, ['id', 'updated', 'parts'], true)) return null;
+    $parts = $d['parts'] ?? null;
+    if (!is_array($parts) || !array_is_list($parts) || count($parts) > LEVELS_MAX) return null;
+    $n = $card['n'] ?? null;
+    $last = $card['last'] ?? null;
+    if (!is_array($n) || !is_array($last) || !$n || count($n) !== count($last)) return 'whole';
+    if (!lockerNoLongText($d)) return null;
+    $strokes = 0;
+    $title = null;
+    $seen = [];
+    foreach ($parts as $p) {
+        if (!is_array($p) || !$p || array_is_list($p)) return null;
+        foreach ($p as $k => $v) if (!in_array($k, ['lv', 'from', 'prev', 'ops', 'head'], true)) return null;
+        $lv = $p['lv'] ?? null;
+        $ops = $p['ops'] ?? null;
+        $from = $p['from'] ?? null;
+        $prev = $p['prev'] ?? null;
+        if (!is_int($lv) || $lv < 0 || isset($seen[$lv]) || !is_int($from) || !(is_int($prev) || is_float($prev))) return null;
+        if (!is_array($ops) || !array_is_list($ops)) return null;
+        $seen[$lv] = true;
+        // THEY JOIN ON EXACTLY where this level ends on the server, after the very step it ends with. Or nothing is taken.
+        if ($lv >= count($n) || $from !== $n[$lv] || $prev != $last[$lv]) return 'whole';
+        foreach ($ops as $op) {
+            if (!is_array($op) || !isset($op['k']) || !is_string($op['k'])) return null;
+            if ($lv === 0 && $op['k'] === 's') $strokes++;
+        }
+        $has = array_key_exists('head', $p);
+        if (!$ops && !$has) return null;
+        if ($has) {
+            // Everything about the level that is not a step. Never its steps, never another level, never a photo or sound.
+            $h = $p['head'];
+            if (!is_array($h) || !$h || array_is_list($h) || isset($h['log']) || isset($h['kind']) || isset($h['frames']) || isset($h['voice'])) return null;
+            $deeper = $h['deeper'] ?? null;
+            if ($deeper !== null && (!is_array($deeper) || isset($deeper['doc']))) return null;
+            if (($deeper !== null) !== ($lv < count($n) - 1)) return 'whole';      // a level was added or taken away
+            if ($lv === 0) {
+                if (($h['app'] ?? null) !== 'qriousart' || ($h['id'] ?? null) !== $id) return null;
+                foreach (['w', 'h'] as $side) if (isset($card[$side]) && (int) $card[$side] > 0 && (int) ($h[$side] ?? 0) !== (int) $card[$side]) return null;
+                if (isset($h['title']) && is_string($h['title'])) $title = function_exists('mb_substr') ? mb_substr($h['title'], 0, 120, 'UTF-8') : substr($h['title'], 0, 120);
+            }
+        }
+        if ($ops) { $n[$lv] += count($ops); $last[$lv] = stepTime($ops[count($ops) - 1]); }
+    }
+    return ['n' => $n, 'last' => $last, 'strokes' => $strokes, 'title' => $title];
+}
+
+// The whole drawing: the copy in the locker with the steps added since joined on, in the order they came.
+// The same rule as the page's own (QA.parts.apply, public/js/core.js): a piece is taken only where it joins on.
+// {} stays {} and [] stays []: the drawing is read as objects, never as PHP arrays.
+function lockerJoin(string $raw, string $lines): ?string
+{
+    $d = json_decode($raw, false, 24);
+    if (!is_object($d)) return null;
+    foreach (explode("\n", $lines) as $line) {
+        if ($line === '' || $line[0] !== '{') continue;
+        $rec = json_decode($line, false, 24);
+        if (!is_object($rec) || !isset($rec->parts) || !is_array($rec->parts)) continue;
+        $u = $rec->updated ?? 0;
+        if (!(is_int($u) || is_float($u))) $u = 0;
+        $taken = 0;
+        foreach ($rec->parts as $p) {
+            if (!is_object($p) || !isset($p->lv, $p->from) || !is_int($p->lv) || !isset($p->ops) || !is_array($p->ops)) continue;
+            $lv = $d;
+            for ($k = 0; $k < $p->lv && is_object($lv); $k++) $lv = isset($lv->deeper) && is_object($lv->deeper) ? ($lv->deeper->doc ?? null) : null;
+            if (!is_object($lv) || !isset($lv->log) || !is_array($lv->log) || $p->from !== count($lv->log)) continue;
+            if (($lv->log ? stepTime($lv->log[count($lv->log) - 1]) : 0) != ($p->prev ?? 0)) continue;
+            foreach ($p->ops as $op) $lv->log[] = $op;
+            if (isset($p->head) && is_object($p->head)) {
+                $deep = isset($lv->deeper) && is_object($lv->deeper) ? ($lv->deeper->doc ?? null) : null;
+                foreach (array_keys(get_object_vars($lv)) as $k) {
+                    $k = (string) $k;
+                    if ($k !== 'log' && $k !== 'updated' && $k !== 'deeper' && !property_exists($p->head, $k)) unset($lv->{$k});
+                }
+                foreach (get_object_vars($p->head) as $k => $v) {
+                    $k = (string) $k;
+                    if ($k !== 'log' && $k !== 'deeper' && $k !== 'updated') $lv->{$k} = $v;
+                }
+                if (is_object($deep) && isset($p->head->deeper) && is_object($p->head->deeper)) {
+                    $nd = new stdClass();
+                    foreach (get_object_vars($p->head->deeper) as $k => $v) if ((string) $k !== 'doc') $nd->{(string) $k} = $v;
+                    $nd->doc = $deep;
+                    $lv->deeper = $nd;
+                }
+            }
+            if ($u > ($lv->updated ?? 0)) $lv->updated = $u;
+            $taken++;
+        }
+        if ($taken && $u > ($d->updated ?? 0)) $d->updated = $u;
+    }
+    $out = json_encode($d, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    return is_string($out) ? $out : null;
+}
+
+// A drawing as it stands in a locker, whole: its copy, and the steps added since if there are any. '' if it cannot be read.
+function lockerWhole(string $book, string $id): string
+{
+    $raw = (string) @file_get_contents(privateDir() . '/' . $book . '/' . $id . '.php');
+    $at = strpos($raw, "\n");
+    $doc = $at === false ? '' : substr($raw, $at + 1);
+    $more = lockerStepsFile($book, $id);
+    if ($doc === '' || !is_file($more)) return $doc;
+    $lines = (string) @file_get_contents($more);
+    $at = strpos($lines, "\n");
+    $lines = $at === false ? '' : substr($lines, $at + 1);
+    if (trim($lines) === '') return $doc;
+    return (string) lockerJoin($doc, $lines);
 }
 
 function lockerNoLongText(array $d): bool
@@ -1098,11 +1263,11 @@ if ($origin !== '') {
 }
 
 // Every question but two is a few words. The two that carry a drawing (locker-put, post-put) read it themselves, further down.
-$in = in_array($a, ['locker-put', 'locker-pic', 'post-put', 'post-pic', 'friend-ask'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
+$in = in_array($a, ['locker-put', 'locker-pic', 'locker-add', 'post-put', 'post-pic', 'friend-ask'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
 if (!is_array($in)) $in = [];
 
-// One change at a time.
-$lock = @fopen(privateDir() . '/lock', 'c');
+// One change at a time. (New steps for a drawing, locker-add, wait only for their own sketchbook: bookLock, above.)
+$lock = $a === 'locker-add' ? null : @fopen(privateDir() . '/lock', 'c');
 if ($lock) flock($lock, LOCK_EX);
 
 switch ($a) {
@@ -1310,8 +1475,10 @@ switch ($a) {
         $book = lockerBook();
         if ($book === '') out(401, ['error' => 'signed-out']);
         $raw = sentDrawing(LOCKER_ONE);
-        $card = lockerDrawing($raw);
+        $ends = null;
+        $card = lockerDrawing($raw, $ends);
         if ($card === null) out(400, ['error' => 'drawing']);
+        bookLock($book);
         $index = lockerIndex($book);
         $id = $card['id'];
         $was = isset($index[$id]) ? (int) $index[$id]['bytes'] : 0;
@@ -1323,11 +1490,61 @@ switch ($a) {
         $file = $dir . '/' . $id . '.php';
         if (!putFile($file, "<?php http_response_code(404); exit; __halt_compiler(); ?>\n" . $raw)) out(500, ['error' => 'store']);
         @chmod($file, 0600);
+        // A whole copy holds every step: the steps added since the last one are let go, and new ones join on to this.
+        @unlink(lockerStepsFile($book, $id));
         unset($card['id']);
         // A newer copy stays where the drawing was (timeline, scrapbook or bin) and keeps its small picture until a new one comes.
-        $index[$id] = $card + ['bytes' => strlen($raw), 'sent' => time()] + array_intersect_key($index[$id] ?? [], ['where' => 1, 'pic' => 1]);
+        $index[$id] = $card + ['bytes' => strlen($raw), 'sent' => time()] + (is_array($ends) ? $ends : [])
+            + array_intersect_key($index[$id] ?? [], ['where' => 1, 'pic' => 1]);
         writeData($book . '/index', $index);
         out(200, ['ok' => true, 'box' => lockerBox($book)]);
+
+    // ------------------------------------------------------------ the locker: the new steps of a drawing
+    // "Here are steps 656 to 660 of my drawing X." Found from the sign-in, never from the question. The drawing
+    // must already be in this sketchbook's own locker, and the steps must join on exactly where its copy ends:
+    // if not, nothing is taken and the page is told to send the whole drawing (409 whole). The steps are added
+    // to the end of a file; the rest of the drawing is not read. With no steps it only says where the copy ends.
+    case 'locker-add':
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        $raw = sentBody(STEPS_ONE);
+        // One line, as the page writes it: it is kept as it came, one piece to a line.
+        if ($raw === '' || $raw[0] !== '{' || strpbrk($raw, "\r\n") !== false) out(400, ['error' => 'steps']);
+        $d = json_decode($raw, true, 24);
+        $id = is_array($d) ? lockerId($d['id'] ?? null) : '';
+        if ($id === '') out(400, ['error' => 'steps']);
+        bookLock($book);
+        $index = lockerIndex($book);
+        $file = privateDir() . '/' . $book . '/' . $id . '.php';
+        if (!isset($index[$id]) || !is_file($file)) out(404, ['error' => 'gone']);
+        $c = $index[$id];
+        $to = lockerSteps($d, $id, $c);
+        if ($to === null) out(400, ['error' => 'steps']);
+        // (Where the copy ends, and when it was last changed: a page whose drawing lacks newer work can tell.)
+        if ($to === 'whole') out(409, ['error' => 'whole'] + array_intersect_key($c, ['n' => 1, 'last' => 1]) + ['updated' => (int) ($c['updated'] ?? 0)]);
+        $extra = (int) ($c['extra'] ?? 0);
+        if (!$d['parts']) out(200, ['ok' => true, 'n' => $c['n'], 'last' => $c['last'], 'extra' => $extra, 'updated' => (int) ($c['updated'] ?? 0)]);
+        // The drawing, steps and all, stays inside the limits it always had.
+        $line = $raw . "\n";
+        if ((int) $c['bytes'] + strlen($line) > unpackMax()) out(413, ['error' => 'big', 'max' => unpackMax()]);
+        if (lockerBytes($index) + strlen($line) > LOCKER_TOTAL) out(409, ['error' => 'space', 'max' => LOCKER_TOTAL]);
+        $more = lockerStepsFile($book, $id);
+        $fresh = !is_file($more);
+        $add = ($fresh ? GUARDLINE : '') . $line;
+        if (@file_put_contents($more, $add, FILE_APPEND | LOCK_EX) !== strlen($add)) out(500, ['error' => 'store']);
+        if ($fresh) @chmod($more, 0600);
+        $u = $d['updated'] ?? 0;
+        $c['n'] = $to['n'];
+        $c['last'] = $to['last'];
+        $c['strokes'] = (int) ($c['strokes'] ?? 0) + $to['strokes'];
+        $c['bytes'] = (int) $c['bytes'] + strlen($line);
+        $c['extra'] = $extra + strlen($line);
+        $c['sent'] = time();
+        if ((is_int($u) || is_float($u)) && $u > 0 && $u < 9e15) $c['updated'] = (int) $u;
+        if ($to['title'] !== null) $c['title'] = $to['title'];
+        $index[$id] = $c;
+        writeData($book . '/index', $index);
+        out(200, ['ok' => true, 'n' => $c['n'], 'last' => $c['last'], 'extra' => $c['extra'], 'updated' => (int) ($c['updated'] ?? 0)]);
 
     // The small picture of a drawing already in this sketchbook's locker: a real JPEG, 480 across and 128 KB at most.
     case 'locker-pic':
@@ -1335,6 +1552,7 @@ switch ($a) {
         if ($book === '') out(401, ['error' => 'signed-out']);
         $id = lockerId($_GET['id'] ?? null);
         if ($id === '') out(400, ['error' => 'pic']);
+        bookLock($book);
         $index = lockerIndex($book);
         if (!isset($index[$id])) out(404, ['error' => 'gone']);
         $raw = sentBody(LOCKER_SMALL);
@@ -1354,6 +1572,7 @@ switch ($a) {
         $id = lockerId($in['id'] ?? null);
         $where = $in['where'] ?? null;
         if ($id === '' || !is_string($where) || !in_array($where, WHERES, true)) out(400, ['error' => 'where']);
+        bookLock($book);
         $index = lockerIndex($book);
         if (!isset($index[$id])) out(404, ['error' => 'gone']);
         $index[$id]['where'] = $where;
@@ -1408,9 +1627,11 @@ switch ($a) {
         if ($book === '') out(401, ['error' => 'signed-out']);
         $id = lockerId($in['id'] ?? null);
         if ($id === '') out(400, ['error' => 'drawing']);
+        bookLock($book);
         $index = lockerIndex($book);
         if (isset($index[$id])) {
             @unlink(privateDir() . '/' . $book . '/' . $id . '.php');
+            @unlink(lockerStepsFile($book, $id));
             @unlink(lockerPicFile($book, $id));
             unset($index[$id]);
             writeData($book . '/index', $index);
@@ -1423,12 +1644,12 @@ switch ($a) {
         if ($book === '') out(401, ['error' => 'signed-out']);
         $id = lockerId($in['id'] ?? null);
         if ($id === '') out(400, ['error' => 'drawing']);
+        bookLock($book);
         $index = lockerIndex($book);
         $file = privateDir() . '/' . $book . '/' . $id . '.php';
         if (!isset($index[$id]) || !is_file($file)) out(404, ['error' => 'gone']);
-        $raw = (string) @file_get_contents($file);
-        $at = strpos($raw, "\n");
-        $doc = $at === false ? '' : substr($raw, $at + 1);
+        // The whole drawing: its copy with the steps added since joined on (the switch `stepsend`).
+        $doc = lockerWhole($book, $id);
         // Looked over once more on the way out: nothing but a studio drawing, with this very id, leaves.
         $card = lockerDrawing($doc);
         if ($card === null || $card['id'] !== $id) out(500, ['error' => 'store']);

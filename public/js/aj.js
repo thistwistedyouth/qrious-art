@@ -250,7 +250,9 @@
     // It belongs to another sketchbook that was signed in on this device: it is not saved into this one.
     if (ONE() && who && own && own !== who) return Promise.resolve({ ok: false, status: 409, error: "other" });
     if (who === "-") who = "";
+    var ends = stepOn() && QA.isDoc && QA.isDoc(doc) ? QA.parts.state(doc) : null;   // as it is at the moment it is sent
     return sendDoc("locker-put", doc, LOCKER_ONE, stop).then(boxNorm).then(function (j) {
+      if (j.ok && ends) SS = { id: doc.id, n: ends.n, last: ends.last, heads: ends.heads, pic: Date.now() };
       if (j.ok && ONE() && doc && typeof doc.id === "string") ownSet(doc.id, who);
       // A copy sent by hand also settles any automatic copy still waiting for this drawing.
       if (j.ok && doc && typeof doc.id === "string") {
@@ -366,8 +368,96 @@
     var m = akRead(), a = m[id] || (m[id] = {}), t = Date.now();
     a.want = t; a.next = 0; a.tries = 0; akWrite(m);
     // 20 seconds after the last save, but never more than 3 minutes after the first one waiting.
+    // (The switch `stepsend`: for the drawing open in the studio only its new steps go, so they go
+    // QA.STEP_EVERY after the first save waiting, however long she keeps drawing.)
     if (!akFirst) akFirst = t;
-    akSoon(Math.min(20e3, akFirst + 180e3 - t));
+    akSoon(Math.min(20e3, akFirst + (stepOn() && liveDoc(id) ? QA.STEP_EVERY : 180e3) - t));
+  }
+
+  // ---------- a step at a time, to the server (21 Dec 2026, the switch `stepsend`; docs/ideas/step-save.md) ----------
+  // For the drawing OPEN IN THE STUDIO, what goes to the sketchbook is no longer the whole drawing read back from
+  // the device's store, but THE NEW STEPS, straight from the page (locker-add): a few KB about every 20 seconds.
+  // So the server no longer depends on the device's store: if the store fails, the server is seconds behind.
+  // The same rules as every automatic copy (akOn, akRun): signed in, the first sketchbook, a studio drawing, never
+  // an older version, only started by the studio's save. The whole copy (lockerPut) is still what goes the first
+  // time, whenever the server says the steps do not join on, and whenever anything here is unsure.
+  //   LIVE: the studio's own answer to "which drawing is open?" {doc, was}: was is its "updated" as it was opened.
+  //   SS:   where the server's copy of that drawing is known to end (n, last), and its heads as last sent.
+  QA.STEP_EVERY = 20e3;
+  var LIVE = null, SS = { id: "", n: null, last: null, heads: null, pic: 0 };
+  var STEPS_ONE = 2097152, STEPS_FOLD = 4194304, STEP_PIC = 180e3;
+  function stepOn() { return QA.isOn("stepsend") && QA.isOn("stepsave") && QA.isOn("savesafe") && !!QA.parts; }
+  function liveNow() { var v = null; try { v = LIVE ? LIVE() : null; } catch (e) {} return v && v.doc ? v : null; }
+  function liveDoc(id) { var v = liveNow(); return v && v.doc.id === id ? v.doc : null; }
+  // Does the server's copy end somewhere inside this drawing, on the very steps it has? Then the rest can follow.
+  function joinsOn(doc, n, last) {
+    var L = QA.parts.levels(doc), k, e;
+    if (!Array.isArray(n) || !Array.isArray(last) || n.length !== L.length || last.length !== n.length) return false;
+    for (k = 0; k < L.length; k++) {
+      if (typeof n[k] !== "number" || n[k] < 0 || n[k] > L[k].log.length) return false;
+      e = L[k].log[n[k] - 1];
+      if (((e && e.t) || 0) !== (Number(last[k]) || 0)) return false;
+    }
+    return true;
+  }
+  // NEWER WORK FROM ANOTHER DEVICE is on the server and this drawing does not have it. Nothing is merged and
+  // nothing is lost: the server's one is brought down first and kept as a drawing of its own, "Name (other
+  // device)", and only then does this one go up.
+  function keepOther(id) {
+    return ask("locker-get", { id: id }).then(function (r) {
+      var d = r && r.doc;
+      if (!r.ok || !QA.isDoc(d) || d.id !== id || d.kind || !d.log.length) return false;
+      d.id = QA.newDoc().id;
+      d.title = String(d.title || "Untitled").slice(0, 80) + " (other device)";
+      return keepHere(d, false, "").then(function () {
+        QA.toast("Newer work on this drawing was saved from another device. It is kept on My timeline as \u201c" + d.title + "\u201d.", 14000);
+        return true;
+      }, function () { return false; });
+    });
+  }
+  function stepPut(doc, was, stop) {
+    var who = whoKey(), own = ownerOf(doc.id), id = doc.id;
+    if (ONE() && who && own && own !== who) return Promise.resolve({ ok: false, status: 409, error: "other" });
+    function whole() { return lockerPut(doc, stop); }
+    function learn(j) {
+      if (!joinsOn(doc, j.n, j.last)) return false;
+      SS = { id: id, n: j.n, last: j.last, heads: null, pic: SS.id === id ? SS.pic : 0 };
+      return true;
+    }
+    // The server's copy does not end inside this drawing. If it was saved after this device's copy was opened,
+    // it is another device's newer work: kept first (keepOther). Either way the whole drawing then goes.
+    function apart(j) {
+      if (!(Number(j.updated) > (Number(was) || 0)) || !Array.isArray(j.n)) return whole();
+      return keepOther(id).then(function (kept) { return kept ? whole() : { ok: false, status: 409, error: "newer" }; });
+    }
+    function send(again) {
+      var d = SS.id === id && SS.n ? QA.parts.diff(doc, SS) : null, json;
+      if (!d) return whole();
+      if (!d.parts.length) return Promise.resolve({ ok: true, status: 200, same: true });
+      try { json = JSON.stringify({ id: id, updated: doc.updated || 0, parts: d.parts }); } catch (e) { return whole(); }
+      if (json.length > STEPS_ONE / 3) return whole();     // (a letter can be three bytes: well inside the server's 2 MB)
+      return ask("locker-add", json, "application/json", stop).then(function (j) {
+        if (j.ok === true && Array.isArray(j.n)) {
+          SS = { id: id, n: d.now.n, last: d.now.last, heads: d.now.heads, pic: SS.id === id ? SS.pic : 0 };
+          // Its small picture follows now and then, and a whole copy once the added steps have grown long.
+          if (Number(j.extra) > STEPS_FOLD) return whole();
+          if (ONE() && Date.now() - SS.pic > STEP_PIC) { SS.pic = Date.now(); lockerPic(id, doc); }
+          if (ONE()) ownSet(id, who === "-" ? "" : who);
+          return { ok: true, status: 200 };
+        }
+        SS = { id: "", n: null, last: null, heads: null, pic: 0 };
+        if (j.status === 409 && j.error === "whole") return !again && learn(j) ? send(true) : apart(j);
+        if (j.status === 404 || j.status === 400 || j.status === 413) return whole();
+        return j;    // signed out, no room, offline: said and tried again as for a whole copy
+      });
+    }
+    if (SS.id === id && SS.n) return send(false);
+    // First, where does the server's copy end? (The same question with no steps in it.)
+    return ask("locker-add", JSON.stringify({ id: id, parts: [] }), "application/json", stop).then(function (j) {
+      if (j.ok === true && Array.isArray(j.n)) return learn(j) ? send(false) : apart(j);
+      if (j.status === 404 || j.status === 400 || j.status === 409) return whole();
+      return j;
+    });
   }
   function akRun() {
     akTimer = 0;
@@ -379,17 +469,21 @@
     if (!id) return;
     akBusy = true; akNow = id;
     var cut = akCut = window.AbortController ? new AbortController() : null;
-    QA.store.get(id).then(function (doc) {
+    // The drawing open in the studio is taken from the page itself (the switch `stepsend`), any other from the store.
+    var live = stepOn() ? liveNow() : null, want0 = m[id].want;
+    if (live && live.doc.id !== id) live = null;
+    (live ? Promise.resolve(live.doc) : QA.store.get(id)).then(function (doc) {
       // Gone from the device, an older version, or nothing drawn yet: nothing to copy.
       if (!QA.isDoc(doc) || doc.snapOf || !doc.log.some(function (o) { return o.k === "s" || o.k === "fill"; })) return { gone: true };
       if (cut && cut.signal.aborted) return { ok: false, status: 0, error: "offline" };   // stopped before it set off
-      return lockerPut(doc, cut ? cut.signal : null);
+      return live ? stepPut(doc, live.was, cut ? cut.signal : null) : lockerPut(doc, cut ? cut.signal : null);
     }, function () { return { gone: true }; }).then(function (r) {
       var m2 = akRead(), a = m2[id];
       akNow = ""; akCut = null;
       if (!a) { akBusy = false; akSoon(1500); return; }   // it was let go meanwhile (akDrop): on to the next
       if (r.gone) delete m2[id];
-      else if (r.ok) { a.sent = a.want; delete a.err; a.tries = 0; a.at = Date.now(); }
+      // (From the page, what went is what was drawn when it set off: anything saved since goes with the next.)
+      else if (r.ok) { a.sent = live ? want0 : a.want; delete a.err; a.tries = 0; a.at = Date.now(); }
       else {
         a.err = r.status === 401 ? "out" : r.status === 413 || r.error === "big" ? "big" : r.error === "full" || r.error === "space" ? "full"
           : r.status === 403 && !r.error ? "guard" : r.status === 0 ? "offline" : "other";
@@ -399,7 +493,8 @@
       }
       akWrite(m2);
       akBusy = false;
-      if (r.ok || r.gone) akSoon(1500);
+      if (r.ok && live && a.sent !== a.want) { akFirst = Date.now(); akSoon(QA.STEP_EVERY); }
+      else if (r.ok || r.gone) akSoon(1500);
     });
   }
   // One login: the drawings on this device that are not in the sketchbook yet go up one at a time, by one tap
@@ -691,6 +786,7 @@
 
   QA.aj = {
     autoKeep: autoKeep,   // the studio calls this each time it saves (the locker kept up to date, above)
+    live: function (get) { LIVE = typeof get === "function" ? get : null; },   // the studio says which drawing is open (the switch `stepsend`)
     hidden: hidden,
     published: published,
     state: state,
