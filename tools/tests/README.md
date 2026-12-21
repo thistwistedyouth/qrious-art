@@ -6,6 +6,7 @@ They are not part of the quick round (`tools/check.sh`) and GitHub does not run 
 
 1. Start the site: `php -S 127.0.0.1:8791 -t public` (from the project folder).
 2. Run one: `node tools/tests/same.js` (Playwright must be there; a session's computer has it).
+To keep pictures of the screen as a test goes, give a folder: `SHOTS=/some/folder node tools/tests/areas.js`. Without it no picture is made.
 3. Afterwards remove the test leftovers: the folders `public/api/private` and `qriousart-private` beside the project, if they appeared.
 
 | File | What it proves |

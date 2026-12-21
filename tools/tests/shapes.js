@@ -97,7 +97,7 @@ function straight(p) {            // are the points of a stroke all on the line 
   await drag(pg, 120, 200, 420, 200);
   s = await state(pg); op = s.log[s.log.length - 1];
   ok('The rubber rubs out in a straight line too', op.tool === 'eraser' && op.sh[0] === 1 && s.same);
-  await pg.screenshot({ path: __dirname + '/shapes1.png' });
+  if (process.env.SHOTS) await pg.screenshot({ path: process.env.SHOTS + '/shapes1.png' });
   // PERSPECTIVE: a square on a layer of its own, then Warp, Perspective, a corner dragged
   await pg.evaluate(() => document.querySelector('.tool[data-tool="ink"]').click());
   if (await pg.locator('#layersBtn').isVisible()) await pg.click('#layersBtn'); await pg.click('#addLayer');
@@ -118,7 +118,7 @@ function straight(p) {            // are the points of a stroke all on the line 
     for (let k = 1; k <= 6; k++) await pg.mouse.move(st.x + hs[i].x + dx * k / 6, st.y + hs[i].y + dy * k / 6);
     await pg.mouse.up(); await pg.waitForTimeout(150);
   }
-  await pg.screenshot({ path: __dirname + '/persp-during.png' });
+  if (process.env.SHOTS) await pg.screenshot({ path: process.env.SHOTS + '/persp-during.png' });
   await pg.click('#poseDone');
   s = await state(pg); op = s.log[s.log.length - 1];
   ok('Done writes one ordinary warp step (box and 18 numbers)', op.k === 'shape' && Array.isArray(op.box) && op.w.length === 18, JSON.stringify(op.w));
@@ -131,7 +131,7 @@ function straight(p) {            // are the points of a stroke all on the line 
     ok('The far half is shorter than the near half (it leans away)', rest < top, 'near ' + top + ', far ' + rest);
   }
   ok('The paper equals the drawing drawn fresh from its file', s.same);
-  await pg.screenshot({ path: __dirname + '/persp-after.png' });
+  if (process.env.SHOTS) await pg.screenshot({ path: process.env.SHOTS + '/persp-after.png' });
   await pg.click('#undoBtn'); s = await state(pg);
   ok('Undo puts the square back', s.same);
   await ctx.close();
