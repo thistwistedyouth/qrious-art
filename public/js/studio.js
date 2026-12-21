@@ -29,6 +29,7 @@
     sheet.style.transform = "translate(" + V.x + "px," + V.y + "px) scale(" + V.s + ")";
     if (Z.pick) drawGuides();   // the box's corner stays the same size under a finger
     if (pose) drawPose();       // so do the handles of a layer being moved or bent
+    else if (AR && AR.on) areaShow();   // and the look of an area
   }
   function fit() {
     if (!doc) return;
@@ -135,8 +136,10 @@
     if (!doc.nextLayer) doc.nextLayer = 2;
     view.width = guides.width = d.w; view.height = guides.height = d.h;
     sheet.style.width = d.w + "px"; sheet.style.height = d.h + "px";
+    if (AR) areaClose();
     if (P) P.free();
     P = new QA.Painting(d);
+    if (RECENT) usedFrom(d);
     var end = 0, strokes = 0, t0 = performance.now();
     var quick = !!(k === 0 && pics && pics.n === d.log.length && pics.sig === logSig(d) && P.adopt(d.log, pics));
     // Quicker opening (20 Dec 2026, the switches `catchup` and `standing`; Clive: "it always seems to load with
@@ -229,7 +232,7 @@
   function strokeCount() {
     var n = 0;
     chain.forEach(function (d) { for (var i = 0; i < d.log.length; i++) if (d.log[i].k === "s") n++; });
-    return n;
+    return n;   // fills are not counted: "strokes" is how many lines were drawn
   }
   function thumb() {
     // The paper already shows the picture unless something is waiting to be shown (the switch `swift`).
@@ -255,6 +258,7 @@
     var deep = QA.levels(root).length;
     if (deep > 1) meta.levels = deep;                   // "zooms 3 deep" on the timeline
     if (root.snapOf) meta.snapOf = root.snapOf;   // an older version stays marked as one
+    if (QA.area) chain.forEach(function (d) { QA.area.tidy(d, d === doc && AR ? AR.id : 0); });
     var saved = QA.store.save(root, meta);
     saved.then(function () {
       keepSoon(); slimCheck();
@@ -453,7 +457,8 @@
   function startPick() {
     if (!zoomOn || !doc || drawing || RR) return;
     if (!doc.deeper && chain.length >= QA.MAX_LEVELS) { QA.toast("This drawing is as deep as it can go: " + QA.MAX_LEVELS + " levels."); return; }
-    if (!doc.log.some(function (op) { return op.k === "s"; })) { QA.toast("Draw something first, then zoom into it."); return; }
+    if (!doc.log.some(function (op) { return op.k === "s" || op.k === "fill"; })) { QA.toast("Draw something first, then zoom into it."); return; }
+    areaClose();
     var b = QA.zoomBox(doc), r = stage.getBoundingClientRect(), w = doc.w * 0.25;
     if (b) Z.box = { x: b.x, y: b.y, w: b.w };
     else {
@@ -731,7 +736,7 @@
   function layerHasPaint(id) {
     var has = false;
     P.active.forEach(function (o) {
-      if ((o.k === "s" && o.layer === id && !QA.TOOLS[o.tool].direct) || (o.k === "layer+" && o.id === id && typeof o.from === "number") || (o.k === "merge" && o.layer === id)) has = true;
+      if ((o.k === "s" && o.layer === id && !QA.TOOLS[o.tool].direct) || (o.k === "fill" && o.layer === id && o.tool !== "eraser") || (o.k === "layer+" && o.id === id && typeof o.from === "number") || (o.k === "merge" && o.layer === id)) has = true;
       else if (o.k === "clear" && o.layer === id) has = false;
     });
     return has;
@@ -966,6 +971,7 @@
     if (!doc || drawing || RR || opening || pose || Z.pick) return;
     if (A && A.show) stopShow();
     if (!P.isVisible(S.layer)) { QA.toast("This layer is hidden. Show it first."); return; }
+    areaClose();
     pose = { id: S.layer };
     if (!setPoseMode(mode)) { pose = null; QA.toast("This layer has nothing on it yet."); return; }
     tap = null; clearTimeout(holdTimer); cursor.style.display = "none";
@@ -1134,25 +1140,49 @@
   // Press and drag: a look of the shape follows, and lifting lays it with the brush chosen as an ORDINARY STROKE
   // (js/engine.js, the top), so it replays, undoes and mirrors like a line drawn by hand. Nothing is drawn on
   // the layer until the lift, so the drag costs next to nothing.
-  var NEAT = QA.isOn("neat"), NEAT_N = { line: 1, rect: 2, oval: 3, tri: 4 };
-  S.shape = ""; S.even = false;
-  // Where the drag has got to, with Even worked in.
+  var NEAT = QA.isOn("neat"), MORE = NEAT && QA.isOn("neatmore"), HOLDLINE = NEAT && QA.isOn("holdline");
+  // More of them (21 Dec 2026, the switch `neatmore`): star, heart, arrow and a curved line, and the tick From
+  // the middle. Still ordinary strokes. A curved line bends the way the drag wandered from the straight.
+  var NEAT_N = { line: 1, rect: 2, oval: 3, tri: 4, star: 5, heart: 6, arrow: 7, curve: 8 }, CLOSED = { rect: 1, oval: 1, tri: 1, star: 1, heart: 1 };
+  S.shape = ""; S.even = false; S.filled = false; S.mid = false;
+  // Where the drag has got to, with Even and From the middle worked in.
   function neatTo(d, pt) {
-    var dx = pt.x - d.x0, dy = pt.y - d.y0, m, a;
-    if (S.even && d.shape === "line") { a = Math.round(Math.atan2(dy, dx) * 4 / Math.PI) * Math.PI / 4; m = Math.sqrt(dx * dx + dy * dy); dx = Math.cos(a) * m; dy = Math.sin(a) * m; }
+    var ox = d.mid ? d.mx : d.x0, oy = d.mid ? d.my : d.y0, dx = pt.x - ox, dy = pt.y - oy, m, a;
+    if (d.shape === "curve") d.path.push(pt.x, pt.y);
+    if (S.even && !CLOSED[d.shape]) { a = Math.round(Math.atan2(dy, dx) * 4 / Math.PI) * Math.PI / 4; m = Math.sqrt(dx * dx + dy * dy); dx = Math.cos(a) * m; dy = Math.sin(a) * m; }
     else if (S.even) { m = Math.max(Math.abs(dx), Math.abs(dy)); dx = dx < 0 ? -m : m; dy = (dy < 0 ? -m : m) * (d.shape === "tri" ? 0.866 : 1); }
-    d.x1 = d.x0 + dx; d.y1 = d.y0 + dy;
+    if (d.mid) { d.x0 = ox - dx; d.y0 = oy - dy; }
+    d.x1 = ox + dx; d.y1 = oy + dy;
   }
   // The points of the shape, a few dots apart: [x, y, x, y, ...].
   function neatPts(d) {
-    var out = [], x0 = d.x0, y0 = d.y0, x1 = d.x1, y1 = d.y1, mx = (x0 + x1) / 2, C, i, j, n;
+    var out = [], x0 = d.x0, y0 = d.y0, x1 = d.x1, y1 = d.y1, mx = (x0 + x1) / 2, my = (y0 + y1) / 2, C, i, j, n, a, r, t;
+    var w = Math.abs(x1 - x0), h = Math.abs(y1 - y0), top = Math.min(y0, y1);
     if (d.shape === "oval") {
-      var rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2;
-      n = Math.max(24, Math.ceil(Math.PI * (rx + ry) / 6));
-      for (i = 0; i <= n; i++) out.push(mx + rx * Math.cos(i / n * 6.2831853), (y0 + y1) / 2 + ry * Math.sin(i / n * 6.2831853));
+      n = Math.max(24, Math.ceil(Math.PI * (w + h) / 12));
+      for (i = 0; i <= n; i++) out.push(mx + w / 2 * Math.cos(i / n * 6.2831853), my + h / 2 * Math.sin(i / n * 6.2831853));
       return out;
     }
-    C = d.shape === "line" ? [x0, y0, x1, y1] : d.shape === "tri" ? [mx, y0, x1, y1, x0, y1, mx, y0] : [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0];
+    if (d.shape === "star") {            // five points, upright, as wide and as tall as the drag
+      for (C = [], i = 0; i <= 10; i++) { a = -1.5707963 + i * 0.62831853; r = i % 2 ? 0.42 : 1; C.push(mx + Math.cos(a) * r / 0.9510565 * w / 2, top + (Math.sin(a) * r + 1) / 1.809017 * h); }
+    } else if (d.shape === "heart") {    // upright too: the dip at the top, the point at the bottom
+      for (C = [], i = 0; i <= 48; i++) {
+        t = i / 48 * 6.2831853;
+        C.push(mx + Math.pow(Math.sin(t), 3) * w / 2, top + (11.98 - (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))) / 28.98 * h);
+      }
+    } else if (d.shape === "arrow") {    // the line, then out to one barb, back to the tip, and out to the other
+      a = Math.atan2(y1 - y0, x1 - x0); r = Math.min(Math.sqrt(w * w + h * h) * 0.35, Math.max(18, d.op.size * 3));
+      C = [x0, y0, x1, y1, x1 - Math.cos(a - 0.5) * r, y1 - Math.sin(a - 0.5) * r, x1, y1, x1 - Math.cos(a + 0.5) * r, y1 - Math.sin(a + 0.5) * r];
+    } else if (d.shape === "curve") {
+      // The place where the drag was furthest from the straight line is where the curve passes, half way along.
+      var lx = x1 - x0, ly = y1 - y0, len = Math.sqrt(lx * lx + ly * ly) || 1, far = 0, fx = mx, fy = my, q;
+      for (i = 0; i < d.path.length; i += 2) {
+        q = Math.abs((d.path[i] - x0) * ly - (d.path[i + 1] - y0) * lx) / len;
+        if (q > far) { far = q; fx = d.path[i]; fy = d.path[i + 1]; }
+      }
+      if (far < 3) C = [x0, y0, x1, y1];
+      else for (C = [], fx = 2 * fx - mx, fy = 2 * fy - my, i = 0; i <= 24; i++) { t = i / 24; C.push((1 - t) * (1 - t) * x0 + 2 * t * (1 - t) * fx + t * t * x1, (1 - t) * (1 - t) * y0 + 2 * t * (1 - t) * fy + t * t * y1); }
+    } else C = d.shape === "line" ? [x0, y0, x1, y1] : d.shape === "tri" ? [mx, y0, x1, y1, x0, y1, mx, y0] : [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0];
     out.push(C[0], C[1]);
     for (i = 2; i < C.length; i += 2) {
       n = Math.max(1, Math.ceil(Math.sqrt(Math.pow(C[i] - C[i - 2], 2) + Math.pow(C[i + 1] - C[i - 1], 2)) / 6));
@@ -1162,32 +1192,311 @@
   }
   // The look of it while the finger drags, on the sheet over the stage (the pose's), never on the layer.
   function neatLook(d) {
-    var g = overFit(), p = neatPts(d), i, k;
+    var g = overFit(), p = neatPts(d), i, k, fill = FILL && S.filled && CLOSED[d.shape];
     over.hidden = false;
     g.lineJoin = g.lineCap = "round";
     for (k = 0; k < (d.op.mirror ? 2 : 1); k++) {
       g.beginPath();
       for (i = 0; i < p.length; i += 2) g.lineTo((k ? doc.w - p[i] : p[i]) * V.s + V.x, p[i + 1] * V.s + V.y);
-      g.globalAlpha = 0.4; g.lineWidth = Math.max(1, d.op.size * V.s); g.strokeStyle = QA.TOOLS[d.op.tool].direct ? "#888888" : d.op.color; g.stroke();
+      g.globalAlpha = 0.4; g.strokeStyle = g.fillStyle = QA.TOOLS[d.op.tool].direct ? "#888888" : d.op.color;
+      if (fill) g.fill(); else { g.lineWidth = Math.max(1, d.op.size * V.s); g.stroke(); }
       g.globalAlpha = 1; g.lineWidth = 1.5; g.strokeStyle = "#1f6fe0"; g.stroke();
     }
   }
-  function neatOff() { over.hidden = true; over.width = over.height = 0; }
+  function overOff() { over.hidden = true; over.width = over.height = 0; }
+  function neatOff() { if (AR.on && AR.id) areaShow(); else overOff(); }
+  function shNote(d) { return [NEAT_N[d.shape], d.x0, d.y0, d.x1, d.y1].map(function (n, j) { return j ? Math.round(n * 10) : n; }); }
   function neatEnd(d) {
     var p = neatPts(d), i;
     drawing = null; neatOff();
     if (Math.max(Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0)) < 3) { QA.toast("Press and drag across the paper to draw the shape."); return; }
+    if (FILL && S.filled && CLOSED[d.shape]) { neatFill(d, p); return; }
     if (!P.beginStroke(d.op)) return;
-    d.op.sh = [NEAT_N[d.shape], d.x0, d.y0, d.x1, d.y1].map(function (n, j) { return j ? Math.round(n * 10) : n; });
+    d.op.sh = shNote(d);
     for (i = 0; i < p.length; i += 2) push(d, p[i], p[i + 1], 0.6, 0, i ? 4 : 0);
     P.endStroke();
     doc.log.push(d.op);
+    if (!QA.TOOLS[d.op.tool].direct) usedColour(d.op.color);
     afterChange(true);
   }
+  // Filled (the switch `fill`): the shape is an area, and one "fill" step lays the colour over all of it, the
+  // way the brush chosen lays colour. With the rubber, the shape is rubbed out. Kept to the area being painted in.
+  function neatFill(d, p) {
+    var W = doc.w, H = doc.h, on = QA.area.loop(p, W, H), i, q, m, A, id, op, tool = d.op.tool;
+    if (d.op.mirror) {
+      for (q = p.slice(), i = 0; i < q.length; i += 2) q[i] = W - q[i];
+      for (m = QA.area.loop(q, W, H), i = 0; i < on.length; i++) if (m[i]) on[i] = 1;
+    }
+    if (AR.on && AR.keep && AR.dots) for (i = 0; i < on.length; i++) if (!AR.dots[i] === !AR.out) on[i] = 0;
+    A = QA.area.pack(on, W, H);
+    if (!A || A.err) { QA.toast("None of that shape is on the page where it can be filled."); return; }
+    id = QA.area.keep(doc, A);
+    if (!id) { QA.toast("This drawing already carries " + QA.area.MAX + " areas, which is the most it can."); return; }
+    op = { k: "fill", layer: d.op.layer, ar: id, color: d.op.color, t: d.op.t, sh: shNote(d) };
+    if (tool === "eraser") op.tool = tool;
+    else if (!QA.TOOLS[tool].direct && tool !== "trail") { op.tool = tool; if (d.op.a) op.a = d.op.a; if (d.op.in) op.in = 1; }
+    if (op.tool !== "eraser") usedColour(op.color);
+    record(op);
+  }
+  // Hold still to straighten (the switch `holdline`): a line drawn by hand, held still at its end for a moment
+  // before the lift, becomes a straight line from where it began. The end can still be moved before letting go.
+  function straighten(d) {
+    if (drawing !== d || d.shape || d.area || !d.op.p.length) return;
+    var x0 = d.op.p[0] / 10, y0 = d.op.p[1] / 10;
+    if (Math.sqrt((d.rx - x0) * (d.rx - x0) + (d.ry - y0) * (d.ry - y0)) < 30) return;
+    P.cancelStroke(); QA.sound.stop();
+    d.op.p = []; d.shape = "line"; d.mid = false; d.path = [];
+    d.x0 = x0; d.y0 = y0; d.x1 = d.rx; d.y1 = d.ry;
+    dirty = true; neatLook(d);
+  }
+  function stillArm(e, d) {
+    if (d.still && Math.abs(e.clientX - d.hx) + Math.abs(e.clientY - d.hy) <= 6) return;
+    clearTimeout(d.still);
+    d.hx = e.clientX; d.hy = e.clientY;
+    d.still = setTimeout(function () { straighten(d); }, 650);
+  }
   if (NEAT) {
+    if (!MORE) Array.prototype.slice.call($("neat").options).forEach(function (o) { if (NEAT_N[o.value] > 4) $("neat").removeChild(o); });
     $("neat").value = "";
-    $("neat").addEventListener("change", function (e) { S.shape = NEAT_N[e.target.value] ? e.target.value : ""; $("neatEvenSet").hidden = !S.shape; });
+    $("neat").addEventListener("change", function (e) {
+      S.shape = NEAT_N[e.target.value] ? e.target.value : "";
+      $("neatEvenSet").hidden = !S.shape;
+      $("neatFillSet").hidden = !(FILL && CLOSED[S.shape]);
+      $("neatMidSet").hidden = !(MORE && S.shape && S.shape !== "curve");
+    });
     $("neatEven").addEventListener("change", function (e) { S.even = e.target.checked; });
+    $("neatFill").addEventListener("change", function (e) { S.filled = e.target.checked; });
+    $("neatMid").addEventListener("change", function (e) { S.mid = e.target.checked; });
+  }
+
+  // ---------- areas: fill, fade, paint inside (21 Dec 2026, docs/ideas/areas.md) ----------
+  // Clive: "an option to fill or draw only inside a freehand drawn shape so say if water colour you could colour
+  // up to a freehand shape's internal boundaries". An AREA is a part of the page. It is made by a tap inside
+  // her lines, by a line drawn round, or it is the whole page (js/area.js finds it, once, and the drawing
+  // carries it). Then: Fill, Fade, or Paint inside (every stroke after that is kept to it, until Done).
+  // Switches: `area` (the button and the bar), `fill`, `keepin` (Draw round it, Paint inside, Outside instead),
+  // `grad` (Fade, Whole page). The area lights up first: nothing is laid until she chooses.
+  var AREA = QA.isOn("area") && !!QA.area, FILL = AREA && QA.isOn("fill"), KEEPIN = AREA && QA.isOn("keepin"), GRAD = AREA && QA.isOn("grad");
+  var AR = { on: false, pick: "tap", id: 0, whole: false, bare: false, out: false, keep: false, fade: false, dots: null, pic: null, picOf: "", pad: 0, note: "" };
+  function vis(id, on) { var el = $(id), sw = el.getAttribute("data-switch"); el.hidden = !on || (!!sw && !QA.isOn(sw)); }
+  // What the sheet over the stage shows for the area: tinted while it is being chosen, only its edge while it
+  // is painted in. extra(g): something more to draw over it (the loop or the fade being dragged).
+  function areaShow(extra) {
+    if (pose) return;
+    var M = AR.on && AR.id ? P.areaSheet(AR.id) : null, kind = AR.keep ? "edge" : "tint", c, x, i, pad, g;
+    if (!M && !extra) { overOff(); return; }
+    if (M && AR.picOf !== kind + AR.id) {
+      if (AR.pic) AR.pic.width = AR.pic.height = 0;
+      pad = kind === "edge" ? 3 : 0;
+      c = document.createElement("canvas"); c.width = M.w + pad * 2; c.height = M.h + pad * 2; x = c.getContext("2d");
+      if (pad) {
+        for (i = 0; i < 8; i++) x.drawImage(M.canvas, pad + Math.round(Math.cos(i * 0.7854) * pad), pad + Math.round(Math.sin(i * 0.7854) * pad));
+        x.globalCompositeOperation = "destination-out"; x.drawImage(M.canvas, pad, pad);
+      } else x.drawImage(M.canvas, 0, 0);
+      x.globalCompositeOperation = "source-in"; x.fillStyle = pad ? "#1f6fe0" : "rgba(31,111,224,0.42)"; x.fillRect(0, 0, c.width, c.height);
+      AR.pic = c; AR.picOf = kind + AR.id; AR.pad = pad;
+    }
+    g = overFit();
+    over.hidden = false;
+    if (M) g.drawImage(AR.pic, (M.x - AR.pad) * V.s + V.x, (M.y - AR.pad) * V.s + V.y, AR.pic.width * V.s, AR.pic.height * V.s);
+    if (extra) extra(g);
+  }
+  // The bar's words and buttons, from where things stand.
+  function areaBar() {
+    var has = !!AR.id || AR.whole, cap;
+    $("areaBar").hidden = !AR.on;
+    $("areaBtn").setAttribute("aria-pressed", AR.on ? "true" : "false");
+    document.body.classList.toggle("areaing", AR.on && !AR.keep);
+    if (!AR.on) return;
+    ["areaTap", "areaLoop", "areaAll", "areaGapSet", "areaOneSet", "areaFill", "areaFade", "areaKeep"].forEach(function (id) { vis(id, !AR.keep); });
+    vis("fadeSet", AR.fade && !AR.keep);
+    $("areaTap").setAttribute("aria-pressed", AR.pick === "tap" && !AR.whole ? "true" : "false");
+    $("areaLoop").setAttribute("aria-pressed", AR.pick === "loop" && !AR.whole ? "true" : "false");
+    $("areaAll").setAttribute("aria-pressed", AR.whole ? "true" : "false");
+    $("areaFade").setAttribute("aria-pressed", AR.fade ? "true" : "false");
+    $("areaOut").setAttribute("aria-pressed", AR.out ? "true" : "false");
+    $("areaFill").disabled = $("areaFade").disabled = !has;
+    $("areaKeep").disabled = $("areaOut").disabled = !AR.id;
+    $("areaCancel").textContent = AR.keep ? "Done" : "Close";
+    if (AR.keep) cap = "Painting " + (AR.out ? "outside" : "inside") + " the area: every brush, and the rubber, stays " + (AR.out ? "out of" : "inside") + " it. Done when you have finished.";
+    else if (AR.fade) cap = "Fade: press where the colour should be strongest, and drag to where it fades away.";
+    else if (AR.note) cap = AR.note;
+    else if (has) cap = "Area chosen. Nothing is laid yet: choose Fill, Fade or Paint inside, or choose another.";
+    else cap = AR.pick === "loop" ? "Draw a line round the part you want. It closes itself." : "Tap inside the lines of a shape. It lights up first: nothing is laid until you choose.";
+    $("areaCap").textContent = cap;
+  }
+  // Lets go of the area chosen (one a step of the drawing uses stays in the drawing: js/area.js).
+  function areaDrop() {
+    AR.id = 0; AR.whole = false; AR.bare = false; AR.keep = false; AR.fade = false; AR.dots = null; AR.note = "";
+    if (AR.pic) AR.pic.width = AR.pic.height = 0;
+    AR.pic = null; AR.picOf = "";
+    if (doc && QA.area) QA.area.tidy(doc, 0);
+  }
+  function areaOpen() {
+    if (!AREA || AR.on || !doc || pose || RR || Z.pick || drawing || opening) return;
+    if (A && A.show) stopShow();
+    AR.on = true; AR.pick = "tap"; AR.out = false;
+    areaDrop(); areaBar(); areaShow();
+  }
+  function areaClose() {
+    if (!AR.on) return;
+    if (drawing && drawing.area) drawing = null;
+    AR.on = false; AR.out = false;
+    areaDrop(); areaBar(); overOff();
+  }
+  // Takes the marked dots as the area chosen. bare: the tapped place had nothing on it.
+  function areaSet(on, bare) {
+    var A = QA.area.pack(on, doc.w, doc.h), id;
+    if (!A) { QA.toast("Nothing on the page is inside that."); return; }
+    if (A.err) { QA.toast("That area is too speckled to keep. Turn Gaps up, or use Draw round it."); return; }
+    areaDrop();
+    id = QA.area.keep(doc, A);
+    if (!id) { QA.toast("This drawing already carries " + QA.area.MAX + " areas, which is the most it can."); areaBar(); areaShow(); return; }
+    AR.id = id; AR.bare = !!bare; AR.dots = on;
+    if (A.dots > doc.w * doc.h * 0.9) AR.note = "This covers nearly the whole page. If that is not what you meant, a line has a gap: turn Gaps up, or tap somewhere else.";
+    areaBar(); areaShow();
+  }
+  // The area round a tap: the picture as it shows (or the layer chosen alone), read as dots, and spread from the tap.
+  function areaFind(x, y) {
+    if (!(x >= 0 && y >= 0 && x < doc.w && y < doc.h)) return;
+    var c = document.createElement("canvas"), g, d, res, l = P.layer(S.layer);
+    c.width = doc.w; c.height = doc.h; g = c.getContext("2d", { willReadFrequently: true });
+    if ($("areaOne").checked && l) g.drawImage(l.canvas, 0, 0); else P.renderInk(g);
+    try { d = g.getImageData(0, 0, doc.w, doc.h).data; } catch (err) { d = null; }
+    c.width = c.height = 0;
+    if (!d) { QA.toast("The picture could not be read on this device."); return; }
+    res = QA.area.inside(d, doc.w, doc.h, x, y, Number($("areaGap").value) || 0);
+    if (res.err) { QA.toast("That is on a line, or too close to one. Tap in the open part, or turn Gaps down."); return; }
+    areaSet(res.on, res.bare);
+  }
+  // A "fill" step for the layer chosen, laid the way the brush chosen lays colour. null: it cannot be laid (said why).
+  function fillOp(id) {
+    var tool = S.tool, op = { k: "fill", layer: S.layer, color: S.color, t: now() };
+    if (!P.isVisible(S.layer)) { QA.toast("This layer is hidden. Show it to fill on it."); return null; }
+    if (id) op.ar = id;
+    if (tool === "eraser") {
+      if (!id) { QA.toast("With the rubber, Fill rubs an area out. Choose an area first, not the whole page."); return null; }
+      op.tool = tool;
+      return op;
+    }
+    if (!QA.TOOLS[tool].direct && tool !== "trail") { op.tool = tool; if (STRENGTH && strengthOf(tool) < 100) op.a = strengthOf(tool); }
+    if (lockedIn(S.layer)) {
+      if (!layerHasPaint(S.layer)) { QA.toast("Colour inside only is on for this layer, and it has nothing on it yet. Switch it off (Layers) to fill here."); return null; }
+      op.in = 1;
+    }
+    return op;
+  }
+  // Fill, or (g: [kind, x0, y0, x1, y1]) Fade: one step. The area is let go afterwards, ready for the next.
+  function areaFill(g) {
+    if (!AR.on || !(AR.id || AR.whole)) return;
+    var op = fillOp(AR.id), T;
+    if (!op) return;
+    T = QA.TOOLS[op.tool] || QA.TOOLS.ink;
+    if (AR.out && AR.id) op.ao = 1;
+    // Where she tapped was bare, so the colour goes UNDER what the layer has: it meets her lines without covering them.
+    if (AR.bare && !op.ao && !op.in && op.tool !== "eraser" && T.blend === "source-over") op.un = 1;
+    if (g) { op.g = g; if ($("fadeTo").checked && S.prev && op.tool !== "eraser") op.c2 = S.prev; }
+    if (op.tool !== "eraser") usedColour(op.color);
+    record(op);
+    areaDrop();
+    AR.note = (op.tool === "eraser" ? "Rubbed out." : g ? "Faded." : "Filled.") + " Undo takes it back. Choose another area, or Close.";
+    areaBar(); areaShow();
+  }
+  // A press on the paper while an area is being chosen (or a fade is being dragged): never a stroke.
+  function areaDown(e) {
+    var pt = toDoc(e);
+    drawing = { id: e.pointerId, area: AR.fade ? "fade" : AR.pick === "loop" ? "loop" : "tap", pen: e.pointerType === "pen", type: e.pointerType,
+      x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, pts: [pt.x, pt.y], cx: e.clientX, cy: e.clientY, at: performance.now(), far: false };
+    return true;
+  }
+  function areaMove(d, pt) {
+    var n = d.pts.length;
+    d.x1 = pt.x; d.y1 = pt.y;
+    if (d.area === "tap") return;
+    if (d.area === "loop" && Math.abs(pt.x - d.pts[n - 2]) + Math.abs(pt.y - d.pts[n - 1]) >= 2) d.pts.push(pt.x, pt.y);
+    areaShow(function (g) {
+      var i, r;
+      function sx(x) { return x * V.s + V.x; }
+      function sy(y) { return y * V.s + V.y; }
+      g.lineJoin = g.lineCap = "round"; g.lineWidth = 2; g.strokeStyle = "#1f6fe0"; g.fillStyle = "rgba(31,111,224,0.2)";
+      g.beginPath();
+      if (d.area === "loop") {
+        for (i = 0; i < d.pts.length; i += 2) g.lineTo(sx(d.pts[i]), sy(d.pts[i + 1]));
+        g.closePath(); g.fill(); g.stroke();
+        return;
+      }
+      r = Math.sqrt((d.x1 - d.x0) * (d.x1 - d.x0) + (d.y1 - d.y0) * (d.y1 - d.y0)) * V.s;
+      if ($("fadeKind").value === "2") { g.arc(sx(d.x0), sy(d.y0), r, 0, 6.2832); g.stroke(); g.beginPath(); }
+      g.moveTo(sx(d.x0), sy(d.y0)); g.lineTo(sx(d.x1), sy(d.y1)); g.stroke();
+      g.beginPath(); g.fillStyle = S.color; g.arc(sx(d.x0), sy(d.y0), 7, 0, 6.2832); g.fill(); g.stroke();
+      g.beginPath(); g.fillStyle = "#ffffff"; g.arc(sx(d.x1), sy(d.y1), 5, 0, 6.2832); g.fill(); g.stroke();
+    });
+  }
+  function areaUp(d) {
+    var i, x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    if (d.area === "tap") { areaFind(d.x0, d.y0); return; }
+    if (d.area === "loop") {
+      for (i = 0; i < d.pts.length; i += 2) { x0 = Math.min(x0, d.pts[i]); x1 = Math.max(x1, d.pts[i]); y0 = Math.min(y0, d.pts[i + 1]); y1 = Math.max(y1, d.pts[i + 1]); }
+      if (d.pts.length < 8 || x1 - x0 < 4 || y1 - y0 < 4) { QA.toast("Draw a line round the part you want."); areaShow(); return; }
+      areaSet(QA.area.loop(d.pts, doc.w, doc.h), false);
+      areaShow();
+      return;
+    }
+    if (Math.abs(d.x1 - d.x0) + Math.abs(d.y1 - d.y0) < 4) { QA.toast("Press where the colour should be strongest, and drag to where it fades away."); areaShow(); return; }
+    areaFill([$("fadeKind").value === "2" ? 2 : 1, d.x0, d.y0, d.x1, d.y1].map(function (n, j) { return j ? Math.round(n * 10) : n; }));
+  }
+  if (AREA) {
+    $("areaBtn").addEventListener("click", function () { if (AR.on) areaClose(); else areaOpen(); });
+    $("areaCancel").addEventListener("click", areaClose);
+    $("areaTap").addEventListener("click", function () { AR.pick = "tap"; areaDrop(); areaBar(); areaShow(); });
+    $("areaLoop").addEventListener("click", function () { AR.pick = "loop"; areaDrop(); areaBar(); areaShow(); });
+    $("areaAll").addEventListener("click", function () { areaDrop(); AR.whole = true; AR.note = "The whole page is chosen. Fill covers the layer; Fade fades across it."; areaBar(); areaShow(); });
+    $("areaFill").addEventListener("click", function () { areaFill(null); });
+    $("areaFade").addEventListener("click", function () { AR.fade = !AR.fade; areaBar(); });
+    $("areaKeep").addEventListener("click", function () { if (!AR.id) return; AR.keep = true; AR.fade = false; AR.note = ""; areaBar(); areaShow(); });
+    $("areaOut").addEventListener("click", function () { AR.out = !AR.out; areaBar(); });
+  }
+
+  // ---------- lighter and darker, and the colours used (21 Dec 2026, the switches `shades` and `recent`) ----------
+  // Under the colours: two lighter and two darker shades of the colour chosen, and the six colours last laid
+  // on this drawing (read from the drawing itself when it opens, so nothing more is kept on the device).
+  var SHADES = QA.isOn("shades"), RECENT = QA.isOn("recent"), usedCols = [];
+  function mixTo(c, to, k) {
+    var m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(c) || [0, "80", "80", "80"], out = "#", i, v;
+    for (i = 1; i <= 3; i++) { v = Math.round(parseInt(m[i], 16) * (1 - k) + to * k); out += (v < 16 ? "0" : "") + v.toString(16); }
+    return out;
+  }
+  function chip(c, label) {
+    return QA.el("button", { class: "swatch", type: "button", "data-c": c, style: "background:" + c, "aria-label": label + " " + c, "aria-pressed": c === S.color ? "true" : "false", onclick: function () { setColour(c); } });
+  }
+  function shadeRow() {
+    if (!SHADES) return;
+    var el = $("shades");
+    el.textContent = "";
+    [[255, 0.55, "Lighter"], [255, 0.28, "A little lighter"], [0, 0.22, "A little darker"], [0, 0.45, "Darker"]].forEach(function (q) { el.appendChild(chip(mixTo(S.color, q[0], q[1]), q[2])); });
+  }
+  function usedRow() {
+    if (!RECENT) return;
+    var el = $("recent");
+    el.textContent = "";
+    usedCols.forEach(function (c) { el.appendChild(chip(c, "Used colour")); });
+    $("recentLabel").hidden = !usedCols.length;
+  }
+  function usedColour(c) {
+    if (!RECENT || !/^#[0-9a-f]{6}$/i.test(c || "")) return;
+    c = c.toLowerCase();
+    if (usedCols[0] === c) return;
+    usedCols = [c].concat(usedCols.filter(function (q) { return q !== c; })).slice(0, 6);
+    usedRow();
+  }
+  function usedFrom(d) {
+    var out = [], i, o, c;
+    for (i = d.log.length - 1; i >= 0 && out.length < 6; i--) {
+      o = d.log[i]; c = o && typeof o.color === "string" ? o.color.toLowerCase() : "";
+      if (!c || !/^#[0-9a-f]{6}$/.test(c) || out.indexOf(c) >= 0) continue;
+      if ((o.k === "s" && QA.TOOLS[o.tool] && !QA.TOOLS[o.tool].direct) || (o.k === "fill" && o.tool !== "eraser")) out.push(c);
+    }
+    usedCols = out; usedRow();
   }
 
   // ---------- undo ----------
@@ -1341,6 +1650,7 @@
   function penPressure(e) { return Math.pow(Math.max(0.03, e.pressure || 0.03), 0.75); }
 
   function startDraw(e) {
+    if (AR.on && !AR.keep) return areaDown(e);     // an area is being chosen: the press chooses, it does not draw
     if (!P.isVisible(S.layer)) { QA.toast("This layer is hidden. Show it to draw on it."); return false; }
     var pt = toDoc(e), tool = S.tool;
     var op = {
@@ -1366,8 +1676,14 @@
         op.in = 1;
       }
     }
+    if (AR.on && AR.keep) {      // painting inside an area: the stroke is kept to it (the top of js/engine.js)
+      if (tool === "soften" || tool === "smudge") { QA.toast("The Blender and Smudge cannot be kept to an area yet. Tap Done on the bar first."); return false; }
+      op.ar = AR.id;
+      if (AR.out) op.ao = 1;
+    }
     if (NEAT && S.shape) {       // a neat line or shape: nothing is laid until the lift (neatEnd)
-      drawing = { id: e.pointerId, op: op, pen: e.pointerType === "pen", type: e.pointerType, shape: S.shape, x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, cx: e.clientX, cy: e.clientY, at: performance.now(), far: false };
+      drawing = { id: e.pointerId, op: op, pen: e.pointerType === "pen", type: e.pointerType, shape: S.shape, x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, cx: e.clientX, cy: e.clientY, at: performance.now(), far: false,
+        mid: MORE && S.mid && S.shape !== "curve", mx: pt.x, my: pt.y, path: [pt.x, pt.y] };
       return true;
     }
     if (!P.beginStroke(op)) return false;
@@ -1395,14 +1711,18 @@
     QA.sound.move(speed, pr);
   }
   function moveDraw(e) {
+    if (drawing.area) { areaMove(drawing, toDoc(e)); return; }
     if (drawing.shape) { neatTo(drawing, toDoc(e)); neatLook(drawing); return; }
     var list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
     if (list && list.length) for (var i = 0; i < list.length; i++) sample(list[i], drawing);
     else sample(e, drawing);
+    if (HOLDLINE) stillArm(e, drawing);
   }
   function endDraw() {
     var d = drawing;
     if (!d) return;
+    clearTimeout(d.still);
+    if (d.area) { drawing = null; areaUp(d); return; }
     if (d.shape) { neatEnd(d); return; }
     // The steady hand trails behind the pencil, so finish the line to where the pencil really stopped.
     var dx = d.rx - d.lx, dy = d.ry - d.ly, dist = Math.sqrt(dx * dx + dy * dy);
@@ -1413,10 +1733,13 @@
     P.endStroke();
     doc.log.push(d.op);
     drawing = null; QA.sound.stop();
+    if (!QA.TOOLS[d.op.tool].direct) usedColour(d.op.color);
     afterChange(true);
   }
   function cancelDraw() {
     if (!drawing) return;
+    clearTimeout(drawing.still);
+    if (drawing.area) { drawing = null; areaShow(); return; }
     if (drawing.shape) { drawing = null; neatOff(); return; }
     P.cancelStroke(); drawing = null; QA.sound.stop(); dirty = true;
   }
@@ -1506,7 +1829,7 @@
     }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, role: role });
     try { stage.setPointerCapture(e.pointerId); } catch (err) {}
-    if (role === "draw") { if (!startDraw(e)) pointers.get(e.pointerId).role = "ignore"; else if (e.pointerType !== "pen" && !drawing.shape) armHold(e.pointerId); }
+    if (role === "draw") { if (!startDraw(e)) pointers.get(e.pointerId).role = "ignore"; else if (e.pointerType !== "pen" && !drawing.shape && !drawing.area) armHold(e.pointerId); }
     else if (role === "pan") { startGesture(); if (e.pointerType === "touch") armHold(e.pointerId); }
     e.preventDefault();
   });
@@ -1778,11 +2101,13 @@
     b.addEventListener("click", function () { setTool(b.getAttribute("data-tool")); });
   });
   function setColour(c) {
+    if (c !== S.color) S.prev = S.color;      // "Into my last colour", for a fade
     S.color = c; $("customColour").value = c;
     Array.prototype.forEach.call(document.querySelectorAll(".swatch"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-c") === c ? "true" : "false");
     });
     if (QA.TOOLS[S.tool].direct) setTool(QA.isOn("keeptool") ? lastPaint : "pencil");   // the rubber and the blend tools have no colour
+    shadeRow();
   }
   COLOURS.forEach(function (c) {
     $("swatches").appendChild(QA.el("button", {
@@ -1832,6 +2157,7 @@
     if (mod && key === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); }
     else if (mod && key === "y") { e.preventDefault(); redo(); }
     else if (key === "escape" && Z.pick) endPick();
+    else if (key === "escape" && AR.on) areaClose();
     else if (key === " ") { spaceDown = true; if (tag !== "button" && tag !== "select") e.preventDefault(); }
     else if (!mod && key === "p") setTool("pencil");
     else if (!mod && key === "i") setTool("ink");
@@ -1935,6 +2261,7 @@
       speed: Number($("rrSpeed").value) || 64, skip: false, sound: true, back: true, keys: true, onframe: rrPaint,
       onend: function () { $("rrPlay").textContent = "Play"; }
     });
+    areaClose();
     rerun.hidden = false; $("rerunBar").hidden = false; document.body.classList.add("rerunning"); $("undoBtn").disabled = $("redoBtn").disabled = true;
     $("rrPlay").textContent = "Pause";
     rrPaint(RR);

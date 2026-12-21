@@ -1,6 +1,6 @@
 # Areas: fill, fade, and painting only inside the lines: a plan
 
-Purpose: the plan for filled shapes, the fill bucket, a gradient ("fade") fill, and painting only inside a shape drawn by hand | Read when: before any leg of the `areas` run | Written: 21 Dec 2026, from the chat where Clive asked for it | NOT BUILT. Nothing here is on the site. It waits for Clive's yes.
+Purpose: the plan for filled shapes, the fill bucket, a gradient ("fade") fill, and painting only inside a shape drawn by hand | Read when: before any leg of the `areas` run | Written: 21 Dec 2026, from the chat where Clive asked for it | BUILT on the side line `claude/affectionate-wright-91nvru` on 21 Dec 2026, all four legs (Clive: "Build all 4"). NOT LIVE: it waits for Clive's "go live". What was built, and where it differs from this plan, is at the end ("As built").
 
 ## What Clive said (21 Dec 2026)
 After neat lines, shapes and Perspective went live: "Plan the above as well as an option to fill or draw only inside a freehand drawn shape so sai if water colour you could colour up to a freehand shapes internal boundaries." "The above" was the session's list: a fill bucket, filled shapes, a gradient fill, hold still to straighten, draw from the middle, more shapes, a lighter and darker strip, recent colours, a round mirror.
@@ -64,3 +64,18 @@ Not in this plan: the round mirror (it is in `docs/ideas/eyes.md`).
 1. All four legs as one relay, or leg 1 and 2 only to start?
 2. The names: "Area", "Tap inside lines", "Draw round it", "Fill", "Fade", "Paint inside", "Outside instead", "Gaps". AJ's words win.
 3. Should a fill show in the replay all at once (simplest), or sweep in over a moment?
+
+## As built (21 Dec 2026, on the side line, not live)
+Clive: "Build all 4". All four legs were built in one relay. The three questions above were not answered first, so a session chose: all four legs; the names as written here; a fill shows all at once in a replay. Each is easy to change.
+- THE SWITCHES: `area`, `fill`, `keepin`, `grad` (legs 1 to 3), `neatmore`, `holdline`, `shades`, `recent` (leg 4). Each off puts that part away.
+- WHERE IT IS: `public/js/area.js` (new, the studio only: finds an area and packs it small), `public/js/engine.js` (lays a fill and keeps a stroke inside an area, in the studio and in every replay), `public/js/studio.js` and `public/studio.html` (the Area button and its bar).
+- AN AREA IN THE FILE is rows of runs ("from here to here on this row"), not a picture: 3 to 15 KB each as measured, less than the 5 to 40 KB guessed above. At most 300 in one drawing; an area nothing uses is dropped before a save.
+- ADDED WHILE BUILDING, not in the plan above:
+  - UNDER THE LINES. When the place tapped is bare paper, the fill is laid UNDER what that layer already has and tucked two dots under the lines, so no pale gap shows between colour and line (the note `un` on the step).
+  - A TAP ON A LINE chooses the line itself, so a line can be recoloured.
+  - FILL WITH THE RUBBER rubs the area out.
+  - WHOLE PAGE: a third way to choose, for a fade across a whole layer.
+  - A SOFT RIM of one dot, so an area's edge is not jagged.
+- NOT DONE: the Blender and Smudge cannot be kept inside an area (they are refused with a note while Paint inside is on). A fill does not sweep in during a replay.
+- HOW IT WAS PROVED (Chromium, a pretend iPad four times slower): the tests are kept in `tools/tests/` and its `README.md` says what each proves. Old drawings the same to the dot in the old engine and the new (6 drawings); drawings with fills, fades and kept strokes the same drawn fresh, bit by bit and after Undo and Redo (5 drawings); the Area bar 39 of 39 and 10 of 10; shapes 26 of 26. Finding an area took 0.12 to 0.23 s, a fill 0.06 s. NOT tried: a real iPad, the Apple Pencil, Safari, AJ's own drawing.
+- OLD DRAWINGS need no converting: nothing in them changed meaning. A drawing made with fills, opened in a copy of the site from before this, draws without error and leaves the fills out.

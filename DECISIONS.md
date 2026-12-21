@@ -261,3 +261,19 @@ The questions are `docs/artist-questions.html`. What she chose:
   - A neat line or shape is an ordinary stroke (so it replays everywhere, in every older copy of the site), not a new kind of step. It is drawn corner to corner by a drag, with even pressure, in whichever tool is chosen. "Even" gives the square, the circle, the equal triangle and the line that clicks to eight directions.
   - Perspective is four corner handles on the bar that already has Warp, and writes the warp step the format already has.
   - Three switches: `binquick`, `neat`, `persp`. Fill, filled shapes and gradients are suggested, not built: they would be new kinds of step in the format, so they want his yes and a plan first.
+
+## Areas: Fill, Fade, Paint inside, and the small extras (Clive, 21 Dec 2026)
+- "Plan the above as well as an option to fill or draw only inside a freehand drawn shape so sai if water colour you could colour up to a freehand shapes internal boundaries." The plan is `docs/ideas/areas.md`.
+- "Build all 4 but First please consider is there any way to convert [the old] drawings to the new ones? [She] is fine if they just stay as they are but would like it that they still playback. I would also like to consider keeping the site working smoothly so please advise if any of these changes have potential to overload the drawings and also whether the 1000 kB limit is high or whether it is about standard for a project like this and if there's anything else we can do to ensure future scalability and involvement without issue and what kind of shape we are in at the moment". (The name he typed is left out: she is only ever AJ here.) All four legs were built on the side line; nothing is live until his "go live".
+- Decided in the session, for Clive or AJ to overrule:
+  - Old drawings are not converted and do not need to be: the format only gained new kinds of step.
+  - The three questions at the end of the plan were not answered, so: all four legs; the names as the plan wrote them; a fill shows all at once in a replay.
+  - A fill on bare paper is laid under that layer's lines and tucked two dots under them. A tap on a line chooses the line itself.
+  - Fill with the rubber chosen rubs the area out.
+  - The Blender and Smudge are refused while Paint inside is on, with a note, rather than half working.
+  - "Whole page" was added as a third way to choose, so a fade can cross a whole layer.
+  - At most 300 areas in one drawing, and an area nothing uses is dropped before a save.
+  - A drawing made of fills alone counts as drawn for the automatic copy to the locker: one line in `public/js/aj.js`, nothing new sent, the same drawing file as before.
+  - The browser tests are kept in the project from now on (`tools/tests/`), with the engine as it was live on 21 Dec 2026 beside them, so any later session can prove old drawings still draw the same.
+  - Eight switches: `area`, `fill`, `keepin`, `grad`, `neatmore`, `holdline`, `shades`, `recent`.
+  - The weight limit stays at 1000 KB. That is low for a site like this, not high; the limit is there to make a session notice growth, not because the site is heavy.

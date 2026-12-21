@@ -77,6 +77,36 @@
       <button class="btn small primary" id="poseDone" type="button">Done</button>
     </span>
   </div>
+  <div class="along" id="areaBar" hidden>
+    <span class="along-cap" id="areaCap"></span>
+    <span class="along-acts">
+      <button class="btn small pose-mode" id="areaTap" type="button" aria-pressed="true">Tap inside lines</button>
+      <button class="btn small pose-mode" id="areaLoop" type="button" data-switch="keepin" aria-pressed="false">Draw round it</button>
+      <button class="btn small pose-mode" id="areaAll" type="button" data-switch="grad" aria-pressed="false">Whole page</button>
+      <label for="areaGap" id="areaGapSet">Gaps
+        <select id="areaGap">
+          <option value="0">None</option>
+          <option value="2">Small</option>
+          <option value="5">Big</option>
+        </select>
+      </label>
+      <label for="areaOne" id="areaOneSet"><input id="areaOne" type="checkbox"> This layer only</label>
+      <button class="btn small primary" id="areaFill" type="button" data-switch="fill" disabled>Fill</button>
+      <button class="btn small pose-mode" id="areaFade" type="button" data-switch="grad" aria-pressed="false" disabled>Fade</button>
+      <span class="along-acts" id="fadeSet" data-switch="grad" hidden>
+        <label for="fadeKind">Shape
+          <select id="fadeKind">
+            <option value="1">Straight</option>
+            <option value="2">Round</option>
+          </select>
+        </label>
+        <label for="fadeTo"><input id="fadeTo" type="checkbox"> Into my last colour</label>
+      </span>
+      <button class="btn small" id="areaKeep" type="button" data-switch="keepin" disabled>Paint inside</button>
+      <button class="btn small pose-mode" id="areaOut" type="button" data-switch="keepin" aria-pressed="false" disabled>Outside instead</button>
+      <button class="btn small" id="areaCancel" type="button">Close</button>
+    </span>
+  </div>
   <div class="along" id="pickBar" hidden>
     <span class="along-cap" id="pickCap"></span>
     <span class="along-acts">
@@ -117,6 +147,9 @@
     <div class="rail-label">Colour</div>
     <button class="btn small drop-btn" id="dropBtn" type="button" data-switch="pick" aria-pressed="false" aria-label="Pick up a colour from the picture">Pick up</button>
     <div class="swatches" id="swatches"></div>
+    <div class="swatches shades" id="shades" data-switch="shades" aria-label="Lighter and darker"></div>
+    <div class="rail-label" id="recentLabel" data-switch="recent" hidden>Used</div>
+    <div class="swatches" id="recent" data-switch="recent"></div>
     <input class="custom-colour" id="customColour" type="color" value="#2b2b33" aria-label="Pick any colour">
   </div>
 
@@ -200,9 +233,16 @@
       <option value="rect">Box</option>
       <option value="oval">Oval</option>
       <option value="tri">Triangle</option>
+      <option value="star">Star</option>
+      <option value="heart">Heart</option>
+      <option value="arrow">Arrow</option>
+      <option value="curve">Curved line</option>
     </select>
   </label>
   <label for="neatEven" id="neatEvenSet" data-switch="neat" hidden><input id="neatEven" type="checkbox"> Even</label>
+  <label for="neatFill" id="neatFillSet" data-switch="fill" hidden><input id="neatFill" type="checkbox"> Filled</label>
+  <label for="neatMid" id="neatMidSet" data-switch="neatmore" hidden><input id="neatMid" type="checkbox"> From the middle</label>
+  <button class="btn small pose-mode" id="areaBtn" type="button" data-switch="area" aria-pressed="false" aria-label="Area: fill, fade or paint inside a part of the picture">Area</button>
   <button class="btn small" id="trailBtn" type="button" hidden>Choose doodles</button>
   <span class="blendset" id="blendSet" data-switch="blendset" hidden>
     <label for="bStrength">Strength <input id="bStrength" type="range" min="1" max="100" value="70"><output id="bStrengthOut" for="bStrength">70</output></label>
@@ -261,6 +301,7 @@
 <script src="js/doodles.js"></script>
 <script src="js/demo.js"></script>
 <script src="js/steps.js"></script>
+<script src="js/area.js"></script>
 <script src="js/studio.js"></script>
 </body>
 </html>

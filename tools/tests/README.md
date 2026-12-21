@@ -1,0 +1,21 @@
+# The browser tests
+
+Purpose: the walks that try the studio and the engine in a real browser, kept in the project since 21 Dec 2026 so that a later session can run them again | Read when: before changing `public/js/engine.js`, `public/js/studio.js` or `public/js/area.js`
+
+They are not part of the quick round (`tools/check.sh`) and GitHub does not run them: they need a browser. A session runs them on its own computer.
+
+1. Start the site: `php -S 127.0.0.1:8791 -t public` (from the project folder).
+2. Run one: `node tools/tests/same.js` (Playwright must be there; a session's computer has it).
+3. Afterwards remove the test leftovers: the folders `public/api/private` and `qriousart-private` beside the project, if they appeared.
+
+| File | What it proves |
+|---|---|
+| `same.js` | OLD DRAWINGS DRAW THE SAME. Six made-up drawings (copies, warps, merges, wipes, runs of Undo and Redo) are drawn by the engine as it was live on 21 Dec 2026 (`engine-was.js`, kept here for this) and by the engine as it is now, and compared dot for dot. Run it after ANY change to the engine. |
+| `areas-same.js` | Drawings with fills, fades and strokes kept to an area come out the same drawn step by step, drawn fresh, drawn bit by bit as a replay does, and after Undo and Redo. |
+| `areas.js` | The Area bar in the real studio: Tap inside lines, Fill, Fade, Paint inside, Outside instead, Draw round it, Whole page, filled shapes, the extra shapes, hold still to straighten, shades and used colours, each switch off. |
+| `areas-more.js` | Lines on one layer and colour on the layer below, Mirror, a pretend finger, a pretend slow device, and what the engine from before areas makes of such a drawing. |
+| `areas-speed.js` | Measures only: how long finding an area takes, how big one is in the file, whether Gaps closes a break, what fills cost. |
+| `shapes.js` | Neat lines and shapes and Perspective (21 Dec 2026). |
+| `mk.js` | Makes the made-up drawings. Not a test. |
+
+When the engine changes on purpose (a new kind of step), `engine-was.js` stays as it is: it is the proof that what was drawn before still draws the same.

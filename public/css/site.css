@@ -202,6 +202,10 @@ body.studio { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; overf
 #poseOver { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
 #poseOver[hidden] { display: none; }
 .pose-mode[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+body.areaing .stage { cursor: crosshair; }
+body.areaing #cursor { display: none !important; }
+.shades { grid-template-columns: repeat(4, 1fr); margin-top: 4px; }
+.shades .swatch { border-width: 1px; }
 body.posing .stage { cursor: move; }
 body.posing #cursor { display: none !important; }
 body.posing .rail, body.posing .layers, body.posing .brush-tray, body.posing .strip > label, body.posing .strip > .blendset,

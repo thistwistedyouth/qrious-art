@@ -381,7 +381,7 @@
     var cut = akCut = window.AbortController ? new AbortController() : null;
     QA.store.get(id).then(function (doc) {
       // Gone from the device, an older version, or nothing drawn yet: nothing to copy.
-      if (!QA.isDoc(doc) || doc.snapOf || !doc.log.some(function (o) { return o.k === "s"; })) return { gone: true };
+      if (!QA.isDoc(doc) || doc.snapOf || !doc.log.some(function (o) { return o.k === "s" || o.k === "fill"; })) return { gone: true };
       if (cut && cut.signal.aborted) return { ok: false, status: 0, error: "offline" };   // stopped before it set off
       return lockerPut(doc, cut ? cut.signal : null);
     }, function () { return { gone: true }; }).then(function (r) {

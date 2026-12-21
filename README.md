@@ -12,6 +12,7 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `public/studio.html` + `js/studio.js` | The studio |
 | `public/replay.html` + `js/replay.js` | The replay page |
 | `public/js/engine.js` | Papers, brushes, layers, undo and the replay player |
+| `public/js/area.js` | The studio's area finder (21 Dec 2026): works out which part of the page a tap inside the lines, a loop or a neat shape means, for Fill, Fade and Paint inside. Sends nothing anywhere |
 | `public/js/core.js` | Settings, themes, saving on the device, drawing sounds |
 | `public/js/prompts.js` | The daily prompts. **AJ: edit this list to make them yours.** |
 | `public/js/demo.js` | The example egg shown until AJ's first piece is added |
@@ -38,6 +39,7 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `public/locker.html` + `js/locker.js` | The sketchbook login page: making a login with an invite word, signing in and out. Not linked from any page a visitor sees |
 | `tools/locker-test.sh` | Tries every door and every refusal of both sign-ins and of AJ putting a drawing on show, on this computer only, with test passwords it makes up and never keeps |
 | `tools/build-index.js` | Makes the lists of published pieces. GitHub runs it before every upload. |
+| `tools/tests/` | The browser tests a session runs before a save that touches the engine or the studio: old drawings draw the same to the dot, shapes, areas. Its `README.md` says how. GitHub does not run them |
 | `tools/stamp.sh` | Puts the save's number on the pages and on every script and style address, on GitHub's copy only, so the server never hands out an old script. |
 | `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `IDEAS.md`, `docs/PLAN.md` | The rules, where things stand, what was decided, parked ideas, the plan |
 | `docs/SCRIPT-NOTES.md` | Long notes moved out of the tops of `js/aj.js`, `js/timeline.js` and `js/slim.js`, word for word, to keep the site under the 500 KB weight it had then (800 KB from 16 Dec 2026, 1000 KB since 21 Dec 2026) |

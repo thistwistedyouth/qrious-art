@@ -72,6 +72,25 @@
  * Added 21 Dec 2026, neat lines and shapes: a straight line, box, oval or triangle is an ORDINARY STROKE whose
  *   points the studio set out along the shape. It may carry sh:[kind, x0, y0, x1, y1] (1 line, 2 box, 3 oval,
  *   4 triangle; the ends of the drag, in tenths of a dot): a note only. Nothing reads it or draws by it.
+ * Added 21 Dec 2026, areas (docs/ideas/areas.md). Additions again: a drawing with none of these is drawn exactly
+ *   as before, and a copy of the site from before this leaves a "fill" out and lays an "ar" stroke whole.
+ *   - A drawing (each level) may carry areas:{number: {b:[x, y, w, h], r:[...]}}: parts of the page. b: the
+ *     area's box in whole dots. r: its rows from the top, each a count of runs and then, for each run, how far
+ *     it starts after the run before (or after the box's left side) and how long it is. The areas a drawing
+ *     uses travel inside it, found once by the studio, so a replay never has to find one again.
+ *   - A stroke that lays colour, and the rubber, may carry ar (an area's number): it is laid only inside that
+ *     area. With ao:1 as well, only outside it. If there is no such area the stroke is laid whole.
+ *   - {k:"fill", layer, color, ar, ao, a, tool, in, g, c2}: the area "ar" (with ao:1 everything but it; with
+ *     no "ar" the whole page) takes the colour, laid the way a stroke of "tool" is laid ("a", "in" and the
+ *     paper's bite as for a stroke; no tool: plain). g:[kind, x0, y0, x1, y1] makes it a fade (kind 1 along
+ *     the line from the first point to the second, kind 2 outwards from the first point as far as the second;
+ *     tenths of a dot), from the colour to nothing, or to the colour c2. Undone like a stroke. A "fill" whose
+ *     area is not there, or with no right colour, lays nothing. With tool "eraser" the area is rubbed out
+ *     instead (a fade rubs out less and less), and its colour is not used.
+ *   - A stroke or a fill whose colour is laid plainly (not watercolour, and not "in") may carry un:1: it is
+ *     laid UNDER what its layer already has, so a fill meets the edge of a line without covering it.
+ *   - A neat shape's note "sh" may name four more kinds: 5 star, 6 heart, 7 arrow, 8 curved line. A "fill"
+ *     made from a neat shape carries the same note. Still a note only.
  */
 (function () {
   "use strict";
@@ -312,7 +331,7 @@
     // The doodle trail is not measured: its patch is the whole page, as it always was.
     this.box = emptyBox(); this.boxM = emptyBox(); this.now = emptyBox(); this.nowM = emptyBox();
     this.whole = !SWIFT || op.tool === "trail";
-    if (op.tool === "eraser") {
+    if (op.tool === "eraser" && !P._mask(op)) {
       this.ctx = layer.ctx;
       this.ctx.save();
       this.ctx.globalCompositeOperation = "destination-out";
@@ -352,7 +371,7 @@
       this.ctx.setTransform(1, 0, 0, 1, 0, 0);
       this.ctx.globalCompositeOperation = "source-over"; this.ctx.globalAlpha = 1;
       this.ctx.clearRect(0, 0, P.w, P.h);
-      this.ctx.fillStyle = op.color;
+      this.ctx.fillStyle = op.tool === "eraser" ? "#000" : op.color;
       if (op.tool === "water") {
         var c = hexRgb(op.color), s = makeCanvas(64, 64), sx = s.getContext("2d");
         var g = sx.createRadialGradient(32, 32, 0, 32, 32, 32), rgb = c[0] + "," + c[1] + "," + c[2];
@@ -802,8 +821,9 @@
     var T = QA.TOOLS[op.tool] || QA.TOOLS.pencil;
     st.end();
     layer.rev = ++REV;
-    if (isDirect(op.tool)) { layer.ctx.restore(); if (st.keep) this._keepEdges(layer, st.rects()); return; }
+    if (this._direct(op)) { layer.ctx.restore(); if (st.keep) this._keepEdges(layer, st.rects()); return; }
     var b = this.bctx, R = st.rects(), i, x = layer.ctx, t = this.tctx, al = laidAlpha(op, T), inside = op.in === 1;
+    var M = this._mask(op);     // kept to an area (21 Dec 2026): the spare sheet is cut to it before it is laid
     for (i = 0; i < R.length; i++) {
       b.save(); clipTo(b, R[i]);
       b.globalAlpha = 1;
@@ -820,8 +840,13 @@
         b.globalCompositeOperation = "source-over";
       }
       b.restore();
+      if (M) cutTo(b, R[i], M, op.ao === 1);
       x.save(); clipTo(x, R[i]);
-      if (inside && T.blend !== "source-over") {
+      if (op.tool === "eraser") {
+        // The rubber kept to an area: what it drew on the spare sheet is rubbed out of the layer.
+        x.globalAlpha = 1; x.globalCompositeOperation = "destination-out";
+        x.drawImage(this.buffer, 0, 0);
+      } else if (inside && T.blend !== "source-over") {
         // Colour inside only, for watercolour: the layer with the stroke laid on it the usual way is made up
         // on the second spare sheet, and that goes onto the layer only where the layer has paint.
         t.save(); clipTo(t, R[i]);
@@ -836,6 +861,7 @@
       } else {
         // Colour inside only: laid "atop", which is only where the layer has paint, and as much as it has.
         x.globalAlpha = al; x.globalCompositeOperation = inside ? "source-atop" : T.blend;
+        if (!inside && under(op, T)) x.globalCompositeOperation = "destination-over";
         x.drawImage(this.buffer, 0, 0);
       }
       x.restore();
@@ -873,6 +899,101 @@
     b.clearRect(0, 0, this.w, this.h);
   };
 
+  // ---------- areas (21 Dec 2026, docs/ideas/areas.md) ----------
+  // The sheet of an area (the top of this file): its box and one dot more all round, solid where the area is,
+  // with a soft rim: each dot is as solid as the share of itself and its eight neighbours that are in the
+  // area. This file's own sums, so it is the same on every device. null: not a right area.
+  var RIM = [0, 28, 57, 85, 113, 142, 170, 198, 227, 255];
+  function areaSheet(A, W, H) {
+    var b = A && A.b, r = A && A.r, i;
+    if (!numbers(b, 4) || !Array.isArray(r) || r.length > 4e6) return null;
+    for (i = 0; i < 4; i++) if (b[i] !== Math.floor(b[i])) return null;
+    if (b[0] < 0 || b[1] < 0 || b[2] < 1 || b[3] < 1 || b[0] + b[2] > W || b[1] + b[3] > H) return null;
+    var w = b[2] + 2, h = b[3] + 2, n = w * h, on = new Uint8Array(n), k = 0, x, y, m, j, len, at;
+    for (y = 0; y < b[3]; y++) {
+      m = r[k++]; x = 0;
+      if (!(m >= 0)) return null;
+      for (j = 0; j < m; j++) {
+        x += r[k++]; len = r[k++];
+        if (!(x >= 0 && len >= 1 && x + len <= b[2]) || x !== Math.floor(x) || len !== Math.floor(len)) return null;
+        at = (y + 1) * w + 1 + x;
+        on.fill(1, at, at + len); x += len;
+      }
+    }
+    // The dots round the edge of the sheet are never in the area, so a row's neighbours never run into the next row.
+    var s = new Uint8Array(n), c = makeCanvas(w, h), cx = c.getContext("2d"), img = cx.createImageData(w, h), d = img.data;
+    for (i = 1; i < n - 1; i++) s[i] = on[i - 1] + on[i] + on[i + 1];
+    for (i = 0; i < n; i++) d[i * 4 + 3] = RIM[s[i] + (i >= w ? s[i - w] : 0) + (i + w < n ? s[i + w] : 0)];
+    cx.putImageData(img, 0, 0);
+    return { canvas: c, x: b[0] - 1, y: b[1] - 1, w: w, h: h };
+  }
+  // The sheet of the area a step names, or null (no "ar", no such area, or not a right one).
+  Painting.prototype._mask = function (op) {
+    if (typeof op.ar !== "number") return null;
+    var all = this.meta && this.meta.areas, A = all && typeof all === "object" ? all[op.ar] : null;
+    var K = this._masks || (this._masks = []), i, m;
+    if (!A) return null;
+    for (i = 0; i < K.length; i++) if (K[i].A === A) {
+      m = K[i];
+      if (i) { K.splice(i, 1); K.unshift(m); }
+      return m.M;
+    }
+    m = { A: A, M: areaSheet(A, this.w, this.h) };
+    K.unshift(m);
+    while (K.length > 2) { i = K.pop(); if (i.M) freeCanvas(i.M.canvas); }
+    return m.M;
+  };
+  // Cuts what a sheet holds inside the patch r to the area M (out: to everything but the area).
+  function cutTo(ctx, r, M, out) {
+    var x1 = r[0] + r[2], y1 = r[1] + r[3], mx1 = M.x + M.w, my1 = M.y + M.h;
+    ctx.save(); clipTo(ctx, r);
+    ctx.globalAlpha = 1;
+    if (!out) {
+      // Outside the area's box nothing stays.
+      if (M.y > r[1]) ctx.clearRect(r[0], r[1], r[2], M.y - r[1]);
+      if (my1 < y1) ctx.clearRect(r[0], my1, r[2], y1 - my1);
+      if (M.x > r[0]) ctx.clearRect(r[0], r[1], M.x - r[0], r[3]);
+      if (mx1 < x1) ctx.clearRect(mx1, r[1], x1 - mx1, r[3]);
+    }
+    ctx.beginPath(); ctx.rect(M.x, M.y, M.w, M.h); ctx.clip();
+    ctx.globalCompositeOperation = out ? "destination-out" : "destination-in";
+    ctx.drawImage(M.canvas, M.x, M.y);
+    ctx.restore();
+  }
+  // un:1, laid UNDER what the layer already has. Only for colour laid plainly (not watercolour, not "in").
+  function under(op, T) { return op.un === 1 && T.blend === "source-over"; }
+  // The area's sheet, for the studio to show it: { canvas, x, y, w, h }, or null.
+  Painting.prototype.areaSheet = function (id) { return this._mask({ ar: id }); };
+  // The rubber kept to an area is drawn on the spare sheet first, like a stroke of colour, so it is not "direct".
+  Painting.prototype._direct = function (op) { return isDirect(op.tool) && !(op.tool === "eraser" && this._mask(op)); };
+  // Does what a "fill" step says: the colour (or the fade) is put on the spare sheet, and that is laid onto the
+  // layer by the very code that lays a stroke (_commit): cut to the area, the paper's bite, "a" and "in".
+  var HEX = /^#[0-9a-f]{6}$/i;
+  Painting.prototype._fill = function (op, layer) {
+    var M = this._mask(op), W = this.w, H = this.h, b = this.bctx, out = op.ao === 1, q = op.g, T = QA.TOOLS[op.tool], r, g, c;
+    var rub = op.tool === "eraser", col = rub ? "#000000" : op.color;
+    if (!HEX.test(col || "") || (!M && (typeof op.ar === "number" || out || rub))) return;
+    r = M && !out ? [Math.max(0, M.x), Math.max(0, M.y), 0, 0] : [0, 0, W, H];
+    if (M && !out) { r[2] = Math.min(W, M.x + M.w) - r[0]; r[3] = Math.min(H, M.y + M.h) - r[1]; }
+    b.save(); b.setTransform(1, 0, 0, 1, 0, 0); clipTo(b, r);
+    b.globalAlpha = 1; b.globalCompositeOperation = "copy";
+    b.fillStyle = col;
+    if (numbers(q, 5) && (q[0] === 1 || q[0] === 2) && (q[1] !== q[3] || q[2] !== q[4])) {
+      q = q.map(function (v) { return Math.max(-20000, Math.min(20000, v)) / 10; });
+      g = op.g[0] === 1 ? b.createLinearGradient(q[1], q[2], q[3], q[4])
+        : b.createRadialGradient(q[1], q[2], 0, q[1], q[2], Math.sqrt((q[3] - q[1]) * (q[3] - q[1]) + (q[4] - q[2]) * (q[4] - q[2])));
+      c = hexRgb(col);
+      g.addColorStop(0, col);
+      g.addColorStop(1, !rub && HEX.test(op.c2 || "") ? op.c2 : "rgba(" + c[0] + "," + c[1] + "," + c[2] + ",0)");
+      b.fillStyle = g;
+    }
+    b.fillRect(r[0], r[1], r[2], r[3]);
+    b.restore();
+    this._commit({ tool: rub ? "eraser" : T && T.blend && op.tool !== "trail" ? op.tool : "ink", a: op.a, in: op.in, un: op.un, ar: op.ar, ao: op.ao },
+      layer, { end: function () {}, rects: function () { return [r]; } });
+    b.clearRect(r[0], r[1], r[2], r[3]);
+  };
+
   // Draws one whole stroke onto a layer.
   Painting.prototype._stroke = function (op, layer) {
     var st = new Stroker(this, op, layer), p = op.p;
@@ -906,6 +1027,12 @@
         }
         this._dropSnaps(op.id, -1);
         break;
+      case "fill":
+        layer = this.layer(op.layer);
+        if (!layer) return;
+        this._fill(op, layer);
+        layer.n++; this._snap(layer);
+        break;
       case "shape":
         layer = this.layer(op.layer);
         if (!layer) return;
@@ -936,7 +1063,7 @@
   };
 
   // ---------- shaping a layer (20 Dec 2026, docs/ideas/shape.md) ----------
-  function onLayer(o) { return o.k === "s" || o.k === "clear" || o.k === "shape" || o.k === "merge"; }
+  function onLayer(o) { return o.k === "s" || o.k === "clear" || o.k === "shape" || o.k === "merge" || o.k === "fill"; }
   Painting.prototype._dropPark = function () {
     var k = this.park;
     this.park = null;
@@ -1131,7 +1258,7 @@
   };
 
   // What a step costs to draw again, counted in strokes (a warp is worth several).
-  function tollOf(o) { return o.k === "s" ? 1 : o.k === "shape" ? 8 : 0; }
+  function tollOf(o) { return o.k === "s" ? 1 : o.k === "shape" ? 8 : o.k === "fill" ? 2 : 0; }
   // How many strokes _derive (below) would draw to make layer "id" again as it was at step "upto". It doubles
   // with each copy-and-merge, so the count stops past "most".
   Painting.prototype._toll = function (id, upto, most) {
@@ -1220,6 +1347,7 @@
       if (o.k === "s") this._stroke(o, onto);
       else if (o.k === "clear") onto.ctx.clearRect(0, 0, this.w, this.h);
       else if (o.k === "shape") this._shape(o, onto);
+      else if (o.k === "fill") this._fill(o, onto);
       else if (o.k === "merge") this._remerge(onto, o, i);
     }
     return true;
@@ -1289,7 +1417,7 @@
         at = typeof op.from === "number" ? ids.indexOf(op.from) : -1;
         if (at < 0) ids.push(op.id); else { ids.splice(at + 1, 0, op.id); copy[op.id] = true; }
       }
-      if (op.k === "s" || op.k === "clear" || op.k === "shape") {
+      if (op.k === "s" || op.k === "clear" || op.k === "shape" || op.k === "fill") {
         if (ids.indexOf(op.layer) < 0) return false;
         n[op.layer] = (n[op.layer] || 0) + 1;
       }
@@ -1327,7 +1455,7 @@
       case "undo":
         if (!this.active.length) return;
         o = this.active.pop(); this.redo.push(o);
-        if (o.k === "s" || o.k === "clear" || o.k === "shape") this._rebuildLayer(o.layer);
+        if (o.k === "s" || o.k === "clear" || o.k === "shape" || o.k === "fill") this._rebuildLayer(o.layer);
         else if (o.k !== "merge" || !this._unmerge(o)) this._rebuildAll();
         break;
       case "redo":
@@ -1369,7 +1497,7 @@
     var L = this.live;
     if (!L) return;
     this.live = null; L.st.done(); this._chg = "all";
-    if (isDirect(L.op.tool)) { L.layer.ctx.restore(); this._rebuildLayer(L.layer.id); if (L.st.keep) this.bctx.clearRect(0, 0, this.w, this.h); }
+    if (this._direct(L.op)) { L.layer.ctx.restore(); this._rebuildLayer(L.layer.id); if (L.st.keep) this.bctx.clearRect(0, 0, this.w, this.h); }
     else this.bctx.clearRect(0, 0, this.w, this.h);
   };
 
@@ -1398,7 +1526,7 @@
         ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
         ctx.drawImage(po.img || layer.canvas, 0, 0, this.w, this.h);
         ctx.restore();
-      } else if (L && L.layer === layer && !isDirect(L.op.tool)) {
+      } else if (L && L.layer === layer && !this._direct(L.op)) {
         this._wet(L, r);
         ctx.drawImage(this.tmp, 0, 0);
       } else {
@@ -1411,14 +1539,25 @@
   // only, or the whole page) the way the stroke will be laid for good: as strongly, and with "colour inside
   // only" only where the layer has paint. A stroke with neither is made up exactly as it always was.
   Painting.prototype._wet = function (L, r) {
-    var t = this.tctx, T = QA.TOOLS[L.op.tool] || QA.TOOLS.pencil, al = laidAlpha(L.op, T), inside = L.op.in === 1;
+    var t = this.tctx, T = QA.TOOLS[L.op.tool] || QA.TOOLS.pencil, al = laidAlpha(L.op, T), rub = L.op.tool === "eraser";
+    var inside = L.op.in === 1 && !rub, buf = this.buffer, M = this._mask(L.op), c, q;
+    if (M) {
+      // Kept to an area: the stroke so far is cut to it on a third sheet, as it will be when it is laid for good.
+      if (!this.third) { this.third = makeCanvas(this.w, this.h); this.xctx = this.third.getContext("2d"); }
+      c = this.xctx; q = r || [0, 0, this.w, this.h];
+      c.save(); clipTo(c, q);
+      c.globalAlpha = 1; c.globalCompositeOperation = "copy"; c.drawImage(buf, 0, 0);
+      c.restore();
+      cutTo(c, q, M, L.op.ao === 1);
+      buf = this.third;
+    }
     if (r) { t.save(); clipTo(t, r); }
     if (inside && T.blend !== "source-over") {
       // Watercolour, inside only: the stroke is cut to where the layer has paint, and the layer is then
       // laid over it. (Mixed the way watercolour mixes, that comes to the same as the stroke over the layer.)
       t.globalAlpha = 1; t.globalCompositeOperation = "source-over";
       if (r) t.clearRect(r[0], r[1], r[2], r[3]); else t.clearRect(0, 0, this.w, this.h);
-      t.globalAlpha = al; t.drawImage(this.buffer, 0, 0);
+      t.globalAlpha = al; t.drawImage(buf, 0, 0);
       t.globalAlpha = 1; t.globalCompositeOperation = "destination-in"; t.drawImage(L.layer.canvas, 0, 0);
       t.globalCompositeOperation = T.blend; t.drawImage(L.layer.canvas, 0, 0);
     } else {
@@ -1426,8 +1565,8 @@
       if (r) { t.globalCompositeOperation = "source-over"; t.clearRect(r[0], r[1], r[2], r[3]); }
       else t.globalCompositeOperation = "copy";
       t.drawImage(L.layer.canvas, 0, 0);
-      t.globalAlpha = al; t.globalCompositeOperation = inside ? "source-atop" : T.blend;
-      t.drawImage(this.buffer, 0, 0);
+      t.globalAlpha = rub ? 1 : al; t.globalCompositeOperation = rub ? "destination-out" : inside ? "source-atop" : under(L.op, T) ? "destination-over" : T.blend;
+      t.drawImage(buf, 0, 0);
     }
     if (r) t.restore();
   };
@@ -1461,7 +1600,7 @@
       if (!this.isVisible(layer.id)) continue;
       var f = this.strength(layer.id);
       if (f < 100) ctx.globalAlpha = ga * f / 100;
-      if (L && L.layer === layer && !isDirect(L.op.tool)) {
+      if (L && L.layer === layer && !this._direct(L.op)) {
         this._wet(L, null);
         ctx.drawImage(this.tmp, 0, 0);
       } else {
@@ -1483,7 +1622,9 @@
     this.layers.forEach(function (l) { freeCanvas(l.canvas); });
     this.snaps.forEach(function (s) { freeCanvas(s.canvas); });
     this.layers = []; this.snaps = []; this.active = []; this.redo = []; this.live = null;
-    freeCanvas(this.paper); freeCanvas(this.grain); freeCanvas(this.buffer); freeCanvas(this.tmp);
+    freeCanvas(this.paper); freeCanvas(this.grain); freeCanvas(this.buffer); freeCanvas(this.tmp); freeCanvas(this.third);
+    (this._masks || []).forEach(function (m) { if (m.M) freeCanvas(m.M.canvas); });
+    this._masks = [];
   };
 
   QA.Painting = Painting;

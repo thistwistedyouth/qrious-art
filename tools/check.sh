@@ -500,7 +500,7 @@ grep -q '^    catchup: true' public/js/core.js \
 # with none of them is drawn exactly as before. Nothing is sent anywhere.
 grep -q '^    merge: true,' public/js/core.js && grep -q '^    shape: true,' public/js/core.js && grep -q '^    warp: true' public/js/core.js \
   && grep -qF 'case "merge":' public/js/engine.js && grep -qF 'case "shape":' public/js/engine.js \
-  && grep -qF 'function onLayer(o) { return o.k === "s" || o.k === "clear" || o.k === "shape" || o.k === "merge"; }' public/js/engine.js \
+  && grep -qF 'function onLayer(o) { return o.k === "s" || o.k === "clear" || o.k === "shape" || o.k === "merge" || o.k === "fill"; }' public/js/engine.js \
   && grep -qF 'else if (o.k !== "merge" || !this._unmerge(o)) this._rebuildAll();' public/js/engine.js \
   && grep -qF 'Painting.prototype._remerge = function (layer, op, upto) {' public/js/engine.js \
   && grep -qF 'function warpDraw(mesh, box, k, S, sw, sh, sx, sy, D, dw, dh, dx, dy) {' public/js/engine.js \
@@ -543,6 +543,35 @@ grep -q '^    neat: true,' public/js/core.js && grep -q '^    persp: true,' publ
   && ! grep -qE '\.sh\b|\["sh"\]' public/js/engine.js \
   && ok "The studio draws neat lines and shapes (switch neat) as ordinary strokes, laid only on the lift, and Warp has Perspective (switch persp), which writes the same warp step; the engine never reads a stroke's sh." \
   || say "Neat lines and shapes or Perspective have changed (public/js/studio.js: neatTo, neatPts, neatEnd, perspFill; public/studio.html: neat, neatEven, posePersp; the switches neat and persp). A neat shape must stay an ordinary stroke, and the engine must not read sh."
+
+# Areas: fill, fade, painting only inside (21 Dec 2026, docs/ideas/areas.md; the switches area, fill, keepin, grad;
+# Clive: "an option to fill or draw only inside a freehand drawn shape", then "Build all 4"). An area is found
+# ONCE, on the device the drawing is made on (public/js/area.js, which only the studio asks for and which sends
+# nothing anywhere), and travels inside the drawing, so a replay never looks for one. A "fill" is laid by the very
+# code that lays a stroke. Choosing an area never draws. The four small extras (neatmore, holdline, shades,
+# recent) change nothing in a drawing's file. (The step "fill" joined the steps that count on a layer, onLayer
+# above, on the same day.)
+grep -q '^    area: true,' public/js/core.js && grep -q '^    fill: true,' public/js/core.js && grep -q '^    keepin: true,' public/js/core.js \
+  && grep -q '^    grad: true,' public/js/core.js && grep -q '^    neatmore: true,' public/js/core.js && grep -q '^    holdline: true,' public/js/core.js \
+  && grep -q '^    shades: true,' public/js/core.js && grep -q '^    recent: true,' public/js/core.js \
+  && [ -f public/js/area.js ] && ! grep -qE 'fetch\(|api/|XMLHttpRequest|sendBeacon|WebSocket|localStorage|indexedDB' public/js/area.js \
+  && [ "$(grep -l 'js/area.js' public/*.html | tr '\n' ' ')" = "public/studio.html " ] \
+  && grep -qF 'QA.area = { MAX: 300 };' public/js/area.js && grep -qF 'var MAX_RUNS = 60000;' public/js/area.js \
+  && grep -qF 'case "fill":' public/js/engine.js \
+  && grep -qF 'if (M) cutTo(b, R[i], M, op.ao === 1);' public/js/engine.js \
+  && grep -qF 'if (typeof op.ar !== "number") return null;' public/js/engine.js \
+  && grep -qF 'layer, { end: function () {}, rects: function () { return [r]; } });' public/js/engine.js \
+  && grep -qF 'if (!inside && under(op, T)) x.globalCompositeOperation = "destination-over";' public/js/engine.js \
+  && grep -qF 'if (AR.on && !AR.keep) return areaDown(e);' public/js/studio.js \
+  && grep -qF 'if (tool === "soften" || tool === "smudge") { QA.toast("The Blender and Smudge cannot be kept to an area yet.' public/js/studio.js \
+  && grep -qF 'if (QA.area) chain.forEach(function (d) { QA.area.tidy(d, d === doc && AR ? AR.id : 0); });' public/js/studio.js \
+  && grep -qF 'id="areaBtn" type="button" data-switch="area"' public/studio.html \
+  && grep -qF 'id="areaFill" type="button" data-switch="fill"' public/studio.html \
+  && grep -qF 'id="areaKeep" type="button" data-switch="keepin"' public/studio.html \
+  && grep -qF 'id="areaFade" type="button" data-switch="grad"' public/studio.html \
+  && grep -qF 'return o.k === "s" || o.k === "fill"; })) return { gone: true };' public/js/aj.js \
+  && ok "Areas (switches area, fill, keepin, grad): an area is found once by the studio's own script, which sends nothing, and travels in the drawing; a fill is laid by the code that lays a stroke; choosing an area never draws; a drawing of fills alone counts as drawn." \
+  || say "Areas have changed (public/js/area.js; public/js/engine.js: _mask, cutTo, _fill, the step fill, ar, ao, un; public/js/studio.js: the Area bar; public/studio.html; the switches area, fill, keepin, grad, neatmore, holdline, shades, recent). An area must be found once and carried in the drawing, a drawing with none must be drawn exactly as before, and docs/ideas/areas.md says the rest."
 
 # The timeline's lightbox and sharp pictures (20 Dec 2026, switches tlbox and sharp; Clive: "Now do the timeline
 # lightbox and sharper pictures"). The lightbox only shows: it never talks to the server. A sharp picture goes up

@@ -61,6 +61,14 @@
     neat: true,     // the studio's Draw choice: Straight line, Box, Oval, Triangle, each an ordinary stroke (21 Dec 2026)
     persp: true,    // Warp has Perspective: drag the four corners (21 Dec 2026)
     binquick: true, // Delete does not wait for a copy that is going up; the bin is counted from small cards (21 Dec 2026)
+    area: true,     // the studio's Area button: a part of the page, found by a tap inside lines (docs/ideas/areas.md, 21 Dec 2026)
+    fill: true,     // Fill an area, and the Filled tick on Box, Oval, Triangle, Star and Heart: the step "fill"
+    keepin: true,   // Draw round it, Paint inside and Outside instead: strokes kept to an area ("ar")
+    grad: true,     // Fade (a fill that fades, straight or round) and Whole page
+    neatmore: true, // Draw: Star, Heart, Arrow, Curved line, and From the middle
+    holdline: true, // a line held still at its end becomes a straight line
+    shades: true,   // under the colours: two lighter and two darker shades of the colour chosen
+    recent: true,   // under the colours: the six colours last laid on this drawing
     saveas: true,   // the studio's More: "Save and close" and "Save as a copy" (15 Dec 2026)
     // 15 Dec 2026, Clive: "Yes, go live with side/slim-drawings":
     slim: true,     // near the 10 MB limit: a pop-up with a slider that makes a smaller copy (js/slim.js)
