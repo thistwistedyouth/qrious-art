@@ -424,10 +424,9 @@
     if (typeof id !== "string" || !m[id] || akNow === id) return;
     delete m[id]; akWrite(m);
   }
-  // akStop (21 Dec 2026, the switch `binquick`; Clive: "delete seems to get stuck on big images"): Delete on My
-  // timeline for a drawing whose copy is going up at that very moment. Until today Delete waited for the copy to
-  // land, which for a big drawing is the whole upload: the button sat on "Moving it to the bin" and gave up after
-  // 45 seconds. Now that copy is cut short and let go, and the drawing goes to the bin at once. It sends nothing.
+  // akStop (21 Dec 2026, the switch `binquick`; Clive: "delete seems to get stuck on big images"): Delete for a
+  // drawing whose copy is going up at that moment waited for the whole upload, and gave up after 45 seconds.
+  // Now that copy is cut short and let go, and the drawing goes to the bin at once. It sends nothing.
   function akStop(id) {
     var m = akRead();
     if (typeof id !== "string") return;

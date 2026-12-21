@@ -58,7 +58,9 @@
     rerun: true,    // Replay in the studio, with "Back to drawing"; and Edit always in view on a replay of a drawing on this device
     quickopen: true, // the studio keeps a picture of each layer, so opening a drawing does not redraw every stroke
     bin: true,      // Delete on My timeline moves a piece to a recycle bin on this device, to restore or empty (15 Dec 2026)
-    binquick: true, // Delete does not wait for a copy that is going up, and the bin is counted from small cards, not by reading every drawing in it (21 Dec 2026)
+    neat: true,     // the studio's Draw choice: Straight line, Box, Oval, Triangle, each an ordinary stroke (21 Dec 2026)
+    persp: true,    // Warp has Perspective: drag the four corners (21 Dec 2026)
+    binquick: true, // Delete does not wait for a copy that is going up; the bin is counted from small cards (21 Dec 2026)
     saveas: true,   // the studio's More: "Save and close" and "Save as a copy" (15 Dec 2026)
     // 15 Dec 2026, Clive: "Yes, go live with side/slim-drawings":
     slim: true,     // near the 10 MB limit: a pop-up with a slider that makes a smaller copy (js/slim.js)
@@ -507,11 +509,10 @@
   }
   function binStore(kind) { return kind === "paper" ? QA.paper.store : QA.store; }
   // The bin's cards, kept apart (21 Dec 2026, the switch `binquick`; Clive: "delete seems to get stuck on big
-  // images"). My timeline counts the bin every time it is shown, and that used to read every piece in the bin
-  // whole: a second for each big drawing on an iPad, every time, and more memory than a tablet may have. Now a
-  // small card of each piece (its name, when, its small picture) is kept in a store of its own
-  // (`qriousart-bincards`), and only the cards are read. The pieces stay exactly where and as they were. A piece
-  // with no card yet (binned before today) is read once and given one; a card whose piece is gone is let go.
+  // images"). My timeline counts the bin each time it is shown, which read every piece in it whole: a second
+  // for each big drawing on an iPad. Now a small card of each piece is kept in a store of its own
+  // (`qriousart-bincards`) and only the cards are read. The pieces stay as they were. A piece with no card yet
+  // is read once and given one; a card whose piece is gone is let go.
   var cardDb = null;
   function cardOpen() {
     if (cardDb) return cardDb;

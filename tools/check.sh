@@ -528,6 +528,22 @@ grep -qF 'Painting.prototype._pinAt = function (id, n) {' public/js/engine.js \
   && ok "Undo on a merged layer stays quick: the picture after a merge is held, and merged layers are never made again at more cost than drawing the whole drawing once." \
   || say "The held pictures have changed (public/js/engine.js: _pinAt, _hold, _toll, _trimSnaps, _rebuildLayer). The picture must be the same to the dot, and an Undo after a merge must not draw the merged layers again."
 
+# Neat lines and shapes, and Perspective (21 Dec 2026, the switches neat and persp; AJ asked for "a straight line
+# tool and some standard shape tools" and to "add a square and warp its perspective"). A neat line or shape is an
+# ORDINARY STROKE whose points the studio sets out, so nothing about a replay or an older drawing changes; nothing
+# is laid on the layer until the lift. Perspective is Warp with four corner handles and writes the same warp step.
+grep -q '^    neat: true,' public/js/core.js && grep -q '^    persp: true,' public/js/core.js \
+  && grep -qF 'id="neat"' public/studio.html && grep -qF 'id="neatEvenSet" data-switch="neat" hidden' public/studio.html \
+  && grep -qF 'id="posePersp" type="button" data-switch="persp"' public/studio.html \
+  && grep -qF 'if (NEAT && S.shape) {' public/js/studio.js \
+  && grep -qF 'for (i = 0; i < p.length; i += 2) push(d, p[i], p[i + 1], 0.6, 0, i ? 4 : 0);' public/js/studio.js \
+  && grep -qF 'if (drawing.shape) { drawing = null; neatOff(); return; }' public/js/studio.js \
+  && grep -qF 'if (pose.persp && h) perspFill(pose.pts);' public/js/studio.js \
+  && grep -qF 'ORDINARY STROKE whose' public/js/engine.js \
+  && ! grep -qE '\.sh\b|\["sh"\]' public/js/engine.js \
+  && ok "The studio draws neat lines and shapes (switch neat) as ordinary strokes, laid only on the lift, and Warp has Perspective (switch persp), which writes the same warp step; the engine never reads a stroke's sh." \
+  || say "Neat lines and shapes or Perspective have changed (public/js/studio.js: neatTo, neatPts, neatEnd, perspFill; public/studio.html: neat, neatEven, posePersp; the switches neat and persp). A neat shape must stay an ordinary stroke, and the engine must not read sh."
+
 # The timeline's lightbox and sharp pictures (20 Dec 2026, switches tlbox and sharp; Clive: "Now do the timeline
 # lightbox and sharper pictures"). The lightbox only shows: it never talks to the server. A sharp picture goes up
 # only with AJ's sign-in, through QA.aj.post (pics or sharp), from My timeline's and the studio's taps or her tap
@@ -621,11 +637,11 @@ grep -qF 'cover: true,' public/js/core.js && grep -qF 'seepic: true,' public/js/
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
 # efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the
 # server wrote on this computer during a test (public/shelf/art/). Windows line ends are not counted either, so
-# this computer and GitHub get the same number. Since 16 Dec 2026 the limit is 800 KB (Clive: "raise weight to
-# 800kb"); before that 500 KB.
+# this computer and GitHub get the same number. Since 21 Dec 2026 the limit is 1000 KB (Clive: "Please increase my
+# KB limit to 1000 KB"); from 16 Dec 2026 it was 800 KB (Clive: "raise weight to 800kb"); before that 500 KB.
 bytes="$(find public -type f ! -path 'public/art/*' ! -path 'public/paper/*' ! -path 'public/doodles/*' ! -path 'public/api/*' ! -path 'public/shelf/art/*' ! -path 'public/shelf/retired/*' ! -name index.json -exec cat {} + | tr -d '\r' | wc -c | tr -d ' ')"
 kb=$(( (bytes + 1023) / 1024 ))
-[ "$bytes" -le 819200 ] && ok "The site's own files are ${kb} KB (the limit is 800, not counting public/art/, public/paper/ and the server's program in public/api/)." || say "The site's own files are ${kb} KB. The limit is 800 KB, not counting public/art/, public/paper/ and public/api/."
+[ "$bytes" -le 1024000 ] && ok "The site's own files are ${kb} KB (the limit is 1000, not counting public/art/, public/paper/ and the server's program in public/api/)." || say "The site's own files are ${kb} KB. The limit is 1000 KB, not counting public/art/, public/paper/ and public/api/."
 big="$(find public/art public/paper -type f -size +12M 2>/dev/null | tr '\n' ' ')"
 [ -z "$big" ] && ok "No published piece is over 12 MB." || say "Over 12 MB: $big"
 

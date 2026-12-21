@@ -850,7 +850,7 @@
   function poseHandles() {
     var out = [], i;
     if (pose.mode === "warp") {
-      for (i = 0; i < 9; i++) out.push({ kind: "pt", i: i, x: pose.pts[i * 2], y: pose.pts[i * 2 + 1] });
+      for (i = 0; i < 9; i++) if (!pose.persp || i % 2 === 0 && i !== 4) out.push({ kind: "pt", i: i, x: pose.pts[i * 2], y: pose.pts[i * 2 + 1] });
       return out;
     }
     var hw = pose.box[2] / 2, hh = pose.box[3] / 2, c = pose.c, q;
@@ -865,12 +865,15 @@
   // For the walks that try the studio with a pretend finger: where each handle is on the stage, in screen dots.
   QA.poseHandles = function () { return pose ? poseHandles().map(function (h) { return { kind: h.kind, x: h.x * V.s + V.x, y: h.y * V.s + V.y }; }) : []; };
   // The frame and the handles, drawn over the whole stage in the screen's own dots.
-  function drawPose() {
+  function overFit() {           // the sheet over the stage, the stage's size, wiped
     var r = stage.getBoundingClientRect(), dpr = Math.min(3, window.devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
     if (over.width !== W || over.height !== H) { over.width = W; over.height = H; }
-    var g = octx, hs = poseHandles(), i, j, a, p;
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, r.width, r.height);
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.clearRect(0, 0, r.width, r.height);
+    return octx;
+  }
+  function drawPose() {
+    var g = overFit(), hs = poseHandles(), i, j, a, p;
     function sx(x) { return x * V.s + V.x; }
     function sy(y) { return y * V.s + V.y; }
     function path(pts) { g.beginPath(); for (var k = 0; k < pts.length; k += 2) { if (k) g.lineTo(sx(pts[k]), sy(pts[k + 1])); else g.moveTo(sx(pts[k]), sy(pts[k + 1])); } }
@@ -930,11 +933,12 @@
   }
   function poseBar() {
     var warp = pose.mode === "warp";
-    $("poseCap").textContent = warp
+    $("poseCap").textContent = warp && pose.persp ? "Drag a corner and the picture leans away, like a wall or a floor seen at a slant. Done keeps it." : warp
       ? "Drag any of the nine round handles and the picture bends to follow. Done keeps it."
       : "Drag to move it. A corner makes it bigger or smaller, a side stretches it, the knob on top turns it. Done keeps it.";
     $("poseMove").setAttribute("aria-pressed", warp ? "false" : "true");
-    $("poseWarp").setAttribute("aria-pressed", warp ? "true" : "false");
+    $("poseWarp").setAttribute("aria-pressed", warp && !pose.persp ? "true" : "false");
+    $("posePersp").setAttribute("aria-pressed", warp && pose.persp ? "true" : "false");
     ["poseFlipX", "poseFlipY", "poseTurn"].forEach(function (id) { $(id).hidden = warp; });
   }
   // Sets a mode up afresh from what is on the layer now. false: the layer is bare.
@@ -994,10 +998,27 @@
     if (wrote) QA.toast(warp ? "Bent. Undo puts it back." : "Done. Undo puts it back.");
   }
   // From Move to Warp or back: what has been done so far is kept as a step first.
-  function switchPose(mode) {
-    if (!pose || pose.mode === mode || pose.drag) return;
+  // persp: Warp with the four corners only (Perspective, below).
+  function switchPose(mode, persp) {
+    if (!pose || (pose.mode === mode && !pose.persp === !persp) || pose.drag) return;
     keepPose();
+    pose.persp = !!persp;
     if (!setPoseMode(mode)) { endPose(false); QA.toast("Nothing of this layer is left on the page. Undo brings it back."); }
+  }
+  // PERSPECTIVE (21 Dec 2026, the switch `persp`; AJ: "add a square and warp its perspective"): Warp with the four
+  // corner handles only. The five points between go where a flat sheet seen at a slant would have them, so
+  // straight sides stay straight. The step written is the same warp step as ever. Inside out: spread evenly.
+  function perspFill(p) {
+    var x0 = p[0], y0 = p[1], x1 = p[4], y1 = p[5], x2 = p[16], y2 = p[17], x3 = p[12], y3 = p[13];
+    var ax = x1 - x2, bx = x3 - x2, cx = x0 - x1 + x2 - x3, ay = y1 - y2, by = y3 - y2, cy = y0 - y1 + y2 - y3;
+    var den = ax * by - bx * ay, g = den ? (cx * by - bx * cy) / den : 0, h = den ? (ax * cy - cx * ay) / den : 0, i, u, v, w;
+    if (!(1 + g > 0.2 && 1 + h > 0.2 && 1 + g + h > 0.2)) g = h = 0;
+    for (i = 1; i < 8; i++) {
+      if (i % 2 === 0 && i !== 4) continue;
+      u = (i % 3) / 2; v = Math.floor(i / 3) / 2; w = g * u + h * v + 1;
+      p[i * 2] = round1(g || h ? ((x1 - x0 + g * x1) * u + (x3 - x0 + h * x3) * v + x0) / w : x0 + (x1 - x0) * u + (x3 - x0) * v + cx * u * v);
+      p[i * 2 + 1] = round1(g || h ? ((y1 - y0 + g * y1) * u + (y3 - y0 + h * y3) * v + y0) / w : y0 + (y1 - y0) * u + (y3 - y0) * v + cy * u * v);
+    }
   }
   function poseDown(e) {
     var role = "ignore", d = pose.drag;
@@ -1043,9 +1064,10 @@
       // bows). The middle moves alone. Not on a handle: the whole thing moves.
       var share = h ? WARP_SHARE[h.i] : null;
       for (i = 0; i < 9; i++) {
-        k = !h ? 1 : i === h.i ? 1 : share[i] || 0;
+        k = !h ? 1 : i === h.i ? 1 : pose.persp ? 0 : share[i] || 0;
         pose.pts[i * 2] = round1(w[i * 2] + (pt.x - d.p0.x) * k); pose.pts[i * 2 + 1] = round1(w[i * 2 + 1] + (pt.y - d.p0.y) * k);
       }
+      if (pose.persp && h) perspFill(pose.pts);
       if (!d.raf) d.raf = requestAnimationFrame(function () { d.raf = 0; if (pose && pose.drag === d) showPose(false); });
       return;
     }
@@ -1098,11 +1120,74 @@
   if (WARP) {
     $("warpLayer").addEventListener("click", function () { startPose("warp"); });
     $("poseWarp").addEventListener("click", function () { switchPose("warp"); });
+    $("posePersp").addEventListener("click", function () { switchPose("warp", true); });
   }
   if (SHAPE || WARP) {
     $("poseReset").addEventListener("click", function () { if (pose && !pose.drag) setPoseMode(pose.mode); });
     $("poseCancel").addEventListener("click", function () { endPose(false); });
     $("poseDone").addEventListener("click", function () { endPose(true); });
+  }
+
+  // ---------- neat lines and shapes (21 Dec 2026, the switch `neat`) ----------
+  // AJ: "a straight line tool and some standard shape tools". On the strip, Draw: Freehand, Straight line, Box,
+  // Oval, Triangle, and the tick Even (square, circle, even triangle; a line clicks level, upright or slanted).
+  // Press and drag: a look of the shape follows, and lifting lays it with the brush chosen as an ORDINARY STROKE
+  // (js/engine.js, the top), so it replays, undoes and mirrors like a line drawn by hand. Nothing is drawn on
+  // the layer until the lift, so the drag costs next to nothing.
+  var NEAT = QA.isOn("neat"), NEAT_N = { line: 1, rect: 2, oval: 3, tri: 4 };
+  S.shape = ""; S.even = false;
+  // Where the drag has got to, with Even worked in.
+  function neatTo(d, pt) {
+    var dx = pt.x - d.x0, dy = pt.y - d.y0, m, a;
+    if (S.even && d.shape === "line") { a = Math.round(Math.atan2(dy, dx) * 4 / Math.PI) * Math.PI / 4; m = Math.sqrt(dx * dx + dy * dy); dx = Math.cos(a) * m; dy = Math.sin(a) * m; }
+    else if (S.even) { m = Math.max(Math.abs(dx), Math.abs(dy)); dx = dx < 0 ? -m : m; dy = (dy < 0 ? -m : m) * (d.shape === "tri" ? 0.866 : 1); }
+    d.x1 = d.x0 + dx; d.y1 = d.y0 + dy;
+  }
+  // The points of the shape, a few dots apart: [x, y, x, y, ...].
+  function neatPts(d) {
+    var out = [], x0 = d.x0, y0 = d.y0, x1 = d.x1, y1 = d.y1, mx = (x0 + x1) / 2, C, i, j, n;
+    if (d.shape === "oval") {
+      var rx = Math.abs(x1 - x0) / 2, ry = Math.abs(y1 - y0) / 2;
+      n = Math.max(24, Math.ceil(Math.PI * (rx + ry) / 6));
+      for (i = 0; i <= n; i++) out.push(mx + rx * Math.cos(i / n * 6.2831853), (y0 + y1) / 2 + ry * Math.sin(i / n * 6.2831853));
+      return out;
+    }
+    C = d.shape === "line" ? [x0, y0, x1, y1] : d.shape === "tri" ? [mx, y0, x1, y1, x0, y1, mx, y0] : [x0, y0, x1, y0, x1, y1, x0, y1, x0, y0];
+    out.push(C[0], C[1]);
+    for (i = 2; i < C.length; i += 2) {
+      n = Math.max(1, Math.ceil(Math.sqrt(Math.pow(C[i] - C[i - 2], 2) + Math.pow(C[i + 1] - C[i - 1], 2)) / 6));
+      for (j = 1; j <= n; j++) out.push(C[i - 2] + (C[i] - C[i - 2]) * j / n, C[i - 1] + (C[i + 1] - C[i - 1]) * j / n);
+    }
+    return out;
+  }
+  // The look of it while the finger drags, on the sheet over the stage (the pose's), never on the layer.
+  function neatLook(d) {
+    var g = overFit(), p = neatPts(d), i, k;
+    over.hidden = false;
+    g.lineJoin = g.lineCap = "round";
+    for (k = 0; k < (d.op.mirror ? 2 : 1); k++) {
+      g.beginPath();
+      for (i = 0; i < p.length; i += 2) g.lineTo((k ? doc.w - p[i] : p[i]) * V.s + V.x, p[i + 1] * V.s + V.y);
+      g.globalAlpha = 0.4; g.lineWidth = Math.max(1, d.op.size * V.s); g.strokeStyle = QA.TOOLS[d.op.tool].direct ? "#888888" : d.op.color; g.stroke();
+      g.globalAlpha = 1; g.lineWidth = 1.5; g.strokeStyle = "#1f6fe0"; g.stroke();
+    }
+  }
+  function neatOff() { over.hidden = true; over.width = over.height = 0; }
+  function neatEnd(d) {
+    var p = neatPts(d), i;
+    drawing = null; neatOff();
+    if (Math.max(Math.abs(d.x1 - d.x0), Math.abs(d.y1 - d.y0)) < 3) { QA.toast("Press and drag across the paper to draw the shape."); return; }
+    if (!P.beginStroke(d.op)) return;
+    d.op.sh = [NEAT_N[d.shape], d.x0, d.y0, d.x1, d.y1].map(function (n, j) { return j ? Math.round(n * 10) : n; });
+    for (i = 0; i < p.length; i += 2) push(d, p[i], p[i + 1], 0.6, 0, i ? 4 : 0);
+    P.endStroke();
+    doc.log.push(d.op);
+    afterChange(true);
+  }
+  if (NEAT) {
+    $("neat").value = "";
+    $("neat").addEventListener("change", function (e) { S.shape = NEAT_N[e.target.value] ? e.target.value : ""; $("neatEvenSet").hidden = !S.shape; });
+    $("neatEven").addEventListener("change", function (e) { S.even = e.target.checked; });
   }
 
   // ---------- undo ----------
@@ -1281,6 +1366,10 @@
         op.in = 1;
       }
     }
+    if (NEAT && S.shape) {       // a neat line or shape: nothing is laid until the lift (neatEnd)
+      drawing = { id: e.pointerId, op: op, pen: e.pointerType === "pen", type: e.pointerType, shape: S.shape, x0: pt.x, y0: pt.y, x1: pt.x, y1: pt.y, cx: e.clientX, cy: e.clientY, at: performance.now(), far: false };
+      return true;
+    }
     if (!P.beginStroke(op)) return false;
     var pen = e.pointerType === "pen";
     drawing = { id: e.pointerId, op: op, pen: pen, type: e.pointerType, sx: pt.x, sy: pt.y, rx: pt.x, ry: pt.y, lx: pt.x, ly: pt.y, lt: e.timeStamp || performance.now(), vp: 0.6, lp: 0.6 };
@@ -1306,6 +1395,7 @@
     QA.sound.move(speed, pr);
   }
   function moveDraw(e) {
+    if (drawing.shape) { neatTo(drawing, toDoc(e)); neatLook(drawing); return; }
     var list = e.getCoalescedEvents ? e.getCoalescedEvents() : null;
     if (list && list.length) for (var i = 0; i < list.length; i++) sample(list[i], drawing);
     else sample(e, drawing);
@@ -1313,6 +1403,7 @@
   function endDraw() {
     var d = drawing;
     if (!d) return;
+    if (d.shape) { neatEnd(d); return; }
     // The steady hand trails behind the pencil, so finish the line to where the pencil really stopped.
     var dx = d.rx - d.lx, dy = d.ry - d.ly, dist = Math.sqrt(dx * dx + dy * dy);
     if (S.steady > 0 && dist > 1) {
@@ -1326,6 +1417,7 @@
   }
   function cancelDraw() {
     if (!drawing) return;
+    if (drawing.shape) { drawing = null; neatOff(); return; }
     P.cancelStroke(); drawing = null; QA.sound.stop(); dirty = true;
   }
 
@@ -1414,7 +1506,7 @@
     }
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType, role: role });
     try { stage.setPointerCapture(e.pointerId); } catch (err) {}
-    if (role === "draw") { if (!startDraw(e)) pointers.get(e.pointerId).role = "ignore"; else if (e.pointerType !== "pen") armHold(e.pointerId); }
+    if (role === "draw") { if (!startDraw(e)) pointers.get(e.pointerId).role = "ignore"; else if (e.pointerType !== "pen" && !drawing.shape) armHold(e.pointerId); }
     else if (role === "pan") { startGesture(); if (e.pointerType === "touch") armHold(e.pointerId); }
     e.preventDefault();
   });

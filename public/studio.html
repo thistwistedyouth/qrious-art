@@ -68,6 +68,7 @@
     <span class="along-acts">
       <button class="btn small pose-mode" id="poseMove" type="button" data-switch="shape" aria-pressed="false">Move</button>
       <button class="btn small pose-mode" id="poseWarp" type="button" data-switch="warp" aria-pressed="false">Warp</button>
+      <button class="btn small pose-mode" id="posePersp" type="button" data-switch="persp" aria-pressed="false">Perspective</button>
       <button class="btn small" id="poseFlipX" type="button">Flip left-right</button>
       <button class="btn small" id="poseFlipY" type="button">Flip up-down</button>
       <button class="btn small" id="poseTurn" type="button">Quarter turn</button>
@@ -192,6 +193,16 @@
       <option value="face">Face guide</option>
     </select>
   </label>
+  <label for="neat" data-switch="neat">Draw
+    <select id="neat">
+      <option value="">Freehand</option>
+      <option value="line">Straight line</option>
+      <option value="rect">Box</option>
+      <option value="oval">Oval</option>
+      <option value="tri">Triangle</option>
+    </select>
+  </label>
+  <label for="neatEven" id="neatEvenSet" data-switch="neat" hidden><input id="neatEven" type="checkbox"> Even</label>
   <button class="btn small" id="trailBtn" type="button" hidden>Choose doodles</button>
   <span class="blendset" id="blendSet" data-switch="blendset" hidden>
     <label for="bStrength">Strength <input id="bStrength" type="range" min="1" max="100" value="70"><output id="bStrengthOut" for="bStrength">70</output></label>

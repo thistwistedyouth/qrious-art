@@ -69,6 +69,9 @@
  *     nine points in "w" (x then y, in tenths of a dot), and everything between follows the smooth curve
  *     through them. Only what was inside the box is kept. Worked out dot by dot by this file's own sums.
  *   A "shape" with neither a right "m" nor a right "w" changes nothing. Both steps are undone like a stroke.
+ * Added 21 Dec 2026, neat lines and shapes: a straight line, box, oval or triangle is an ORDINARY STROKE whose
+ *   points the studio set out along the shape. It may carry sh:[kind, x0, y0, x1, y1] (1 line, 2 box, 3 oval,
+ *   4 triangle; the ends of the drag, in tenths of a dot): a note only. Nothing reads it or draws by it.
  */
 (function () {
   "use strict";
@@ -735,12 +738,11 @@
     this._pinAt(layer.id, 0);
     this._trimSnaps();
   };
-  // Held pictures (21 Dec 2026, speed only: no picture changes). Two of the pictures kept for Undo cost far more
-  // than a layer's own strokes to make again, because other layers must be made again first: how a layer stood
-  // just after another was merged into it, and how a copy of a layer began. Until today either could be let go
-  // like any other, and then one Undo on a merged layer drew the merged layers again from their first stroke,
-  // twice over for each copy-and-merge before it (43 seconds, measured, where the whole drawing takes 7). So the
-  // newest such picture of each layer is held (pin): it is not let go to make room. n: which one, -1 for none.
+  // Held pictures (21 Dec 2026, speed only). Two pictures kept for Undo cost far more than a layer's own strokes
+  // to make again: how a layer stood just after another was merged into it, and how a copy began. Either could
+  // be let go like any other, and then one Undo drew the merged layers again from their first stroke, twice over
+  // for each copy-and-merge (43 seconds, measured; the whole drawing takes 7). So the newest such picture of
+  // each layer is held (pin) and is not let go to make room. n: which one, -1 for none.
   Painting.prototype._pinAt = function (id, n) {
     for (var i = 0; i < this.snaps.length; i++) if (this.snaps[i].id === id) this.snaps[i].pin = this.snaps[i].n === n;
   };
@@ -775,9 +777,8 @@
       i = -1;
       if (!SWIFT) { for (i = 0; S[i].pin; i++) {} }
       else {
-        // First the pictures of a layer that was merged away and is only kept aside (all but its newest): they
-        // are of use only if that merge is undone. Then the oldest picture of the layer that has the most, so
-        // every layer keeps one of its own and an undo on a layer not drawn on lately does not draw all of it again.
+        // First those of a layer merged away and only kept aside (all but its newest). Then the oldest of the
+        // layer that has the most, so every layer keeps one and an undo on it does not draw all of it again.
         var k = this.park ? this.park.layer.id : 0, mine = 0, count = {}, most = 0;
         for (j = S.length - 1; k && j >= 0; j--) if (S[j].id === k && !S[j].pin && mine++) i = j;
         if (i < 0) {
@@ -928,9 +929,7 @@
           else { this.park = { op: op, layer: src, at: i }; this._pinAt(src.id, -1); }
         }
         layer.rev = ++REV;
-        // A picture after it, held (21 Dec 2026, _pinAt above): an Undo of anything drawn on this layer later
-        // starts from it, and never has to make the merged layer again. (Until today there was none while the
-        // merged layer was kept aside, and the layer kept aside is let go at the next merge.)
+        // A picture after it, held (_pinAt): an Undo of anything drawn here later starts from it.
         layer.n++; this._snap(layer, true); this._pinAt(layer.id, layer.n);
         break;
     }
@@ -1134,7 +1133,7 @@
   // What a step costs to draw again, counted in strokes (a warp is worth several).
   function tollOf(o) { return o.k === "s" ? 1 : o.k === "shape" ? 8 : 0; }
   // How many strokes _derive (below) would draw to make layer "id" again as it was at step "upto". It doubles
-  // with each copy-and-merge before it, so the count stops early: past "most" the answer is only "too many".
+  // with each copy-and-merge, so the count stops past "most".
   Painting.prototype._toll = function (id, upto, most) {
     var act = this.active, born = this._born(id, upto), n = 0, i, o;
     if (!born || ++this._tolls > 200) return born ? most + 1 : 0;
@@ -1159,10 +1158,9 @@
     var from = best ? best.n : 0, wiped = 0;
     for (i = ops.length - 1; i >= from && !wiped; i--) if (ops[i].k === "clear") wiped = i + 1;
     if (wiped) { best = null; from = wiped; }
-    // Would making this layer again mean making other layers again (one that was merged into it and is no longer
-    // kept aside, or the layer it began as a copy of)? That work doubles with every copy-and-merge. If it comes
-    // to more than drawing everything that stands once, everything is drawn once instead (_rebuildAll, as an
-    // Undo of a layer step always has): the same picture, and it sets every held picture up again.
+    // Must other layers be made again first (one merged in and no longer kept aside, or the one it is a copy
+    // of)? If that comes to more than drawing everything that stands once, everything is drawn once instead
+    // (_rebuildAll): the same picture, and every held picture is set up again.
     var toll = 0, own = 0, all = 0;
     for (i = 0; i < this.active.length; i++) all += tollOf(this.active[i]);
     this._tolls = 0;
@@ -1192,8 +1190,7 @@
     }
     this._hold(id);
   };
-  // Holds the right picture of a layer, by the undo list as it stands: the one after the last merge into it
-  // (or, with none, how it began if it began as a copy). None if it has been wiped since: it is bare from there.
+  // Holds the right picture of a layer: after the last merge into it, or how it began as a copy. None once wiped.
   Painting.prototype._hold = function (id) {
     var ops = this.active.filter(function (o) { return onLayer(o) && o.layer === id; }), born = this._born(id, this.active.length), i;
     for (i = ops.length - 1; i >= 0 && ops[i].k !== "merge" && ops[i].k !== "clear"; i--) {}
