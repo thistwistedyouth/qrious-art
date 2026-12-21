@@ -288,4 +288,4 @@ The questions are `docs/artist-questions.html`. What she chose:
   - A rescue copy is kept in the browser's small store (localStorage), one drawing at most, and comes back by itself. It is the first time a drawing is kept anywhere on the device but its usual store; nothing is sent anywhere.
   - Buttons that leave the studio ask first when the save did not work (the browser's own OK or Cancel box).
   - The time limit for the device's store is 10 seconds, then 25 on a store opened afresh.
-
+- "Go live please" (Clive, 21 Dec 2026): the save protection went onto qriousart.com (save `5c4be29`), with the same protection for the pages that came up empty ("When I go back to timeline or main it often does not show and needs refreshing several times to show any images").
