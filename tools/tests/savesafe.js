@@ -44,7 +44,7 @@ async function newDrawing(pg) {
   await pg.click('#newStart');
   await pg.waitForFunction(() => /id=/.test(location.search) || document.querySelector('#view'));
   await pg.waitForTimeout(300);
-  await pg.evaluate(() => { QA.IDB_WAIT = [500, 800]; QA.SAVE_LATE = 4000; QA.SAVE_SPARE = 1500; });
+  await pg.evaluate(() => { QA.IDB_WAIT = [500, 800]; QA.SAVE_LATE = 4000; QA.SAVE_SPARE = 1500; QA.STEPS_WAIT = 600; QA.STEP_WAIT = 1500; QA.SAVE_STUCK = 6000; });
 }
 async function stroke(pg, n) {
   const b = await pg.locator('#view').boundingBox();
@@ -57,17 +57,32 @@ async function stroke(pg, n) {
   }
 }
 const strokes = pg => pg.evaluate(() => (window.QA_TEST_strokes ? window.QA_TEST_strokes() : document.querySelectorAll('nothing').length));
-async function stored(pg) {   // how many strokes the device's store really holds for this drawing (asked on a fresh connection)
+async function stored(pg) {   // how many strokes the device's stores really hold for this drawing (asked on fresh connections)
+  // Since the switch `stepsave` that is the whole copy with the single steps written since joined on.
   return pg.evaluate(() => new Promise(res => {
     const id = new URLSearchParams(location.search).get('id');
     const z = window.__idb.zombie, d = window.__idb.dead; window.__idb.zombie = false; window.__idb.dead = false;
+    const back = v => { window.__idb.zombie = z; window.__idb.dead = d; res(v); };
+    const count = doc => doc ? doc.log.filter(o => o.k === 's').length : -1;
     const rq = indexedDB.open('qriousart', 1);
     rq.onsuccess = () => {
       const g = rq.result.transaction('docs').objectStore('docs').get(id);
-      g.onsuccess = () => { rq.result.close(); window.__idb.zombie = z; window.__idb.dead = d; res(g.result ? g.result.log.filter(o => o.k === 's').length : -1); };
-      g.onerror = () => res(-2);
+      g.onsuccess = () => {
+        rq.result.close();
+        const doc = g.result || null;
+        if (!doc || !QA.parts || !QA.isOn('stepsave')) return back(count(doc));
+        const b = indexedDB.open('qriousart-steps', 1);
+        b.onupgradeneeded = () => { b.transaction.abort(); };
+        b.onerror = () => back(count(doc));
+        b.onsuccess = () => {
+          const q = b.result.transaction('steps').objectStore('steps').index('id').getAll(id);
+          q.onsuccess = () => { b.result.close(); (q.result || []).sort((x, y) => x.n - y.n).forEach(r => QA.parts.apply(doc, r.parts, r.updated)); back(count(doc)); };
+          q.onerror = () => back(-2);
+        };
+      };
+      g.onerror = () => back(-2);
     };
-    rq.onerror = () => res(-3);
+    rq.onerror = () => back(-3);
   }));
 }
 const mark = pg => pg.evaluate(() => { const m = document.getElementById('saveMark'); return m && !m.hidden ? m.textContent : ''; });
@@ -100,10 +115,10 @@ const warn = pg => pg.evaluate(() => !document.getElementById('saveWarn').hidden
   ok(await pg.evaluate(() => QA.lastOpen && QA.lastOpen.strokes) === 7, 'zombie: after a reload the drawing has all seven strokes');
 
   // 3. THE DEAD STORE: nothing can be saved at all.
-  await pg.evaluate(() => { QA.IDB_WAIT = [500, 800]; QA.SAVE_LATE = 4000; QA.SAVE_SPARE = 1500; });
+  await pg.evaluate(() => { QA.IDB_WAIT = [500, 800]; QA.SAVE_LATE = 4000; QA.SAVE_SPARE = 1500; QA.STEPS_WAIT = 600; QA.STEP_WAIT = 1500; QA.SAVE_STUCK = 6000; });
   await pg.evaluate(() => { window.__idb.dead = true; });
   await stroke(pg, 5);
-  await pg.waitForTimeout(4500);
+  await pg.waitForTimeout(7500);
   ok(await warn(pg), 'dead: the warning is showing');
   ok(await mark(pg) === 'NOT SAVED', 'dead: the word says NOT SAVED', await mark(pg));
   await pg.waitForTimeout(4000);
@@ -114,7 +129,7 @@ const warn = pg => pg.evaluate(() => !document.getElementById('saveWarn').hidden
   let asked = '';
   pg.once('dialog', d => { asked = d.message(); d.dismiss(); });
   await pg.click('#homeBtn');
-  await pg.waitForTimeout(2500);
+  await pg.waitForTimeout(6000);
   ok(/could NOT be saved/.test(asked) && /studio\.html/.test(pg.url()), 'dead: Home asks before leaving, and Cancel stays in the studio');
   // The download button works with the store dead.
   const dl = pg.waitForEvent('download', { timeout: 5000 }).catch(() => null);
@@ -130,9 +145,9 @@ const warn = pg => pg.evaluate(() => !document.getElementById('saveWarn').hidden
   ok(await mark(pg) === 'Saved' && !(await warn(pg)), 'dead, then a reload: Saved, no warning');
 
   // 4. The store comes back by itself while the page is open: the warning goes.
-  await pg.evaluate(() => { QA.IDB_WAIT = [500, 800]; QA.SAVE_LATE = 4000; QA.SAVE_SPARE = 1500; window.__idb.dead = true; });
+  await pg.evaluate(() => { QA.IDB_WAIT = [500, 800]; QA.SAVE_LATE = 4000; QA.SAVE_SPARE = 1500; QA.STEPS_WAIT = 600; QA.STEP_WAIT = 1500; QA.SAVE_STUCK = 6000; window.__idb.dead = true; });
   await stroke(pg, 1);
-  await pg.waitForTimeout(4500);
+  await pg.waitForTimeout(7500);
   ok(await warn(pg), 'comes back: the warning shows while the store is dead');
   await pg.evaluate(() => { window.__idb.dead = false; });
   await pg.click('#saveWarnAgain');
@@ -154,7 +169,7 @@ const warn = pg => pg.evaluate(() => !document.getElementById('saveWarn').hidden
   await newDrawing(pg);
   await stroke(pg, 2);
   await pg.waitForTimeout(1500);
-  await pg.evaluate(() => { QA.store.save = function () { return new Promise(function () {}); }; });
+  await pg.evaluate(() => { QA.store.save = QA.store.step = function () { return new Promise(function () {}); }; QA.STEP_WAIT = 800; });
   await stroke(pg, 2);
   await pg.waitForTimeout(9500);
   ok(await warn(pg) && await mark(pg) === 'NOT SAVED', 'hangs for ever: after the wait the warning comes all the same');

@@ -109,6 +109,7 @@
   function open(d, pics) {
     root = d; rootThumb = "";
     SV.id = d.id; SV.upd = d.updated || 0; SV.since = 0;   // as it was opened, it is as saved as it will ever be
+    JR.id = ""; JR.n = null;                               // and until it is known to be in the store, its first save is a whole copy
     chain = zoomOn ? QA.allLevels(d) : [d];
     endPick();
     Z.chips = [];
@@ -244,8 +245,32 @@
     c.getContext("2d").drawImage(view, 0, 0, tw, th);
     try { return c.toDataURL("image/jpeg", 0.82); } catch (e) { return ""; }
   }
-  function save() {
+  // ONE SAVE AT A TIME (the switch `stepsave`): a whole copy and the steps written after it must land in that
+  // order, so a save asked for while one is going waits for it, and several asked for meanwhile become one.
+  // force: a whole copy, not just the new steps (the buttons that leave the studio, the page going out of sight).
+  var saveBusy = null, saveNext = null, nextForce = false;
+  function save(force) {
     clearTimeout(saveTimer);
+    if (!STEP) return saveNow(false);
+    if (!saveBusy) {
+      var mine = saveBusy = unstuck(saveNow(force === true)), over = function () { if (saveBusy === mine) saveBusy = null; };
+      mine.then(over, over);
+      return mine;
+    }
+    nextForce = nextForce || force === true;
+    if (!saveNext) saveNext = saveBusy.then(function () { var f = nextForce; saveNext = null; nextForce = false; saveBusy = null; return save(f); });
+    return saveNext;
+  }
+  // A save that has not answered in QA.SAVE_STUCK is given up on (it counts as not saved), so the next one can
+  // go: one save that hangs for ever never holds up every save after it.
+  QA.SAVE_STUCK = 45000;
+  function unstuck(p) {
+    return new Promise(function (res) {
+      var t = setTimeout(function () { JR.n = null; res(false); }, QA.SAVE_STUCK);
+      p.then(function (v) { clearTimeout(t); res(v); }, function () { clearTimeout(t); res(false); });
+    });
+  }
+  function saveNow(force) {
     if (!root || (!root.log.length && chain.length < 2)) return Promise.resolve();
     if (opening) { opening.save = true; return Promise.resolve(); }   // the paper is not whole yet: saved when it is
     // The small picture of a drawing is its first level, whichever level is on the paper.
@@ -268,7 +293,7 @@
     var saved;
     try {
       if (QA.area) chain.forEach(function (d) { QA.area.tidy(d, d === doc && AR ? AR.id : 0); });
-      saved = QA.store.save(root, meta);
+      saved = STEP ? writeOut(meta, force, upd) : QA.store.save(root, meta);
     } catch (e) { if (!SAFE) throw e; saved = Promise.reject(e); }
     saved.then(function () {
       keepSoon(); slimCheck();
@@ -279,7 +304,68 @@
       QA.toast("Couldn't save on this device. Use More, then Download drawing file, to keep it.");
     });
     // Answers true when it is saved and false when it is not: a button that leaves the studio asks first.
-    return saved.then(function () { if (r === root) savedOk(upd, at); return true; }, function () { if (r === root) saveBad(); return false; });
+    return saved.then(function () { if (r === root) savedOk(upd, at); return true; }, function (e) {
+      if (e && e.elsewhere) return forked(r, meta);
+      if (r === root) saveBad();
+      return false;
+    });
+  }
+
+  // ---------- a step at a time (21 Dec 2026, the switch `stepsave`; docs/ideas/step-save.md) ----------
+  // After a stroke the studio writes only THE NEW STEPS (QA.store.step, js/core.js): a few KB where the whole
+  // drawing can be many MB. A WHOLE COPY is still written: the first time, every QA.WHOLE_EVERY (half a minute
+  // at first: it is lengthened only when this has proved itself), when a button leaves the studio, when the
+  // page goes out of sight, and whenever the new steps cannot be said as parts or could not be written.
+  // JR is what the store is known to hold of this drawing: how many steps of each level, each level's head,
+  // when the last whole copy went, and the drawing's "updated" as this page last wrote it (seen).
+  // A step that is slow to be written (QA.STEP_WAIT) or fails is not waited for: the whole copy is written at
+  // once instead, as it always was, and whole copies only for the next QA.STEP_REST.
+  QA.WHOLE_EVERY = 30000; QA.STEP_WAIT = 5000; QA.STEP_REST = 120000;
+  var STEP = QA.isOn("savesafe") && QA.isOn("stepsave") && !!QA.parts, JR = { id: "", n: null, heads: null, at: 0, seen: 0, rest: 0 };
+  function inStore(d) { var st = QA.parts.state(d); JR.id = d.id; JR.n = st.n; JR.heads = st.heads; JR.at = Date.now(); JR.seen = d.updated || 0; }
+  function writeOut(meta, force, upd) {
+    var r = root, now = QA.parts.state(r), known = JR.id === r.id && !!JR.n, d = null;
+    var whole = force || !known || Date.now() - JR.at > QA.WHOLE_EVERY || Date.now() - JR.rest < QA.STEP_REST;
+    if (!whole) { d = QA.parts.diff(r, JR); if (!d || !d.parts.length) whole = true; }
+    function bad(e) { if (r === root && !(e && e.elsewhere)) JR.n = null; throw e; }   // not sure what got through: a whole copy next
+    function all() {
+      return QA.store.save(r, meta, JR.id === r.id ? JR.seen : undefined).then(function () {
+        if (r === root) { JR.id = r.id; JR.n = now.n; JR.heads = now.heads; JR.at = Date.now(); JR.seen = upd; }
+      }, bad);
+    }
+    if (whole) return all();
+    return new Promise(function (res, rej) {
+      var done = false, t = setTimeout(function () { if (!done) { done = true; rej(new Error("slow")); } }, QA.STEP_WAIT);
+      QA.store.step(r.id, { parts: d.parts, updated: upd }, meta, JR.seen).then(
+        function () { clearTimeout(t); if (!done) { done = true; res(); } },
+        function (e) { clearTimeout(t); if (!done) { done = true; rej(e); } });
+    }).then(function () {
+      if (r === root) { JR.n = now.n; JR.heads = now.heads; JR.seen = upd; }
+    }, function (e) {
+      if (e && e.elsewhere) throw e;
+      JR.rest = Date.now();
+      return all();
+    });
+  }
+  // THE DRAWING WAS CHANGED SOMEWHERE ELSE (another tab or window, or a newer one brought down from the server)
+  // since this page read it. This page's older copy is NOT written over the newer one. If something was drawn
+  // here it is kept as a drawing of its own, "Name (copy)", and the studio carries on in that; if nothing was,
+  // there is nothing to keep.
+  var forking = false;
+  function forked(r, meta) {
+    if (r !== root || !unsaved()) return true;
+    var copy = JSON.parse(JSON.stringify(r)), card = {}, k;
+    for (k in meta) card[k] = meta[k];
+    copy.id = QA.newDoc().id; delete copy.snapOf;
+    copy.title = String(r.title || "Untitled").slice(0, 100) + " (copy)"; copy.updated = Date.now();
+    card.id = copy.id; card.title = copy.title; card.updated = copy.updated; card.finished = false; delete card.snapOf;
+    return QA.store.save(copy, card).then(function () {
+      forking = true;                      // this page is going: it leaves no rescue copy of the older one behind
+      QA.rescue.drop(r.id);
+      try { sessionStorage.setItem("qa-elsewhere", copy.title); } catch (e) {}
+      location.replace("studio.html?id=" + encodeURIComponent(copy.id));
+      return new Promise(function () {});
+    }, function () { saveBad(); return false; });
   }
 
   // ---------- is it saved? (21 Dec 2026, the switch `savesafe`) ----------
@@ -317,11 +403,12 @@
   }
   function rescueSoon() {
     var r = root;
+    if (forking) return;
     SV.rescued = Date.now();
     QA.rescue.put(r).then(function (ok) { if (r === root) { SV.kept = ok; saveMark(); } });
   }
   // The page is going out of sight with something not saved yet: a rescue copy at once, in case it never comes back.
-  function spareNow() { if (unsaved() && QA.rescue.now(root)) { SV.kept = true; SV.rescued = Date.now(); } }
+  function spareNow() { if (!forking && unsaved() && QA.rescue.now(root)) { SV.kept = true; SV.rescued = Date.now(); } }
   function saveBad() {
     SV.bad = true; SV.tried = Date.now();
     saveMark();
@@ -338,7 +425,7 @@
   }, 2000);
   // A button that leaves the studio: it saves first, and if that did not work it asks before anything is lost.
   function thenGo(go) {
-    return save().then(function (ok) {
+    return save(true).then(function (ok) {
       if (ok === false && !window.confirm("This drawing could NOT be saved on this device.\n\nIf you leave now you may lose what you drew since it was last saved.\n\nTap Cancel to stay, then tap Download drawing file.\nTap OK to leave anyway.")) { saveMark(); return; }
       go();
     });
@@ -2278,7 +2365,7 @@
     thenGo(function () { location.href = "index.html"; });
   });
   // Going out of sight: saved, and if it is not saved yet a rescue copy is kept at once, in case the page never comes back.
-  document.addEventListener("visibilitychange", function () { if (document.hidden) { if (fingersOn) dropTouches(-1); spareNow(); save(); keepLayers(); } });
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { if (fingersOn) dropTouches(-1); spareNow(); if (!STEP || unsaved()) save(true); keepLayers(); } });   // (a page with nothing new writes nothing: an old tab no longer overwrites a newer drawing)
   window.addEventListener("pagehide", spareNow);
   if (SAFE) {
     $("saveWarnFile").addEventListener("click", function () { $("fileBtn").click(); });
@@ -2626,6 +2713,11 @@
     try { t = sessionStorage.getItem("qa-slimmed"); sessionStorage.removeItem("qa-slimmed"); } catch (e) {}
     if (t) setTimeout(function () { QA.toast("Saved a smaller copy. You're drawing on \u201c" + t + "\u201d now; the first one is as it was."); }, 600);
   })();
+  (function () {   // the word after a drawing changed somewhere else became a copy (the switch `stepsave`)
+    var t = null;
+    try { t = sessionStorage.getItem("qa-elsewhere"); sessionStorage.removeItem("qa-elsewhere"); } catch (e) {}
+    if (t) setTimeout(function () { QA.toast("This drawing was changed somewhere else while you were drawing here. What you drew here is kept as \u201c" + t + "\u201d, and you're drawing on that now.", 14000); }, 600);
+  })();
   (function () {   // the word after Save as a copy, on the copy's own page
     var t = null;
     try { t = sessionStorage.getItem("qa-copied"); sessionStorage.removeItem("qa-copied"); } catch (e) {}
@@ -2662,7 +2754,7 @@
         return;
       }
       if (spare) QA.rescue.drop(id);                     // the store already holds it, as new or newer
-      if (QA.isDoc(d)) open(d, r[1]); else fresh();
+      if (QA.isDoc(d)) { open(d, r[1]); if (STEP) inStore(d); } else fresh();
     }, fresh);
   } else fresh();
 })();

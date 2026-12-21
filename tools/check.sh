@@ -398,7 +398,7 @@ grep -q '^    calm: true' public/js/core.js \
   && grep -q 'return !!\$("timeline").querySelector("\[data-hold\], .btn.danger, button:disabled, select:disabled");' public/js/timeline.js \
   && grep -q 'var thumb = calm && pic ? Promise.resolve(pic) : calm && QA.Painting ? inTurns()' public/js/aj.js \
   && grep -q 'going: akGoing, drop: akDrop,' public/js/aj.js \
-  && [ "$(grep -c 'QA.idbAgain(' public/js/core.js public/js/paper.js | awk -F: '{s+=$2} END {print s}')" = "5" ] \
+  && [ "$(grep -c 'QA.idbAgain(' public/js/core.js public/js/paper.js | awk -F: '{s+=$2} END {print s}')" = "6" ] \
   && ok "My timeline stays still: no rebuild every 5 seconds, buttons that say what they are doing and never stay stuck, a drawing brought down without freezing the page (switch calm)." \
   || say "My timeline's steadiness has changed (public/js/timeline.js: work, holding, sigNow; public/js/aj.js: keepHere, akGoing, akDrop; public/js/core.js: QA.idbAgain; the switch calm)."
 
@@ -582,11 +582,12 @@ grep -q '^    area: true,' public/js/core.js && grep -q '^    fill: true,' publi
 grep -q '^    savesafe: true,' public/js/core.js \
   && grep -qF 'QA.IDB_WAIT = [6000, 25000];' public/js/core.js \
   && grep -qF 'QA.PICS_WAIT = 3000;' public/js/core.js \
-  && [ "$(grep -c 'QA.idbFresh(function' public/js/core.js)" = "5" ] && grep -qF 'window.QA.idbFresh(function' public/js/paper.js \
+  && [ "$(grep -c 'QA.idbFresh(function' public/js/core.js)" = "6" ] && grep -qF 'window.QA.idbFresh(function' public/js/paper.js \
   && grep -qF 'over = true; late(); rej(new Error("The device' public/js/core.js \
   && grep -qF 'if (safe && lost) forget();' public/js/core.js \
   && grep -qF 'QA.rescue = (function () {' public/js/core.js \
-  && grep -qF 'return saved.then(function () { if (r === root) savedOk(upd, at); return true; }, function () { if (r === root) saveBad(); return false; });' public/js/studio.js \
+  && grep -qF 'return saved.then(function () { if (r === root) savedOk(upd, at); return true; }, function (e) {' public/js/studio.js \
+  && grep -qF '      if (r === root) saveBad();' public/js/studio.js \
   && grep -qF '} catch (e) { if (!SAFE) throw e; t = t || lastThumb; }' public/js/studio.js \
   && grep -qF 'QA.SAVE_LATE = 60000;' public/js/studio.js \
   && grep -qF 'if (u && !SV.bad && t - SV.since > QA.SAVE_LATE) saveBad();' public/js/studio.js \

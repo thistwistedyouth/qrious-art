@@ -60,6 +60,9 @@
     bin: true,      // Delete on My timeline moves a piece to a recycle bin on this device, to restore or empty (15 Dec 2026)
     neat: true,     // the studio's Draw choice: Straight line, Box, Oval, Triangle, each an ordinary stroke (21 Dec 2026)
     persp: true,    // Warp has Perspective: drag the four corners (21 Dec 2026)
+    stepsave: true, // the studio saves each step by itself and a whole copy now and then; QA.store.get joins them (docs/ideas/step-save.md, 21 Dec 2026)
+    stepsend: true, // signed in, the new steps go to the sketchbook on the server straight from the open page, a few at a time (locker-add); a SAFE part
+    moments: true,  // a drawing keeps a note of earlier moments (a time and how many steps), and My timeline can make a copy from one
     savesafe: true, // a save can never fail without a word: the device store is given a time limit and opened afresh, the studio says Saved or NOT SAVED, a warning stays, and a rescue copy comes back by itself (21 Dec 2026)
     binquick: true, // Delete does not wait for a copy that is going up; the bin is counted from small cards (21 Dec 2026)
     area: true,     // the studio's Area button: a part of the page, found by a tap inside lines (docs/ideas/areas.md, 21 Dec 2026)
@@ -523,16 +526,185 @@
       });
     });
   }
+  // ---------- a step at a time (21 Dec 2026, the switch `stepsave`; docs/ideas/step-save.md) ----------
+  // A drawing is a list of steps that is only ever added to. So the studio need not write the whole drawing
+  // after every stroke: it writes THE NEW STEPS, a few KB, into a small store of their own (qriousart-steps),
+  // and a whole copy only now and then. QA.store.get joins the whole copy and the steps written since, so
+  // every other part of the site is handed a whole drawing exactly as before. Nothing is sent anywhere.
+  //   A part is {lv, from, prev, ops, head}: for level lv of the drawing (0 is the first), the steps from
+  //   number `from` on; prev is the time (t) of the step before them, so steps are only ever joined onto the
+  //   very list they were made for; head, when it is there, is everything about that level that is not a step
+  //   (its name, layer names, locks, areas, the zoom box), whole.
+  QA.parts = {
+    levels: function (root) { var out = [], d = root; while (d && out.length < 16) { out.push(d); d = d.deeper && d.deeper.doc; } return out; },
+    head: function (d) {
+      var h = {}, k;
+      // ("updated" changes with every stroke and travels beside the parts, so a head only changes when something else does)
+      for (k in d) if (Object.prototype.hasOwnProperty.call(d, k) && k !== "log" && k !== "updated") h[k] = d[k];
+      if (d.deeper) { h.deeper = {}; for (k in d.deeper) if (k !== "doc") h.deeper[k] = d.deeper[k]; }
+      return h;
+    },
+    // What is on the page now: how many steps each level has, the time of each level's last step, and each head as text.
+    state: function (root) {
+      var L = QA.parts.levels(root);
+      return {
+        n: L.map(function (d) { return d.log.length; }),
+        last: L.map(function (d) { var o = d.log[d.log.length - 1]; return (o && o.t) || 0; }),
+        heads: L.map(function (d) { return JSON.stringify(QA.parts.head(d)); })
+      };
+    },
+    // The parts that turn `was` (a state) into the drawing as it is now, or null if that cannot be said in
+    // parts (a level added or removed, a list grown shorter): then a whole copy is the answer.
+    // heads: was.heads may be missing (not known): then every head is sent.
+    diff: function (root, was) {
+      var L = QA.parts.levels(root), now = QA.parts.state(root), parts = [], k, p;
+      if (!was || !was.n || was.n.length !== L.length) return null;
+      for (k = 0; k < L.length; k++) {
+        if (L[k].log.length < was.n[k]) return null;
+        p = null;
+        if (L[k].log.length > was.n[k]) {
+          var b = L[k].log[was.n[k] - 1];
+          p = { lv: k, from: was.n[k], prev: (b && b.t) || 0, ops: L[k].log.slice(was.n[k]) };
+        }
+        if (!was.heads || was.heads[k] !== now.heads[k]) {
+          if (!p) { var e = L[k].log[L[k].log.length - 1]; p = { lv: k, from: L[k].log.length, prev: (e && e.t) || 0, ops: [] }; }
+          p.head = QA.parts.head(L[k]);
+        }
+        if (p) parts.push(p);
+      }
+      return { parts: parts, now: now };
+    },
+    // Joins parts onto a drawing, in order. A part is taken only if it joins on EXACTLY where its level's list
+    // ends, after the very step it was made after; anything else is left out (it is already in, or it belongs
+    // to another copy of the drawing). updated: when these parts were made; each level they touch, and the
+    // drawing, take it. Answers how many parts were taken.
+    apply: function (root, parts, updated) {
+      var taken = 0;
+      (parts || []).forEach(function (p) {
+        var L = QA.parts.levels(root), d = p && L[p.lv], k;
+        if (!d || !Array.isArray(p.ops) || p.from !== d.log.length) return;
+        var e = d.log[d.log.length - 1];
+        if (((e && e.t) || 0) !== (p.prev || 0)) return;
+        for (k = 0; k < p.ops.length; k++) d.log.push(p.ops[k]);
+        if (p.head && typeof p.head === "object") {
+          // (what the level already has keeps its place, so a drawing joined from parts reads the same, line for line)
+          var deep = d.deeper && d.deeper.doc;
+          for (k in d) if (Object.prototype.hasOwnProperty.call(d, k) && k !== "log" && k !== "updated" && k !== "deeper" && !(k in p.head)) delete d[k];
+          for (k in p.head) if (k !== "log" && k !== "deeper" && k !== "updated") d[k] = p.head[k];
+          if (deep && p.head.deeper && typeof p.head.deeper === "object") {
+            d.deeper = {};
+            for (k in p.head.deeper) if (k !== "doc") d.deeper[k] = p.head.deeper[k];
+            d.deeper.doc = deep;
+          }
+        }
+        if (updated > (d.updated || 0)) d.updated = updated;
+        taken++;
+      });
+      if (taken && updated > (root.updated || 0)) root.updated = updated;
+      return taken;
+    }
+  };
+  var stepDb = null;
+  QA.idbFresh(function () { var was = stepDb; stepDb = null; return was; });
+  function stepOpen() {
+    if (stepDb) return stepDb;
+    stepDb = new Promise(function (res, rej) {
+      var rq;
+      try { rq = indexedDB.open(QA.bookKey("qriousart-steps"), 1); } catch (e) { rej(e); return; }
+      rq.onupgradeneeded = function () {
+        var db = rq.result;
+        if (!db.objectStoreNames.contains("steps")) db.createObjectStore("steps", { keyPath: "n", autoIncrement: true }).createIndex("id", "id");
+        if (!db.objectStoreNames.contains("marks")) db.createObjectStore("marks", { keyPath: "id" });
+      };
+      rq.onsuccess = function () { res(rq.result); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+    return stepDb;
+  }
+  function stepTx(mode, fn) {
+    return QA.idbAgain(stepOpen, function () { stepDb = null; }, function (db, gone) {
+      return new Promise(function (res, rej) {
+        var t, out = {};
+        try { t = db.transaction(["steps", "marks"], mode); } catch (e) { gone(); rej(e); return; }
+        t.oncomplete = function () { if (out.err) rej(out.err); else res(out); };
+        t.onerror = t.onabort = function () { rej(out.err || t.error); };
+        fn(t, out);
+      });
+    });
+  }
+  // SOMEWHERE ELSE: the drawing in the store is newer than this page knows (another tab, or a newer one brought
+  // down from the server). The page must not write its older one over it. seen: the drawing's "updated" as this
+  // page last read or wrote it; without it nothing is checked (a page that replaces a drawing on purpose).
+  function elsewhere() { var e = new Error("This drawing was changed somewhere else."); e.elsewhere = true; return e; }
+  function stepsOn() { return QA.isOn("stepsave") && QA.isOn("savesafe"); }
+  // THE SMALL STORE NEVER HOLDS A SAVE UP. If it is slow to answer, the whole copy is written without it
+  // (QA.STEPS_WAIT), and the studio falls back to a whole copy when a step is slow (QA.STEP_WAIT, js/studio.js).
+  QA.STEPS_WAIT = 2500;
+  function soon(p, ms, late) {
+    return new Promise(function (res) {
+      var t = setTimeout(function () { res(late); }, ms);
+      p.then(function (v) { clearTimeout(t); res(v); }, function () { clearTimeout(t); res(late); });
+    });
+  }
+  // Each record carries a stamp of when this page asked for it to be written, always rising. A whole copy lets
+  // go only of the records asked for before it was, so a slow clearing can never take a newer step with it.
+  var lastStamp = 0;
+  function stamp() { lastStamp = Math.max(Date.now(), lastStamp + 1); return lastStamp; }
+  function markOf(id) {
+    if (!stepsOn()) return Promise.resolve(0);
+    return soon(stepTx("readonly", function (t, out) { out.rq = t.objectStore("marks").get(id); })
+      .then(function (out) { return (out.rq.result && out.rq.result.updated) || 0; }), QA.STEPS_WAIT, 0);
+  }
+  // After a whole copy is written: the steps kept for that drawing are let go (they are all in it), and its mark is set.
+  function stepsClear(id, updated, cut) {
+    if (!stepsOn()) return Promise.resolve();
+    return soon(stepTx("readwrite", function (t, out) {
+      var st = t.objectStore("steps"), rq = st.index("id").openCursor(IDBKeyRange.only(id));
+      rq.onsuccess = function () { var c = rq.result; if (c) { if (!cut || !(c.value.at >= cut)) c["delete"](); c["continue"](); } };
+      if (updated === null) t.objectStore("marks")["delete"](id); else t.objectStore("marks").put({ id: id, updated: updated || 0 });
+    }), QA.STEPS_WAIT, null);
+  }
   QA.store = {
-    save: function (doc, meta) {
-      return tx(["docs", "meta"], "readwrite", function (t) {
-        t.objectStore("docs").put(doc);
-        t.objectStore("meta").put(meta);
+    // seen (optional, the studio gives it): see elsewhere(), above.
+    save: function (doc, meta, seen) {
+      var id = doc.id, updated = doc.updated || 0, cut = stamp();
+      var guard = typeof seen === "number" ? markOf(id).then(function (m) { if (m > seen) throw elsewhere(); }) : Promise.resolve();
+      return guard.then(function () {
+        return tx(["docs", "meta"], "readwrite", function (t) {
+          t.objectStore("docs").put(doc);
+          t.objectStore("meta").put(meta);
+        });
+      }).then(function (r) { return stepsClear(id, updated, cut).then(function () { return r; }); });
+    },
+    // The new steps of a drawing, written by themselves (the switch `stepsave`). rec: {parts, updated}. The
+    // card (meta) is brought up to date too, so My timeline shows the newest small picture and stroke count.
+    step: function (id, rec, meta, seen) {
+      var at = stamp();
+      return stepTx("readwrite", function (t, out) {
+        var marks = t.objectStore("marks"), rq = marks.get(id);
+        rq.onsuccess = function () {
+          if (typeof seen === "number" && rq.result && (rq.result.updated || 0) > seen) { out.err = elsewhere(); try { t.abort(); } catch (e) {} return; }
+          t.objectStore("steps").add({ id: id, parts: rec.parts, updated: rec.updated || 0, at: at });
+          marks.put({ id: id, updated: rec.updated || 0 });
+        };
+      }).then(function () {
+        return tx(["meta"], "readwrite", function (t) { t.objectStore("meta").put(meta); });
       });
     },
     get: function (id) {
       var r;
-      return tx(["docs"], "readonly", function (t) { r = t.objectStore("docs").get(id); }).then(function () { return r.result || null; });
+      return tx(["docs"], "readonly", function (t) { r = t.objectStore("docs").get(id); }).then(function () {
+        var doc = r.result || null;
+        if (!doc || !stepsOn()) return doc;
+        // The steps written since that whole copy, in the order they were written, are joined on.
+        return stepTx("readonly", function (t, out) { out.rq = t.objectStore("steps").index("id").getAll(IDBKeyRange.only(id)); }).then(function (out) {
+          var base = doc.updated || 0;      // (a record older than the whole copy is already in it)
+          (out.rq.result || []).sort(function (a, b) { return a.n - b.n; }).forEach(function (rec) {
+            if ((rec.updated || 0) >= base) QA.parts.apply(doc, rec.parts, rec.updated || 0);
+          });
+          return doc;
+        }, function () { return doc; });
+      });
     },
     // The cards of the drawings on this device, newest first. An older version kept before an edit
     // (a card with snapOf) is left out unless withOld is true: only the timeline shows those.
@@ -577,6 +749,7 @@
     },
     remove: function (id) {
       QA.layerPics.del(id);
+      stepsClear(id, null, 0);
       return tx(["docs", "meta"], "readwrite", function (t) {
         t.objectStore("docs").delete(id);
         t.objectStore("meta").delete(id);
