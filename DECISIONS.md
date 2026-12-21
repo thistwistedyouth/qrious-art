@@ -254,7 +254,8 @@ The questions are `docs/artist-questions.html`. What she chose:
 ## Undo after Merge, Delete, neat lines and shapes, Perspective (Clive, 21 Dec 2026)
 - "Can you look at why [her] latest drawing might lag it is much less complicated than previous drawings but has used the merge layer function a couple of times. The copy and warp layer works great. But keeping it efficient is import. Also on her timeline delete seems to get stuck on big images. [She] would also like a straight line tool and some standard shape tools.. Could we have these for example that we could add a square and warp its perspective? If this is too hard do not do it. If it works or doesn't could you suggest some other features around line and shape tools such as fill and gradient". (The name he typed is left out: she is only ever AJ here.)
 - "Please increase my KB limit to 1000 KB and complete this leg" (Clive, 21 Dec 2026): the quick round's limit on the site's own files is 1000 KB, up from 800 KB. A check made looser, by his word only.
-- Decided in the session, all on the side line until Clive says go live:
+- "Go live" (Clive, 21 Dec 2026): the lag mend, the Delete mend, neat lines and shapes and Perspective went onto qriousart.com (save `5e7cd8e`).
+- Decided in the session:
   - The lag mend changes speed only, never the picture, and the file format is not touched.
   - Delete on My timeline stops a copy that is going up and does not wait for it; if the server received it anyway it is moved to the server's bin a few seconds later. Nothing is wiped: the drawing is in the bin whole, as before.
   - A neat line or shape is an ordinary stroke (so it replays everywhere, in every older copy of the site), not a new kind of step. It is drawn corner to corner by a drag, with even pressure, in whichever tool is chosen. "Even" gives the square, the circle, the equal triangle and the line that clicks to eight directions.
