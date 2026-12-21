@@ -732,7 +732,17 @@
     var c = makeCanvas(this.w, this.h);
     c.getContext("2d").drawImage(layer.canvas, 0, 0);
     this.snaps.push({ id: layer.id, n: 0, canvas: c });
+    this._pinAt(layer.id, 0);
     this._trimSnaps();
+  };
+  // Held pictures (21 Dec 2026, speed only: no picture changes). Two of the pictures kept for Undo cost far more
+  // than a layer's own strokes to make again, because other layers must be made again first: how a layer stood
+  // just after another was merged into it, and how a copy of a layer began. Until today either could be let go
+  // like any other, and then one Undo on a merged layer drew the merged layers again from their first stroke,
+  // twice over for each copy-and-merge before it (43 seconds, measured, where the whole drawing takes 7). So the
+  // newest such picture of each layer is held (pin): it is not let go to make room. n: which one, -1 for none.
+  Painting.prototype._pinAt = function (id, n) {
+    for (var i = 0; i < this.snaps.length; i++) if (this.snaps[i].id === id) this.snaps[i].pin = this.snaps[i].n === n;
   };
   // How strongly a layer is shown, 0 to 100.
   Painting.prototype.strength = function (id) {
@@ -757,14 +767,25 @@
   };
   Painting.prototype._trimSnaps = function () {
     var max = this.snapMax > 0 ? this.snapMax : this.lite ? 2 : SNAP_MAX;
-    while (this.snaps.length > max) {
-      if (!SWIFT) { freeCanvas(this.snaps.shift().canvas); continue; }
-      // The oldest picture of the layer that has the most goes, so every layer keeps one of its own and an
-      // undo on a layer not drawn on lately does not draw all of it again.
-      var count = {}, most = 0, i;
-      for (i = 0; i < this.snaps.length; i++) { count[this.snaps[i].id] = (count[this.snaps[i].id] || 0) + 1; most = Math.max(most, count[this.snaps[i].id]); }
-      for (i = 0; i < this.snaps.length; i++) if (count[this.snaps[i].id] === most) break;
-      freeCanvas(this.snaps.splice(i, 1)[0].canvas);
+    var S = this.snaps, pins = 0, i, j;
+    for (i = 0; i < S.length; i++) if (S[i].pin) pins++;
+    // A held picture is never let go here, and there is always room beside them for some that are not held.
+    if (pins) max = Math.max(max, pins + (max >= SNAP_MAX ? 3 : 1));
+    while (S.length > max) {
+      i = -1;
+      if (!SWIFT) { for (i = 0; S[i].pin; i++) {} }
+      else {
+        // First the pictures of a layer that was merged away and is only kept aside (all but its newest): they
+        // are of use only if that merge is undone. Then the oldest picture of the layer that has the most, so
+        // every layer keeps one of its own and an undo on a layer not drawn on lately does not draw all of it again.
+        var k = this.park ? this.park.layer.id : 0, mine = 0, count = {}, most = 0;
+        for (j = S.length - 1; k && j >= 0; j--) if (S[j].id === k && !S[j].pin && mine++) i = j;
+        if (i < 0) {
+          for (j = 0; j < S.length; j++) if (!S[j].pin) { count[S[j].id] = (count[S[j].id] || 0) + 1; most = Math.max(most, count[S[j].id]); }
+          for (i = 0; i < S.length; i++) if (!S[i].pin && count[S[i].id] === most) break;
+        }
+      }
+      freeCanvas(S.splice(i, 1)[0].canvas);
     }
   };
   Painting.prototype._dropSnaps = function (id, above) {
@@ -872,6 +893,7 @@
         if (!layer) return;
         layer.ctx.clearRect(0, 0, this.w, this.h);
         layer.rev = ++REV;
+        this._pinAt(layer.id, -1);        // wiped: it is bare from here, so no earlier picture needs holding
         layer.n++; this._snap(layer);
         break;
       case "layer+":
@@ -903,12 +925,13 @@
           i = this.layers.indexOf(src);
           this.layers.splice(i, 1);
           if (this.lite) { freeCanvas(src.canvas); this._dropSnaps(src.id, -1); }
-          else this.park = { op: op, layer: src, at: i };
+          else { this.park = { op: op, layer: src, at: i }; this._pinAt(src.id, -1); }
         }
         layer.rev = ++REV;
-        // A picture after it only when nothing was kept aside: with the layer kept aside the merge is done
-        // again at once (_remerge), and a picture here would push out the one kept just before the merge.
-        layer.n++; this._snap(layer, !this.park || this.park.op !== op);
+        // A picture after it, held (21 Dec 2026, _pinAt above): an Undo of anything drawn on this layer later
+        // starts from it, and never has to make the merged layer again. (Until today there was none while the
+        // merged layer was kept aside, and the layer kept aside is let go at the next merge.)
+        layer.n++; this._snap(layer, true); this._pinAt(layer.id, layer.n);
         break;
     }
   };
@@ -955,6 +978,7 @@
     this.park = null;
     this.layers.splice(Math.min(k.at, this.layers.length), 0, k.layer);
     k.layer.rev = ++REV;
+    this._hold(k.layer.id);
     this._rebuildLayer(op.layer);
     return true;
   };
@@ -1107,30 +1131,73 @@
     return true;
   };
 
+  // What a step costs to draw again, counted in strokes (a warp is worth several).
+  function tollOf(o) { return o.k === "s" ? 1 : o.k === "shape" ? 8 : 0; }
+  // How many strokes _derive (below) would draw to make layer "id" again as it was at step "upto". It doubles
+  // with each copy-and-merge before it, so the count stops early: past "most" the answer is only "too many".
+  Painting.prototype._toll = function (id, upto, most) {
+    var act = this.active, born = this._born(id, upto), n = 0, i, o;
+    if (!born || ++this._tolls > 200) return born ? most + 1 : 0;
+    if (born.from) n += this._toll(born.from, born.at, most);
+    for (i = born.at + 1; i < upto && n <= most; i++) {
+      o = act[i];
+      if (o.layer !== id) continue;
+      if (o.k === "merge") { if (o.from !== id && !(this.park && this.park.op === o)) n += this._toll(o.from, i, most - n); }
+      else n += tollOf(o);
+    }
+    return n;
+  };
   Painting.prototype._rebuildLayer = function (id) {
     var layer = this.layer(id);
     if (!layer) return;
     var ops = this.active.filter(function (o) { return onLayer(o) && o.layer === id; });
+    var born = this._born(id, this.active.length), i, o;
     this._dropSnaps(id, ops.length);
     var best = null;
     this.snaps.forEach(function (s) { if (s.id === id && (!best || s.n > best.n)) best = s; });
+    // Wiped since the best picture kept (21 Dec 2026): it is bare from the wipe on, so nothing before it is drawn.
+    var from = best ? best.n : 0, wiped = 0;
+    for (i = ops.length - 1; i >= from && !wiped; i--) if (ops[i].k === "clear") wiped = i + 1;
+    if (wiped) { best = null; from = wiped; }
+    // Would making this layer again mean making other layers again (one that was merged into it and is no longer
+    // kept aside, or the layer it began as a copy of)? That work doubles with every copy-and-merge. If it comes
+    // to more than drawing everything that stands once, everything is drawn once instead (_rebuildAll, as an
+    // Undo of a layer step always has): the same picture, and it sets every held picture up again.
+    var toll = 0, own = 0, all = 0;
+    for (i = 0; i < this.active.length; i++) all += tollOf(this.active[i]);
+    this._tolls = 0;
+    if (!best && !wiped && born && born.from) toll += this._toll(born.from, born.at, all);
+    for (i = from; i < ops.length && toll <= all; i++) {
+      o = ops[i];
+      if (o.k !== "merge") own += tollOf(o);
+      else if (o.from !== id && !(this.park && this.park.op === o)) toll += this._toll(o.from, this.active.indexOf(o), all);
+    }
+    if (toll && toll + own > all) { this._rebuildAll(); return; }
     layer.ctx.setTransform(1, 0, 0, 1, 0, 0);
     layer.ctx.globalAlpha = 1; layer.ctx.globalCompositeOperation = "source-over";
     layer.ctx.clearRect(0, 0, this.w, this.h);
     layer.n = 0; layer.rev = ++REV; this._chg = "all";
     if (best) { layer.ctx.drawImage(best.canvas, 0, 0); layer.n = best.n; }
+    else if (wiped) layer.n = wiped;
     else {
       // A layer that began as a copy of another, and the picture of how it began has been let go: that
       // picture is made again from the steps, and kept again.
-      var born = this._born(id, this.active.length);
       if (born && born.from && this._derive(layer, born.from, born.at)) this._keepBase(layer);
     }
-    for (var i = layer.n; i < ops.length; i++) {
+    for (i = layer.n; i < ops.length; i++) {
       if (ops[i].k !== "merge") { this._do(ops[i]); continue; }
       // A merge further back than any picture kept: the layer that was merged in is made again as it was then.
       this._remerge(layer, ops[i], this.active.indexOf(ops[i]));
-      layer.n++; this._snap(layer, true);
+      layer.n++; this._snap(layer, true); this._pinAt(id, layer.n);
     }
+    this._hold(id);
+  };
+  // Holds the right picture of a layer, by the undo list as it stands: the one after the last merge into it
+  // (or, with none, how it began if it began as a copy). None if it has been wiped since: it is bare from there.
+  Painting.prototype._hold = function (id) {
+    var ops = this.active.filter(function (o) { return onLayer(o) && o.layer === id; }), born = this._born(id, this.active.length), i;
+    for (i = ops.length - 1; i >= 0 && ops[i].k !== "merge" && ops[i].k !== "clear"; i--) {}
+    this._pinAt(id, i >= 0 ? (ops[i].k === "merge" ? i + 1 : -1) : born && born.from ? 0 : -1);
   };
   // Where in the first "upto" steps of the undo list layer "id" came to be (at: -1 for the first layer, there
   // from the start) and which layer it was a copy of (from: 0 for none). null: there was no such layer then.
@@ -1251,6 +1318,7 @@
       self.snaps.push({ id: s.id, n: s.n, canvas: c });
     });
     this.active = act; this.redo = redo; this.vis = vis; this.fade = fade;
+    ids.forEach(function (id) { self._hold(id); });   // of the pictures that came back, the one to hold for each layer
     return true;
   };
 
