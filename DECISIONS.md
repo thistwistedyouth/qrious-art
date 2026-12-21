@@ -248,5 +248,5 @@ The questions are `docs/artist-questions.html`. What she chose:
 - "Live please." (20 Dec 2026): the timeline lightbox, sharp pictures, the simple front page and the phone guard went live together.
 
 ## The gallery front page and the full-screen lightbox (Clive, 20 Dec 2026)
-- "Are we better off just showing her pics as a normal gallery on the home page with option to see it being drawn when it loads. And can light box cover whole page and could see it being drawn load in the light box?" Asked whether phones should start on the picture while computers and iPads still draw by themselves: "Yes build it as one relay".
+- "Are we better off just showing her pics as a normal gallery on the home page with option to see it being drawn when it loads. And can light box cover whole page and could see it being drawn load in the light box?" Asked whether phones should start on the picture while computers and iPads still draw by themselves: "Yes build it as one relay". Then (21 Dec 2026): "Go live".
 - Decided in the session: a phone is a touch screen under 600 px across; "Watch it being drawn" in the lightbox takes about 30 seconds, and "Full replay" is the replay page at real speed; AJ is told when a drawing goes on show without its pictures.
