@@ -277,6 +277,8 @@
     // The small picture of a drawing is its first level, whichever level is on the paper.
     // (the switch `savesafe`) THE DRAWING IS SAVED EVEN IF ITS SMALL PICTURE CANNOT BE MADE: an iPad that has run
     // out of room for pictures failed here, before the drawing was written, and nothing was said.
+    // (the switch `moments`) every ten minutes of drawing a moment is noted: a time and how many steps there are.
+    if (MOM && Date.now() - momentAt >= QA.moments.EVERY) { momentAt = Date.now(); QA.moments.note(root); }
     var t = "", r = root, at = Date.now(), upd = root.updated || 0;
     try {
       t = thumb();
@@ -290,6 +292,7 @@
     };
     var deep = QA.levels(root).length;
     if (deep > 1) meta.levels = deep;                   // "zooms 3 deep" on the timeline
+    if (MOM) { var em = QA.moments.list(root).length; if (em) meta.moments = em; }   // "Earlier moments" on the timeline
     if (root.snapOf) meta.snapOf = root.snapOf;   // an older version stays marked as one
     var saved;
     try {
@@ -324,6 +327,7 @@
   QA.WHOLE_EVERY = 30000; QA.STEP_WAIT = 5000; QA.STEP_REST = 120000;
   // (the switch `stepsend`) js/aj.js asks this page which drawing is open, and takes its new steps from here.
   var SEND = QA.isOn("savesafe") && QA.isOn("stepsave") && QA.isOn("stepsend") && !!QA.parts, openedUpd = 0;
+  var MOM = QA.isOn("moments") && !!QA.moments && !!QA.parts, momentAt = Date.now();
   if (SEND && QA.aj && QA.aj.live) QA.aj.live(function () { return root && !root.snapOf ? { doc: root, was: openedUpd } : null; });
   var STEP = QA.isOn("savesafe") && QA.isOn("stepsave") && !!QA.parts, JR = { id: "", n: null, heads: null, at: 0, seen: 0, rest: 0 };
   function inStore(d) { var st = QA.parts.state(d); JR.id = d.id; JR.n = st.n; JR.heads = st.heads; JR.at = Date.now(); JR.seen = d.updated || 0; }
@@ -2758,7 +2762,8 @@
         return;
       }
       if (spare) QA.rescue.drop(id);                     // the store already holds it, as new or newer
-      if (QA.isDoc(d)) { open(d, r[1]); if (STEP) inStore(d); } else fresh();
+      // (the switch `moments`) a drawing opened again notes this moment: it is written with the next thing drawn.
+      if (QA.isDoc(d)) { open(d, r[1]); if (STEP) inStore(d); if (MOM && !d.snapOf) { QA.moments.note(d); momentAt = Date.now(); } } else fresh();
     }, fresh);
   } else fresh();
 })();

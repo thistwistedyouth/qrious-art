@@ -61,7 +61,7 @@
     neat: true,     // the studio's Draw choice: Straight line, Box, Oval, Triangle, each an ordinary stroke (21 Dec 2026)
     persp: true,    // Warp has Perspective: drag the four corners (21 Dec 2026)
     stepsave: true, // the studio saves each step by itself and a whole copy now and then; QA.store.get joins them (docs/ideas/step-save.md, 21 Dec 2026)
-    stepsend: true, // signed in, the new steps go to the sketchbook on the server straight from the open page, a few at a time (locker-add); a SAFE part
+    stepsend: true, // signed in, the new steps go to the sketchbook on the server straight from the open page, a few at a time (one question on the server, in js/aj.js); a SAFE part
     moments: true,  // a drawing keeps a note of earlier moments (a time and how many steps), and My timeline can make a copy from one
     savesafe: true, // a save can never fail without a word: the device store is given a time limit and opened afresh, the studio says Saved or NOT SAVED, a warning stays, and a rescue copy comes back by itself (21 Dec 2026)
     binquick: true, // Delete does not wait for a copy that is going up; the bin is counted from small cards (21 Dec 2026)
@@ -604,6 +604,59 @@
       return taken;
     }
   };
+  // ---------- earlier moments (21 Dec 2026, the switch `moments`; docs/ideas/step-save.md, leg 3) ----------
+  // A drawing keeps a short list of moments: a time, and how many steps each level had then. A few bytes each.
+  // The studio notes one when a drawing is opened and every ten minutes of drawing. My timeline can show the
+  // drawing as it was at a moment and make a COPY from there. The drawing itself is never cut back.
+  QA.moments = {
+    MAX: 60, EVERY: 600000,
+    counts: function (root) { return QA.parts.levels(root).map(function (d) { return d.log.length; }); },
+    // Notes this moment, unless nothing is drawn or nothing has changed since the last one. True if it did.
+    note: function (root) {
+      var n = QA.moments.counts(root), all = Array.isArray(root.moments) ? root.moments : [], last = all[all.length - 1];
+      if (!n.some(function (x) { return x > 0; })) return false;
+      if (last && Array.isArray(last.n) && last.n.join() === n.join()) return false;
+      all.push({ at: Date.now(), n: n });
+      if (all.length > QA.moments.MAX) all.splice(1, all.length - QA.moments.MAX);   // the first one stays, then the newest
+      root.moments = all;
+      return true;
+    },
+    // The moments worth showing: each earlier than the drawing is now, one for each place, the newest first.
+    list: function (root) {
+      var now = QA.moments.counts(root), seen = {}, out = [];
+      (Array.isArray(root && root.moments) ? root.moments : []).forEach(function (m) {
+        var n = m && m.n, k, sum = 0, less = false;
+        if (!m || typeof m.at !== "number" || !Array.isArray(n) || !n.length || n.length > now.length) return;
+        for (k = 0; k < n.length; k++) {
+          if (typeof n[k] !== "number" || n[k] < 0 || n[k] > now[k] || n[k] !== Math.floor(n[k])) return;
+          sum += n[k]; if (n[k] < now[k]) less = true;
+        }
+        if (!sum || (!less && n.length === now.length) || seen[n.join()]) return;
+        seen[n.join()] = true;
+        out.push({ at: m.at, n: n.slice() });
+      });
+      return out.sort(function (a, b) { return b.at - a.at; });
+    },
+    // A copy of the drawing as it was at a moment: each level's steps up to that count, and no level that was
+    // not there yet. (The steps themselves are shared with the drawing, not copied: neither is ever changed.)
+    cut: function (root, m) {
+      function level(d, k) {
+        var c = {}, key;
+        for (key in d) if (Object.prototype.hasOwnProperty.call(d, key) && key !== "log" && key !== "deeper" && key !== "moments") c[key] = d[key];
+        c.log = d.log.slice(0, m.n[k]);
+        if (d.deeper && d.deeper.doc && k + 1 < m.n.length) {
+          c.deeper = {};
+          for (key in d.deeper) if (key !== "doc") c.deeper[key] = d.deeper[key];
+          c.deeper.doc = level(d.deeper.doc, k + 1);
+        }
+        return c;
+      }
+      var copy = level(root, 0);
+      copy.moments = (Array.isArray(root.moments) ? root.moments : []).filter(function (x) { return x && x.at <= m.at; });
+      return copy;
+    }
+  };
+
   var stepDb = null;
   QA.idbFresh(function () { var was = stepDb; stepDb = null; return was; });
   function stepOpen() {

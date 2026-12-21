@@ -73,6 +73,9 @@ async function onPage(pg) {
 // The same drawing: every field and every step equal (the order the fields are written in does not count).
 const canon = v => Array.isArray(v) ? v.map(canon) : v && typeof v === 'object' ? Object.keys(v).sort().reduce((o, k) => (o[k] = canon(v[k]), o), {}) : v;
 const same = (a, b) => JSON.stringify(canon(JSON.parse(a))) === JSON.stringify(canon(JSON.parse(b)));
+// After the drawing is opened again the page has noted that moment (the switch `moments`): a note, not a step.
+const noNote = t => { const d = JSON.parse(t); delete d.moments; return JSON.stringify(d); };
+const sameOpened = (a, b) => same(noNote(a), noNote(b));
 const idOf = pg => pg.evaluate(() => new URLSearchParams(location.search).get('id'));
 
 (async () => {
@@ -102,7 +105,7 @@ const idOf = pg => pg.evaluate(() => new URLSearchParams(location.search).get('i
   h = await held(pg);
   ok(same(file, h.joined) && h.recs >= 2, 'after Undo, a new layer, more strokes and a new name the store still holds the page exactly', 'recs ' + h.recs);
   await pg.reload(); await pg.waitForTimeout(1500); await far(pg);
-  ok(same(file, await onPage(pg)), 'after a reload the drawing on the page is the same, step for step');
+  ok(sameOpened(file, await onPage(pg)), 'after a reload the drawing on the page is the same, step for step');
   ok(await pg.inputValue('#title') === 'A test drawing', 'and it has its new name');
 
   // 3. The whole copy comes round: the single steps are folded in and let go.
@@ -138,7 +141,7 @@ const idOf = pg => pg.evaluate(() => new URLSearchParams(location.search).get('i
       file = await onPage(pg); h = await held(pg);
       ok(same(file, h.joined) && JSON.parse(file).deeper.doc.log.length >= 3, 'strokes on a zoom level are saved as steps and joined exactly', 'recs ' + h.recs);
       await pg.reload(); await pg.waitForTimeout(1500);
-      ok(same(file, await onPage(pg)), 'and they are there after a reload');
+      ok(sameOpened(file, await onPage(pg)), 'and they are there after a reload');
     } else console.log('SKIP  the zoom level could not be made by this test (' + levels + ' level)');
   } else console.log('SKIP  no Zoom into button');
 
@@ -153,7 +156,7 @@ const idOf = pg => pg.evaluate(() => new URLSearchParams(location.search).get('i
   await pg.close();                                   // closed with no chance to tidy up
   pg = await page(cx);
   await pg.goto(BASE + 'studio.html?id=' + id6); await pg.waitForTimeout(1500); await far(pg);
-  ok(same(file, await onPage(pg)), 'closed and opened again: all four strokes, step for step');
+  ok(sameOpened(file, await onPage(pg)), 'closed and opened again: all four strokes, step for step');
 
   // 7. TWO TABS on one drawing. The old one never writes over the newer one.
   const A = pg, B = await page(cx);
@@ -189,6 +192,16 @@ const idOf = pg => pg.evaluate(() => new URLSearchParams(location.search).get('i
   const whole8 = await pg.evaluate(() => new Promise(res => { const a = indexedDB.__proto__.open.call(indexedDB, 'qriousart', 1); a.onsuccess = () => { const g = a.result.transaction('docs').objectStore('docs').get(new URLSearchParams(location.search).get('id')); g.onsuccess = () => res(g.result ? JSON.stringify(g.result) : ''); }; }));
   ok(whole8 && same(file, whole8), 'with the steps store out of use every save is a whole copy and nothing is lost');
   ok(await pg.evaluate(() => document.getElementById('saveMark').textContent) === 'Saved', 'and the word says Saved');
+  await pg.close();
+
+  // 8b. A step that never answers is not waited for: the whole copy is written instead, and the word says Saved.
+  pg = await page(cx);
+  await newDrawing(pg);
+  await stroke(pg, 1); await pg.waitForTimeout(1500);
+  await pg.evaluate(() => { QA.STEP_WAIT = 700; QA.store.step = function () { return new Promise(function () {}); }; });
+  await stroke(pg, 2); await pg.waitForTimeout(3200);
+  h = await held(pg);
+  ok(h.whole === 3 && await pg.evaluate(() => document.getElementById('saveMark').textContent) === 'Saved', 'a step that never answers: the whole copy is written instead and the word says Saved', JSON.stringify({ whole: h.whole, recs: h.recs }));
   await pg.close();
 
   // 9. The switch off: no single steps are written at all.

@@ -295,3 +295,17 @@ The questions are `docs/artist-questions.html`. What she chose:
 - "If you were planning the one stop relay to improve this situation, would you be able to combine these together? I like the idea of it saving straight to server, but would this get too much if there were a lot of people logged in and doing this? Are we able to plan for that kind of scaling"
 - "Yes." to: a full plan in the project, sized for a class of 30 at once. The plan is `docs/ideas/step-save.md`. Nothing is built.
 - Said in the session, for Clive to overrule: saving less often does not by itself make a save more likely to work; saving less each time does. The whole copy stays frequent until the new way has proved itself. The server's limits (10 MB, 40 MB, 5,000 drawings, 10 GB) do not change. The server's new question is a SAFE part and needs his yes.
+
+## Saving a step at a time: legs 1 to 3 built (Clive, 21 Dec 2026)
+- "One new server question what does that mean and what do you recommend and can we do legs 1 to 3 in a ine stop relay and test after. ?" Answered: a question is one thing a page may ask the server; this one is "here are the new steps of my drawing"; recommended, because it is what makes the server independent of the device's store.
+- "Yes build legs 1 to 3". Built on the side line, not live. `stepsend` is a SAFE part and goes live only on his word.
+- Decided in the session, for Clive to overrule:
+  - A friend's sketchbook keeps the same limits as AJ's. No number changed. A piece of new steps is 2 MB at most.
+  - The whole copy on the device stays every 30 seconds at first. It is one number (`QA.WHOLE_EVERY`) and is lengthened only on his word.
+  - The new steps go to the server about every 20 seconds while she draws; before, a whole copy went 20 seconds after she paused, and at most 3 minutes after the first save waiting.
+  - Two tabs on one drawing: the older page's work becomes "Name (copy)". It is never merged and never dropped.
+  - Two devices on one drawing: the other device's newer work is brought down and kept as "Name (other device)", then this device's drawing goes up. The plan had it the other way round; this way the page she is drawing on does not change under her.
+  - Earlier moments: noted when a drawing is opened again and every ten minutes of drawing, 60 at most. A copy from a moment is called "Name (earlier)".
+  - If the device cannot save, the steps still go to the server. The page still says NOT SAVED, because on that device it is not.
+  - The server joins the copy and its added steps each time a drawing is handed back, and does not rewrite the copy when it does: the copy and the added steps stay as they were sent.
+

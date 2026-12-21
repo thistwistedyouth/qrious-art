@@ -591,6 +591,9 @@ dialog.slim { max-width: 540px; width: calc(100vw - 32px); }
 .slim-lab { display: block; font-weight: 700; margin-top: 12px; }
 .slim-ends { display: flex; justify-content: space-between; font-size: 14px; }
 dialog.slim input[type="range"] { width: 100%; }
+.mom-list { display: flex; flex-direction: column; gap: 6px; max-height: 30vh; overflow-y: auto; margin: 10px 0; }
+.mom-list .btn { text-align: left; }
+.mom-list .btn[aria-pressed="true"] { outline: 3px solid var(--accent, #6c5ce7); }
 .slim-size { font-weight: 700; margin: 6px 0 10px; }
 .slim-size.over { color: #e0566a; }
 

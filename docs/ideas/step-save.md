@@ -1,5 +1,7 @@
 # Saving a step at a time, on the device and on the server: a plan
 
+LEGS 1 TO 3 ARE BUILT ON THE SIDE LINE `claude/affectionate-wright-91nvru` (21 Dec 2026, Clive: "Yes build legs 1 to 3"). NOT LIVE: they go live only on Clive's "go live". What was built, and where it differs from the plan below, is in "As built" at the end.
+
 Purpose: the plan for a lighter, safer way to save a drawing: each stroke saved by itself, a whole copy only now and then, the new strokes sent straight to the signed-in sketchbook on the server, and earlier moments of a drawing kept | Read when: before any leg of the `step-save` run | Written: 21 Dec 2026, from the chat where Clive asked for it | NOT BUILT. Nothing here is on the site. It waits for Clive's yes, leg by leg.
 
 ## Why (21 Dec 2026)
@@ -88,3 +90,42 @@ BIG: about the size of the areas run, and it touches the three most sensitive pl
 3. The server gains one new question under the SAFE rules. Yes?
 4. Should a friend's sketchbook have a smaller disk limit than 10 GB if there are to be many?
 5. Wait a few days for the iPad's answer first, or start leg 1 now?
+
+## As built (21 Dec 2026, on the side line, not live)
+Clive: "One new server question what does that mean and what do you recommend and can we do legs 1 to 3 in a ine stop relay and test after. ?", then "Yes build legs 1 to 3". Three saves on the side line, one for each leg.
+
+### Leg 1, on the device (switch `stepsave`)
+- A small store of its own, `qriousart-steps` (`public/js/core.js`), beside the drawings' store, which is not changed. `QA.store.step` writes the new steps; `QA.store.save` (the whole copy, exactly as before) lets go of the steps it now holds; `QA.store.get` joins the two. `QA.parts` is the one set of rules for cutting a drawing's change into parts and joining them back: a part is taken only where it joins on EXACTLY (the right place in the list, after the very step it was made after).
+- What is not a step (the name, layer names, locks, areas, the zoom box) travels as a "head", whole, only when it changes.
+- The whole copy is written the first time, every 30 seconds (`QA.WHOLE_EVERY`), when a button leaves the studio, when the page goes out of sight with something unsaved, and whenever the change cannot be said in parts (a zoom level added).
+- THE SMALL STORE NEVER HOLDS A SAVE UP. A step that is slow (5 seconds) or fails is not waited for: the whole copy is written at once, and whole copies only for the next two minutes. One save that never answers is given up on after 45 seconds so the next can go. The save protection (`savesafe`) works as before on top of this.
+- ONE SAVE AT A TIME, in order, so a whole copy and the steps after it can never cross.
+- TWO TABS. Each write says which version of the drawing the page last saw. If the store holds a newer one (another tab, or one brought down from the server), the page does not write over it: what was drawn there is saved as "Name (copy)" and the studio carries on in that. A tab that has drawn nothing writes nothing.
+
+### Leg 2, to the server (switch `stepsend`, a SAFE part)
+- ONE NEW QUESTION, `locker-add` (`public/api/aj.php`). "Here are steps 656 to 660 of my drawing X." Found from the sign-in. The drawing must already be in that sketchbook's own locker. The steps must join on exactly where the server's copy ends (the server keeps, for each level, how many steps it has and the time of the last one); if not, it takes nothing and answers "send the whole drawing". Each step must be a step; no long text; 2 MB a piece; the drawing stays inside 40 MB and the locker inside 10 GB. Asked with no steps, it only says where its copy ends.
+- The steps are added to the end of a file beside the drawing (`<id>.steps.php`, one piece to a line, exactly as sent). The whole copy is not read or rewritten. A whole copy (`locker-put`) lets go of that file; taking a drawing out takes it too.
+- `locker-get` joins the copy and the steps, by the same rule as the page, and hands back one whole drawing, so a page from before this was built is handed the same thing.
+- A LOCK FOR EACH SKETCHBOOK. `locker-add` takes only its own sketchbook's lock; every other question that changes a sketchbook's list takes the site's lock and then that one.
+- THE PAGE (`public/js/aj.js`). For the drawing open in the studio the copy is taken from the page itself, not read back from the device's store, about every 20 seconds while she draws. First it asks where the server's copy ends; if that is inside the drawing on the page, only the rest goes. The whole drawing goes the first time, when the steps do not join on, when a piece would be too big, and once the added steps pass 4 MB. Its small picture follows every three minutes. If the device could not save, the steps still go.
+- TWO DEVICES. If the server's copy does not end inside this drawing AND was changed after this device opened its copy, it is another device's newer work: it is brought down first and kept as a drawing of its own, "Name (other device)", and only then does this device's drawing go up. Nothing is merged, nothing is lost. (DIFFERENT FROM THE PLAN, which said the second device's drawing becomes "Name (copy)": this way round needs no change to the page she is drawing on.)
+- NOT CHANGED: drawings that are not open in the studio go up whole, as before (My timeline's "Save them to my sketchbook", a copy left waiting when the page was closed).
+
+### Leg 3, earlier moments (switch `moments`)
+- `moments:[{at, n}]` on a drawing: a time and how many steps each level had. Noted when a drawing is opened again (and written with the next thing drawn, so only looking changes nothing) and every ten minutes of drawing. 60 at most. A note only: `public/js/engine.js` says so at the top.
+- My timeline: "Earlier moments" on a drawing that has some. Pick one, it is drawn as it was, and "Make a copy from here" makes "Name (earlier)". The drawing itself is never cut. A smaller copy (Make a smaller copy) drops the notes, because its list of steps is a different one.
+- On the server it costs nothing: the notes travel with the drawing.
+
+### Proof (on this computer, Chromium and PHP's own server; no real iPad, no Safari, not the live site)
+- `tools/tests/stepsave.js`: steps written singly and joined exactly; Undo, layers, a new name, a zoom level; closed between a step and the next whole copy; two tabs; the small store out of use; a step that never answers; the switch off.
+- `tools/tests/savesafe.js`: the save protection, with the stores broken on purpose, still passes on top of the new save.
+- `tools/tests/stepsend.js`: signed in, only steps go after the first whole copy; the server hands back the page's drawing exactly; a reload sends no whole copy; THE DEVICE'S STORE DEAD and the strokes still reach the server; two devices; the switch off.
+- `tools/tests/moments.js`: notes, the window, a copy that is exactly the first steps, the drawing untouched, the switch off.
+- `tools/tests/class30.js`: THE PRETEND CLASS OF 30. Thirty made-up sketchbooks, 900 sendings of steps squeezed into half a minute, while one more sketchbook sent a whole 5 MB drawing again and again. The numbers are in `STATUS.md`.
+- `tools/locker-test.sh`: every door and refusal of `locker-add`.
+
+### Not done, on purpose
+- The whole copy is still written every 30 seconds. Lengthening it (the real saving on a big drawing) waits for real use and Clive's word.
+- Leg 4's last part, a real iPad: only Clive and AJ can try that.
+- Nothing is yet said on the page when "Name (other device)" or "Name (copy)" is made beyond one message at the bottom of the screen.
+

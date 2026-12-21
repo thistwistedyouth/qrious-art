@@ -17,6 +17,10 @@ To keep pictures of the screen as a test goes, give a folder: `SHOTS=/some/folde
 | `areas-more.js` | Lines on one layer and colour on the layer below, Mirror, a pretend finger, a pretend slow device, and what the engine from before areas makes of such a drawing. |
 | `areas-speed.js` | Measures only: how long finding an area takes, how big one is in the file, whether Gaps closes a break, what fills cost. |
 | `savesafe.js` | A SAVE CANNOT FAIL WITHOUT A WORD (21 Dec 2026). The device's store is broken on purpose: a connection that never answers, a store that cannot be opened, a small picture that cannot be made. Every stroke must end up saved or brought back from the rescue copy, and the warning must show and stay. Run it after any change to how the studio saves. |
+| `stepsave.js` | A STEP AT A TIME, ON THE DEVICE (21 Dec 2026, the switch `stepsave`). Steps written singly and joined exactly, a reload, two tabs on one drawing, the page closed between a step and the next whole copy, the small store out of use, a step that never answers, the switch off. |
+| `stepsend.js` | A STEP AT A TIME, TO THE SERVER (the switch `stepsend`). Needs PHP's own server (`php -d memory_limit=1024M -S 127.0.0.1:8791 -t public`) and EMPTIES this computer's test folder `qriousart-private/`. Signed in: only steps go after the first whole copy, the server hands back the page's drawing exactly, the device's store dead, two devices, the switch off. |
+| `moments.js` | Earlier moments (the switch `moments`): the notes, the window on My timeline, a copy that is exactly the first steps, the drawing itself untouched. |
+| `class30.js` | A PRETEND CLASS OF 30. No browser. Needs PHP's own server with several workers (`PHP_CLI_SERVER_WORKERS=4 php -d memory_limit=1024M -d post_max_size=64M -S 127.0.0.1:8791 -t public`) and EMPTIES `qriousart-private/`. Thirty made-up sketchbooks send steps 900 times while one more sends a whole 5 MB drawing again and again. Prints how long each sending took. |
 | `shapes.js` | Neat lines and shapes and Perspective (21 Dec 2026). |
 | `mk.js` | Makes the made-up drawings. Not a test. |
 

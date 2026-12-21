@@ -91,6 +91,11 @@
  *     laid UNDER what its layer already has, so a fill meets the edge of a line without covering it.
  *   - A neat shape's note "sh" may name four more kinds: 5 star, 6 heart, 7 arrow, 8 curved line. A "fill"
  *     made from a neat shape carries the same note. Still a note only.
+ * Added 21 Dec 2026, earlier moments (the switch `moments`): a drawing may carry moments:[{at, n}]: at is a
+ *   time, n is how many steps each level had then, the first level first. It is a note and nothing else: it
+ *   changes nothing about how a drawing replays and no page shows it to anyone else. My timeline can make a
+ *   COPY of the drawing as it was at a moment (each level's steps up to n); the drawing itself is never cut.
+ *   No "moments" means none were noted.
  */
 (function () {
   "use strict";

@@ -578,6 +578,72 @@ grep -q '^    area: true,' public/js/core.js && grep -q '^    fill: true,' publi
   && grep -qF 'return o.k === "s" || o.k === "fill"; })) return { gone: true };' public/js/aj.js \
   && ok "Areas (switches area, fill, keepin, grad): an area is found once by the studio's own script, which sends nothing, and travels in the drawing; a fill is laid by the code that lays a stroke; choosing an area never draws; a drawing of fills alone counts as drawn." \
   || say "Areas have changed (public/js/area.js; public/js/engine.js: _mask, cutTo, _fill, the step fill, ar, ao, un; public/js/studio.js: the Area bar; public/studio.html; the switches area, fill, keepin, grad, neatmore, holdline, shades, recent). An area must be found once and carried in the drawing, a drawing with none must be drawn exactly as before, and docs/ideas/areas.md says the rest."
+# A step at a time (21 Dec 2026, Clive: "Yes build legs 1 to 3"; docs/ideas/step-save.md; the switches stepsave,
+# stepsend, moments). The studio writes the new steps of a drawing by themselves and a whole copy now and then;
+# signed in, the open page sends the new steps to the sketchbook on the server (locker-add); a drawing notes
+# earlier moments. What is held here: steps are only ever joined on EXACTLY where a list ends, on the device and
+# on the server; the whole copy is still written every half minute; a page never writes over a newer drawing;
+# the new question finds the sketchbook from the sign-in, takes only steps, keeps the limits, and is asked by
+# js/aj.js alone, only for the drawing open in the studio, only started by the studio's save.
+grep -q '^    stepsave: true,' public/js/core.js && grep -q '^    stepsend: true,' public/js/core.js && grep -q '^    moments: true,' public/js/core.js \
+  && grep -qF 'if (!d || !Array.isArray(p.ops) || p.from !== d.log.length) return;' public/js/core.js \
+  && grep -qF 'if (((e && e.t) || 0) !== (p.prev || 0)) return;' public/js/core.js \
+  && grep -qF 'if (typeof seen === "number" && rq.result && (rq.result.updated || 0) > seen) { out.err = elsewhere();' public/js/core.js \
+  && grep -qF 'markOf(id).then(function (m) { if (m > seen) throw elsewhere(); })' public/js/core.js \
+  && grep -qF 'if (!cut || !(c.value.at >= cut)) c["delete"]();' public/js/core.js \
+  && grep -qF 'QA.STEPS_WAIT = 2500;' public/js/core.js \
+  && grep -qF 'QA.WHOLE_EVERY = 30000; QA.STEP_WAIT = 5000; QA.STEP_REST = 120000;' public/js/studio.js \
+  && grep -qF 'var whole = force || !known || Date.now() - JR.at > QA.WHOLE_EVERY || Date.now() - JR.rest < QA.STEP_REST;' public/js/studio.js \
+  && grep -qF 'if (e && e.elsewhere) return forked(r, meta);' public/js/studio.js \
+  && grep -qF 'spareNow(); if (!STEP || unsaved()) save(true); keepLayers();' public/js/studio.js \
+  && grep -qF 'return save(true).then(function (ok) {' public/js/studio.js \
+  && grep -qF 'QA.SAVE_STUCK = 45000;' public/js/studio.js \
+  && ok "A step at a time on the device: steps join on exactly, the whole copy is still written every half minute, and a page never writes over a newer drawing." \
+  || say "The step save on the device has changed (public/js/core.js: QA.parts, QA.store.save, step, get; public/js/studio.js: save, writeOut, forked; the switch stepsave). Steps must only ever be joined on exactly where a list ends, the whole copy must still be written every half minute (QA.WHOLE_EVERY = 30000) until Clive says it may be lengthened, and a page must never write an older drawing over a newer one."
+found="$(grep -lE 'locker-add' public/*.html public/js/*.js 2>/dev/null | grep -v '^public/js/aj\.js$' | tr '\n' ' ')"
+live="$(grep -lE 'QA\.aj\.live\(|aj\.live\(' public/*.html public/js/*.js 2>/dev/null | grep -v '^public/js/studio\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && [ -z "$live" ] && [ "$(grep -c 'ask("locker-add"' public/js/aj.js)" = "2" ] \
+  && [ "$(grep -c 'QA.aj.live(' public/js/studio.js)" = "1" ] \
+  && grep -qF 'function stepOn() { return QA.isOn("stepsend") && QA.isOn("stepsave") && QA.isOn("savesafe") && !!QA.parts; }' public/js/aj.js \
+  && grep -qF 'var live = stepOn() ? liveNow() : null, want0 = m[id].want;' public/js/aj.js \
+  && grep -qF 'return live ? stepPut(doc, live.was, cut ? cut.signal : null) : lockerPut(doc, cut ? cut.signal : null);' public/js/aj.js \
+  && grep -qF 'if (ONE() && who && own && own !== who) return Promise.resolve({ ok: false, status: 409, error: "other" });' public/js/aj.js \
+  && grep -qF 'return keepOther(id).then(function (kept) { return kept ? whole() : { ok: false, status: 409, error: "newer" }; });' public/js/aj.js \
+  && [ "$(grep -c 'stepPut(' public/js/aj.js)" = "2" ] \
+  && grep -qF 'if (QA.aj && root && !root.snapOf && (ok || SEND)) QA.aj.autoKeep(root.id);' public/js/studio.js \
+  && grep -qF 'QA.aj.live(function () { return root && !root.snapOf ? { doc: root, was: openedUpd } : null; });' public/js/studio.js \
+  && ok "A step at a time to the server: only js/aj.js asks, only for the drawing open in the studio, only started by the studio's save, never an older version, never into another sketchbook." \
+  || say "The sending of new steps has changed (public/js/aj.js: stepOn, stepPut, akRun; public/js/studio.js: QA.aj.live, the one autoKeep). Only js/aj.js may ask locker-add, only for the drawing open in the studio, only started by the studio's save; newer work from another device must be kept before this device's drawing goes up. A SAFE part: ask Clive first. $found $live"
+if [ -f public/api/aj.php ]; then
+  grep -q '^const STEPS_ONE = 2097152;' public/api/aj.php && grep -q '^const LEVELS_MAX = 8;' public/api/aj.php \
+    && [ "$(grep -c "^    case 'locker-add':" public/api/aj.php)" = "1" ] \
+    && grep -A3 "^    case 'locker-add':" public/api/aj.php | grep -q "if (\$book === '') out(401, \['error' => 'signed-out'\]);" \
+    && grep -A2 "^    case 'locker-add':" public/api/aj.php | grep -q '\$book = lockerBook();' \
+    && grep -qF '$raw = sentBody(STEPS_ONE);' public/api/aj.php \
+    && grep -qF "if (\$lv >= count(\$n) || \$from !== \$n[\$lv] || \$prev != \$last[\$lv]) return 'whole';" public/api/aj.php \
+    && grep -qF "foreach (\$d as \$k => \$v) if (!in_array(\$k, ['id', 'updated', 'parts'], true)) return null;" public/api/aj.php \
+    && grep -qF "foreach (\$p as \$k => \$v) if (!in_array(\$k, ['lv', 'from', 'prev', 'ops', 'head'], true)) return null;" public/api/aj.php \
+    && grep -qF "isset(\$h['log']) || isset(\$h['kind']) || isset(\$h['frames']) || isset(\$h['voice'])" public/api/aj.php \
+    && grep -qF 'if (!lockerNoLongText($d)) return null;' public/api/aj.php \
+    && grep -qF "if ((int) \$c['bytes'] + strlen(\$line) > unpackMax()) out(413, ['error' => 'big', 'max' => unpackMax()]);" public/api/aj.php \
+    && grep -qF "if (lockerBytes(\$index) + strlen(\$line) > LOCKER_TOTAL) out(409, ['error' => 'space', 'max' => LOCKER_TOTAL]);" public/api/aj.php \
+    && grep -qF "if (!isset(\$index[\$id]) || !is_file(\$file)) out(404, ['error' => 'gone']);" public/api/aj.php \
+    && grep -qF "\$lock = \$a === 'locker-add' ? null : @fopen(privateDir() . '/lock', 'c');" public/api/aj.php \
+    && [ "$(grep -c '^        bookLock(\$book);' public/api/aj.php)" = "6" ] && grep -A4 '^function lockerBack' public/api/aj.php | grep -q 'bookLock(\$book);' \
+    && [ "$(grep -c '@unlink(lockerStepsFile(\$book, \$id));' public/api/aj.php)" = "2" ] \
+    && [ "$(grep -c '^add ' tools/locker-test.sh)" -ge 30 ] \
+    && [ -f tools/tests/stepsave.js ] && [ -f tools/tests/stepsend.js ] && [ -f tools/tests/moments.js ] && [ -f tools/tests/class30.js ] \
+    && ok "The new steps of a drawing (locker-add): found from the sign-in, steps only, joined on exactly, 2 MB a piece, inside the drawing's and the locker's limits, a lock for each sketchbook." \
+    || say "The question that takes new steps has changed (public/api/aj.php: locker-add, lockerSteps, bookLock). It finds the sketchbook from the sign-in and never from the question, takes only steps that join on exactly, 2 MB a piece at most, and keeps the limits of a drawing and of a locker. A SAFE part: ask Clive first."
+fi
+grep -qF 'delete d.moments;' public/js/slim.js \
+  && grep -qF 'c.log = d.log.slice(0, m.n[k]);' public/js/core.js \
+  && grep -qF 'if (MOM && !d.snapOf) { QA.moments.note(d); momentAt = Date.now(); }' public/js/studio.js \
+  && grep -qF 'c.id = QA.newDoc().id; delete c.snapOf;' public/js/timeline.js \
+  && ! grep -qE 'moments' public/js/aj.js public/api/aj.php \
+  && ok "Earlier moments: a note only, a copy is made from one and the drawing itself is never cut, and nothing about it is sent by a tap." \
+  || say "Earlier moments have changed (public/js/core.js: QA.moments; public/js/studio.js; public/js/timeline.js: momentsOpen; public/js/slim.js). A moment is a note only; My timeline makes a COPY from one and never cuts the drawing itself."
+
 
 # A save can never fail without a word (21 Dec 2026, the switch savesafe; Clive: "she reloaded it and she lost
 # an hours work ... it only seems to have saved an old state", on an iPad, with no message). The device's store

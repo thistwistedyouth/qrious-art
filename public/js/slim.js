@@ -80,6 +80,7 @@
     if (!d || !Array.isArray(d.log) || v >= LEVELS) return;
     var r = dropUndone(d.log);
     d.log = r.log;
+    delete d.moments;     // earlier moments count the steps of the list as it was: they do not fit a shorter one
     if (Array.isArray(d.steps) && d.steps.length) {
       // Step cards point at places in the log: they move with it. A step left with nothing in it goes.
       var s = d.steps.map(function (x) { return { at: r.at[Math.max(0, Math.min(r.at.length - 1, Number(x.at) || 0))], cap: x.cap }; });

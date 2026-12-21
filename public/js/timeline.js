@@ -176,7 +176,7 @@
           title: m.title || "Untitled", href: "replay.html?local=" + encodeURIComponent(m.id),
           facts: plural(m.strokes || 0, "stroke") + (m.levels > 1 && QA.isOn("zoom") ? ", zooms " + m.levels + " deep" : "") + (m.finished ? ", finished" : "") + oldFacts(m.snapOf),
           notes: [], voice: false, img: /^data:image\//.test(m.thumb || "") ? m.thumb : "", w: m.w || 4, h: m.h || 3,
-          local: m.id, updated: m.updated || 0, snap: m.snapOf || null
+          local: m.id, updated: m.updated || 0, snap: m.snapOf || null, moments: m.snapOf ? 0 : Number(m.moments) || 0
         };
       }).map(function (e) {
         // One login: the sketchbook on the server has a newer one (it was changed on another device).
@@ -741,6 +741,101 @@
     return b;
   }
 
+  // ---------- Earlier moments (21 Dec 2026, the switch `moments`; docs/ideas/step-save.md, leg 3) ----------
+  // A drawing notes a moment each time it is opened and every ten minutes of drawing: a time and how many steps
+  // it had. Here one can be looked at, and "Make a copy from here" makes a new drawing as it was then. THE
+  // DRAWING ITSELF IS NEVER CUT BACK. Everything happens on this device: nothing is sent anywhere.
+  var MOM = QA.isOn("moments") && !!QA.moments;
+  function momentWhen(at) {
+    var t = "";
+    try { t = new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }); } catch (e) {}
+    return QA.fmtDate(at) + (t ? ", " + t : "");
+  }
+  // The picture of a drawing, drawn a few steps at a time so the page stays awake. stop(): true to give up.
+  function paintSlowly(d, stop) {
+    return new Promise(function (res, rej) {
+      var P = new QA.Painting(d), i = 0;
+      (function turn() {
+        if (stop()) { P.free(); rej(new Error("stopped")); return; }
+        var t0 = Date.now();
+        try { while (i < d.log.length && Date.now() - t0 < 40) P.apply(d.log[i++]); } catch (e) { rej(e); return; }
+        if (i < d.log.length) { setTimeout(turn, 0); return; }
+        var full = QA.el("canvas", { width: d.w, height: d.h });
+        P.render(full.getContext("2d")); P.free();
+        res(full);
+      })();
+    });
+  }
+  function momentsOpen(e) {
+    getDoc(e).then(function (doc) {
+      if (!QA.isDoc(doc)) return;
+      var list = QA.moments.list(doc);
+      if (!list.length) { QA.toast("This drawing has no earlier moments yet. One is noted each time it is opened, and every ten minutes of drawing."); return; }
+      // How many strokes the first level had at each moment (one pass over its steps).
+      var upTo = [0], k, s = 0;
+      for (k = 0; k < doc.log.length; k++) { if (doc.log[k].k === "s") s++; upTo.push(s); }
+      var dlg = QA.el("dialog", { class: "slim moments", "aria-labelledby": "momH" });
+      var pic = QA.el("div", { class: "slim-pic" }), note = QA.el("p", { class: "slim-note", text: "Pick a moment to see the drawing as it was then." });
+      var rows = QA.el("div", { class: "mom-list" }), picked = null, shown = null, turn = 0;
+      var make = QA.el("button", { class: "btn primary", type: "button", text: "Make a copy from here", disabled: "" });
+      var close = QA.el("button", { class: "btn", type: "button", text: "Close" });
+      function pick(m, b) {
+        picked = m; shown = null; make.disabled = true;
+        Array.prototype.forEach.call(rows.children, function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        note.textContent = "Drawing it as it was\u2026";
+        var mine = ++turn, cut = QA.moments.cut(doc, m);
+        paintSlowly(cut, function () { return mine !== turn || !dlg.open; }).then(function (full) {
+          if (mine !== turn) return;
+          var c = QA.el("canvas", { width: Math.min(720, cut.w), height: Math.round(Math.min(720, cut.w) * cut.h / cut.w) });
+          c.getContext("2d").drawImage(full, 0, 0, c.width, c.height);
+          full.width = 0;
+          pic.textContent = ""; pic.appendChild(c);
+          shown = { m: m, cut: cut, canvas: c };
+          note.textContent = "As it was on " + momentWhen(m.at) + ". The drawing itself stays as it is.";
+          make.disabled = false;
+        }, function (err) { if (mine === turn && !(err && err.message === "stopped")) note.textContent = "That moment couldn't be drawn."; });
+      }
+      list.forEach(function (m) {
+        var b = QA.el("button", { class: "btn small", type: "button", "aria-pressed": "false",
+          text: momentWhen(m.at) + " \u00b7 " + plural(upTo[Math.min(m.n[0], upTo.length - 1)], "stroke") });
+        b.addEventListener("click", function () { pick(m, b); });
+        rows.appendChild(b);
+      });
+      make.addEventListener("click", function () {
+        if (!shown || shown.m !== picked) return;
+        var c = shown.cut, t = QA.el("canvas", { width: 360, height: Math.round(360 * c.h / c.w) }), strokes = 0;
+        t.getContext("2d").drawImage(shown.canvas, 0, 0, t.width, t.height);
+        c.id = QA.newDoc().id; delete c.snapOf;
+        c.title = String(doc.title || "Untitled").slice(0, 90) + " (earlier)"; c.updated = Date.now();
+        c.log.forEach(function (op) { if (op.k === "s") strokes++; });
+        var card = { id: c.id, title: c.title, created: c.created, updated: c.updated, w: c.w, h: c.h, strokes: strokes,
+          thumb: t.toDataURL("image/jpeg", 0.82), finished: false };
+        var deep = QA.levels(c).length;
+        if (deep > 1) card.levels = deep;
+        make.disabled = true;
+        QA.store.save(c, card).then(function () {
+          dlg.close();
+          QA.toast("A copy from that moment is at the top of your timeline, called \u201c" + c.title + "\u201d. The drawing itself is as it was.");
+          refresh();
+        }, function () { make.disabled = false; QA.toast("The copy couldn't be made. Make some room on this device and try again."); });
+      });
+      close.addEventListener("click", function () { dlg.close(); });
+      dlg.addEventListener("close", function () { turn++; dlg.remove(); });
+      dlg.appendChild(QA.el("h2", { id: "momH", text: "Earlier moments" }));
+      dlg.appendChild(QA.el("p", { text: "\u201c" + (doc.title || "Untitled") + "\u201d as it was at these times. A copy can be made from any of them." }));
+      dlg.appendChild(pic); dlg.appendChild(note); dlg.appendChild(rows);
+      dlg.appendChild(QA.el("div", { class: "slim-row" }, [close, make]));
+      document.body.appendChild(dlg);
+      dlg.showModal();
+    }, function () {});
+  }
+  function momentsBtn(e) {
+    var b = QA.el("button", { class: "btn small", type: "button", text: "Earlier moments" });
+    b.addEventListener("click", function () { momentsOpen(e); });
+    return b;
+  }
+  function hasMoments(e) { return MOM && e.kind === "studio" && !e.snap && !!e.local && e.moments > 0; }
+
   // ---------- one login: moving a piece off My timeline (16 Dec 2026, the switch `onelogin`) ----------
   // Is this drawing public, or has AJ been asked to show it? The words for the warning, or "".
   function pubWord(e) {
@@ -1017,6 +1112,7 @@
       var bin = moveBtn(e, "bin", "Delete", "Moved to the bin. Restore it from Recycle bin at the top.");
       if (!onPic(e) && !e.snap && QA.isOn("edit")) { oneRow.appendChild(editBtn(e)); if (EDIT2) oneRow.appendChild(copyEditBtn(e)); }
       if (QA.isOn("tidy")) oneRow.appendChild(dupBtn(e));
+      if (hasMoments(e)) oneRow.appendChild(momentsBtn(e));
       if (!e.snap && e.kind === "studio" && box && LK && !e.remote && !e.newer && !(inBox[e.local] && inBox[e.local].updated >= e.updated)) saveNowBtn(e, oneRow);
       if (!e.snap) oneRow.appendChild(place === "scrap"
         ? moveBtn(e, "", "Back to my timeline", "It's back on your timeline.")
@@ -1051,12 +1147,14 @@
       if (onPic(e)) {
         // The tools sit on the picture (picFor). Only the locker's buttons stay down here.
         if (QA.isOn("tidy")) row.appendChild(dupBtn(e));
+        if (hasMoments(e)) row.appendChild(momentsBtn(e));
         if (!e.snap && e.kind === "studio" && box && LK) lockerBtns(e, row);
         e.del = del;
         return row.firstChild ? row : null;
       }
       if (!e.snap && QA.isOn("edit")) { row.appendChild(editBtn(e)); if (EDIT2) row.appendChild(copyEditBtn(e)); }
       if (QA.isOn("tidy")) row.appendChild(dupBtn(e));
+      if (hasMoments(e)) row.appendChild(momentsBtn(e));
       if (!e.snap && e.kind === "studio" && box && LK) lockerBtns(e, row);
       row.appendChild(del);
       return row;
