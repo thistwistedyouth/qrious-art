@@ -398,9 +398,28 @@ grep -q '^    calm: true' public/js/core.js \
   && grep -q 'return !!\$("timeline").querySelector("\[data-hold\], .btn.danger, button:disabled, select:disabled");' public/js/timeline.js \
   && grep -q 'var thumb = calm && pic ? Promise.resolve(pic) : calm && QA.Painting ? inTurns()' public/js/aj.js \
   && grep -q 'going: akGoing, drop: akDrop,' public/js/aj.js \
-  && [ "$(grep -c 'QA.idbAgain(' public/js/core.js public/js/paper.js | awk -F: '{s+=$2} END {print s}')" = "4" ] \
+  && [ "$(grep -c 'QA.idbAgain(' public/js/core.js public/js/paper.js | awk -F: '{s+=$2} END {print s}')" = "5" ] \
   && ok "My timeline stays still: no rebuild every 5 seconds, buttons that say what they are doing and never stay stuck, a drawing brought down without freezing the page (switch calm)." \
   || say "My timeline's steadiness has changed (public/js/timeline.js: work, holding, sigNow; public/js/aj.js: keepHere, akGoing, akDrop; public/js/core.js: QA.idbAgain; the switch calm)."
+
+# Delete does not wait, and the bin is light (21 Dec 2026, the switch binquick; Clive: "on her timeline delete seems
+# to get stuck on big images"). Two things were found, each made to happen in a test browser: Delete tapped while
+# that drawing's copy was going up waited for the whole upload (and gave up after 45 seconds on a big one); and My
+# timeline read every drawing in the device's recycle bin whole each time it was shown, just to count them. Now the
+# copy is cut short (akStop: it only stops a sending, it sends nothing) and the bin is counted from small cards kept
+# in a store of their own. The pieces in the bin are kept exactly as before. (That store is the fifth use of
+# QA.idbAgain counted just above.)
+grep -q '^    binquick: true,' public/js/core.js \
+  && grep -qF 'function akStop(id) {' public/js/aj.js \
+  && grep -qF 'stop: akStop,' public/js/aj.js \
+  && grep -qF 'if (akNow === id && akCut) { try { akCut.abort(); } catch (e) {} }' public/js/aj.js \
+  && grep -qF 'if (where === "bin" && QA.isOn("binquick") && LK.stop) {' public/js/timeline.js \
+  && grep -qF 'function binLate(id) {' public/js/timeline.js \
+  && grep -qF 'indexedDB.open(QA.bookKey("qriousart-bincards"), 1)' public/js/core.js \
+  && grep -qF 'return cardsOn() ? binCards().then(null, whole) : whole();' public/js/core.js \
+  && grep -qF 'return binTx("readwrite", function (s) { s.put(item); }).then(function () {' public/js/core.js \
+  && ok "Delete does not wait for a copy that is going up, and the recycle bin is counted from small cards, never by reading every piece in it (switch binquick); a piece goes into the bin whole before it leaves its store, as before." \
+  || say "Delete or the recycle bin has changed (public/js/aj.js: akStop; public/js/timeline.js: moveTo, binLate; public/js/core.js: QA.bin, binCards; the switch binquick). A piece must be in the bin whole before it leaves its store."
 
 # Edit picture, and Edit as a new copy (20 Dec 2026, Clive: "can we just have edit picture as well as edit as a new
 # copy"). Edit picture opens the piece as it is, with no older version written first; Edit as a new copy opens a copy.
@@ -496,6 +515,18 @@ grep -q '^    merge: true,' public/js/core.js && grep -q '^    shape: true,' pub
   && grep -qF 'if (pose) endPose(true);' public/js/studio.js \
   && ok "A layer can be shaped (switches merge, shape, warp): Merge down, Move or resize (move, resize, turn, flip) and Warp are steps in the drawing, undone like a stroke; while a layer is being shaped nothing is drawn." \
   || say "Shaping a layer has changed (public/js/engine.js: the steps merge and shape, _unmerge, _remerge, warpDraw, pose; public/js/studio.js: the Merge down button and the pose; public/studio.html: the three buttons; the switches merge, shape, warp). A drawing must come out the same to the dot drawn whole, replayed, undone and opened quickly."
+
+# Undo on a merged layer stays quick (21 Dec 2026, speed only; Clive: "why AJ's latest drawing might lag ... has used
+# the merge layer function a couple of times"). Measured: after a merged drawing was closed and opened again, one
+# Undo drew the merged layers again from their first stroke, twice over for each copy-and-merge (21 seconds in the
+# studio, 43 at worst, for a drawing that draws whole in 7). Now the picture just after a merge is held, and when
+# other layers would have to be made again at more cost than the whole drawing, the whole drawing is drawn once.
+grep -qF 'Painting.prototype._pinAt = function (id, n) {' public/js/engine.js \
+  && grep -qF 'layer.n++; this._snap(layer, true); this._pinAt(layer.id, layer.n);' public/js/engine.js \
+  && grep -qF 'if (toll && toll + own > all) { this._rebuildAll(); return; }' public/js/engine.js \
+  && grep -qF 'Painting.prototype._hold = function (id) {' public/js/engine.js \
+  && ok "Undo on a merged layer stays quick: the picture after a merge is held, and merged layers are never made again at more cost than drawing the whole drawing once." \
+  || say "The held pictures have changed (public/js/engine.js: _pinAt, _hold, _toll, _trimSnaps, _rebuildLayer). The picture must be the same to the dot, and an Undo after a merge must not draw the merged layers again."
 
 # The timeline's lightbox and sharp pictures (20 Dec 2026, switches tlbox and sharp; Clive: "Now do the timeline
 # lightbox and sharper pictures"). The lightbox only shows: it never talks to the server. A sharp picture goes up

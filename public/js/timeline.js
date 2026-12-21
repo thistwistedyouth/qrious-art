@@ -776,6 +776,17 @@
     // the move waits for the copy to land and is then made on the server. Before, the drawing went to the bin
     // on this device, its copy landed a moment later, and it was back on My timeline.
     if (CALM && !kept && where && !waited && box && LK && LK.going && e.kind === "studio" && !e.snap && LK.going() === e.local) {
+      // Into the bin (21 Dec 2026, the switch `binquick`): the copy is stopped, not waited for. For a big drawing
+      // the wait was the whole upload, with the button stuck on "Moving it to the bin". If the copy had all but
+      // landed and the server has it after all, the server is told it is in the bin too (binLate).
+      if (where === "bin" && QA.isOn("binquick") && LK.stop) {
+        LK.stop(e.local);
+        return LK.box().then(function (r) {
+          if (r.ok) setBox(r.box);
+          binLate(e.local);
+          return moveTo(e, where, quiet, true);
+        });
+      }
       return copyLanded(e.local).then(function () { return LK.box(); }).then(function (r) {
         if (r.ok) setBox(r.box);
         return moveTo(e, where, quiet, true);
@@ -799,6 +810,19 @@
       return QA.bin.put(e.kind, e.local).then(function () { QA.scrap.set(e.kind, e.local, false); return true; },
         function () { if (!quiet) QA.toast("That didn't work. Try again."); return false; });
     });
+  }
+  // A copy that was stopped on its way up (above) may have landed all the same, a moment later. A few seconds on
+  // the server is asked once; if it holds the drawing on My timeline, it is told the drawing is in the bin.
+  function binLate(id) {
+    setTimeout(function () {
+      if (!LK || !box) return;
+      LK.box().then(function (r) {
+        if (!r.ok) return;
+        setBox(r.box);
+        if (!inBox[id] || inBox[id].where === "bin") return;
+        LK.mark(id, "bin").then(function (m) { if (m.ok) { setBox(m.box); quietRefresh(); } });
+      });
+    }, 5000);
   }
   function moveBtn(e, where, word, good) {
     var warn = where ? pubWord(e) : "";

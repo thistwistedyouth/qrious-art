@@ -70,13 +70,16 @@
   }
 
   // type: a file sent as it is (a packed drawing, a picture), with that type. Otherwise body is sent as JSON.
-  function ask(action, body, type) {
+  // stop: an AbortSignal, or nothing. It can only cut a sending short (akStop, below); it sends nothing.
+  function ask(action, body, type, stop) {
     var h = { "Content-Type": type || "application/json", "X-QriousArt": "1" };
     if (type === GZ) { h["Content-Type"] = "application/octet-stream"; h["X-QA-Pack"] = "gzip"; }
-    return fetch(API + "?a=" + action, {
+    var o = {
       method: "POST", credentials: "same-origin", cache: "no-store",
       headers: h, body: type ? body : JSON.stringify(body || {})
-    }).then(function (r) {
+    };
+    if (stop) o.signal = stop;
+    return fetch(API + "?a=" + action, o).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return j; });
     }, function () { return { status: 0, error: "offline" }; }).then(function (j) {
       if (j.locker) lockerP = Promise.resolve(lockerNorm(j.locker));
@@ -129,7 +132,7 @@
     return measure(json, LOCKER_ONE).then(function (m) { delete m.json; delete m.z; return m; });
   }
   // Sends one drawing. Too big a drawing is turned away here, before anything is sent.
-  function sendDoc(action, doc, max) {
+  function sendDoc(action, doc, max, stop) {
     var json;
     try { json = JSON.stringify(doc); } catch (e) { return Promise.resolve({ ok: false, status: 400, error: "drawing" }); }
     var BIG = { ok: false, status: 413, error: "big" };
@@ -139,10 +142,10 @@
     }
     return measure(json, max).then(function (m) { return m.over ? BIG : go(m.z); });
     function go(z) {
-      if (!z) return new Blob([json]).size > max ? { ok: false, status: 413, error: "big" } : ask(action, json, "application/json");
-      return ask(action, z, GZ).then(function (j) {
+      if (!z) return new Blob([json]).size > max ? { ok: false, status: 413, error: "big" } : ask(action, json, "application/json", stop);
+      return ask(action, z, GZ, stop).then(function (j) {
         if (j.status !== 415) return j;
-        return new Blob([json]).size > max ? { ok: false, status: 413, error: "big" } : ask(action, json, "application/json");
+        return new Blob([json]).size > max ? { ok: false, status: 413, error: "big" } : ask(action, json, "application/json", stop);
       });
     }
   }
@@ -242,12 +245,12 @@
     }, function () { return { ok: false, status: 0, error: "offline" }; });
   }
   // Sends one drawing to the locker. Too big a drawing is turned away here, before anything is sent.
-  function lockerPut(doc) {
+  function lockerPut(doc, stop) {
     var who = whoKey(), own = doc && typeof doc.id === "string" ? ownerOf(doc.id) : "";
     // It belongs to another sketchbook that was signed in on this device: it is not saved into this one.
     if (ONE() && who && own && own !== who) return Promise.resolve({ ok: false, status: 409, error: "other" });
     if (who === "-") who = "";
-    return sendDoc("locker-put", doc, LOCKER_ONE).then(boxNorm).then(function (j) {
+    return sendDoc("locker-put", doc, LOCKER_ONE, stop).then(boxNorm).then(function (j) {
       if (j.ok && ONE() && doc && typeof doc.id === "string") ownSet(doc.id, who);
       // A copy sent by hand also settles any automatic copy still waiting for this drawing.
       if (j.ok && doc && typeof doc.id === "string") {
@@ -350,6 +353,7 @@
   // Studio drawings only, in the first sketchbook only, never an older version. Kept in qa-autokeep:
   // {id: {want, sent, err, tries, next}}, nothing else.
   var AK = "qa-autokeep", akTimer = 0, akFirst = 0, akBusy = false, akNow = "", AK_WAIT = [60e3, 300e3, 900e3, 3600e3];
+  var akCut = null;   // the way to stop the copy that is going up now (akStop, below)
   function akOn() { return QA.isOn("lockerkeep") && QA.isOn("lockerauto") && !(QA.book && QA.book()) && lockerRemembered(); }
   function akRead() { try { var m = JSON.parse(localStorage.getItem(AK)); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } }
   function akWrite(m) { try { localStorage.setItem(AK, JSON.stringify(m)); } catch (e) {} }
@@ -374,13 +378,15 @@
     akFirst = 0;
     if (!id) return;
     akBusy = true; akNow = id;
+    var cut = akCut = window.AbortController ? new AbortController() : null;
     QA.store.get(id).then(function (doc) {
       // Gone from the device, an older version, or nothing drawn yet: nothing to copy.
       if (!QA.isDoc(doc) || doc.snapOf || !doc.log.some(function (o) { return o.k === "s"; })) return { gone: true };
-      return lockerPut(doc);
+      if (cut && cut.signal.aborted) return { ok: false, status: 0, error: "offline" };   // stopped before it set off
+      return lockerPut(doc, cut ? cut.signal : null);
     }, function () { return { gone: true }; }).then(function (r) {
       var m2 = akRead(), a = m2[id];
-      akNow = "";
+      akNow = ""; akCut = null;
       if (!a) { akBusy = false; akSoon(1500); return; }   // it was let go meanwhile (akDrop): on to the next
       if (r.gone) delete m2[id];
       else if (r.ok) { a.sent = a.want; delete a.err; a.tries = 0; a.at = Date.now(); }
@@ -417,6 +423,16 @@
     var m = akRead();
     if (typeof id !== "string" || !m[id] || akNow === id) return;
     delete m[id]; akWrite(m);
+  }
+  // akStop (21 Dec 2026, the switch `binquick`; Clive: "delete seems to get stuck on big images"): Delete on My
+  // timeline for a drawing whose copy is going up at that very moment. Until today Delete waited for the copy to
+  // land, which for a big drawing is the whole upload: the button sat on "Moving it to the bin" and gave up after
+  // 45 seconds. Now that copy is cut short and let go, and the drawing goes to the bin at once. It sends nothing.
+  function akStop(id) {
+    var m = akRead();
+    if (typeof id !== "string") return;
+    if (m[id]) { delete m[id]; akWrite(m); }
+    if (akNow === id && akCut) { try { akCut.abort(); } catch (e) {} }
   }
   // How many copies are still on their way.
   function akWaiting() {
@@ -709,6 +725,7 @@
       keepMany: keepMany,
       waiting: akWaiting,
       going: akGoing, drop: akDrop,
+      stop: akStop,
       thumbUrl: function (id, pic) { return API + "?a=locker-thumb&id=" + encodeURIComponent(id) + "&v=" + (Number(pic) || 0); },
       seen: function () { return ask("locker-seen"); },
       // AJ's sign-in only (the switch `names`): the sketchbook logins by name, and a new password for one.

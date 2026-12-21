@@ -58,6 +58,7 @@
     rerun: true,    // Replay in the studio, with "Back to drawing"; and Edit always in view on a replay of a drawing on this device
     quickopen: true, // the studio keeps a picture of each layer, so opening a drawing does not redraw every stroke
     bin: true,      // Delete on My timeline moves a piece to a recycle bin on this device, to restore or empty (15 Dec 2026)
+    binquick: true, // Delete does not wait for a copy that is going up, and the bin is counted from small cards, not by reading every drawing in it (21 Dec 2026)
     saveas: true,   // the studio's More: "Save and close" and "Save as a copy" (15 Dec 2026)
     // 15 Dec 2026, Clive: "Yes, go live with side/slim-drawings":
     slim: true,     // near the 10 MB limit: a pop-up with a slider that makes a smaller copy (js/slim.js)
@@ -505,6 +506,67 @@
     });
   }
   function binStore(kind) { return kind === "paper" ? QA.paper.store : QA.store; }
+  // The bin's cards, kept apart (21 Dec 2026, the switch `binquick`; Clive: "delete seems to get stuck on big
+  // images"). My timeline counts the bin every time it is shown, and that used to read every piece in the bin
+  // whole: a second for each big drawing on an iPad, every time, and more memory than a tablet may have. Now a
+  // small card of each piece (its name, when, its small picture) is kept in a store of its own
+  // (`qriousart-bincards`), and only the cards are read. The pieces stay exactly where and as they were. A piece
+  // with no card yet (binned before today) is read once and given one; a card whose piece is gone is let go.
+  var cardDb = null;
+  function cardOpen() {
+    if (cardDb) return cardDb;
+    cardDb = new Promise(function (res, rej) {
+      var rq;
+      try { rq = indexedDB.open(QA.bookKey("qriousart-bincards"), 1); } catch (e) { rej(e); return; }
+      rq.onupgradeneeded = function () { if (!rq.result.objectStoreNames.contains("cards")) rq.result.createObjectStore("cards", { keyPath: "key" }); };
+      rq.onsuccess = function () { res(rq.result); };
+      rq.onerror = function () { rej(rq.error); };
+    });
+    return cardDb;
+  }
+  function cardTx(mode, fn) {
+    return QA.idbAgain(cardOpen, function () { cardDb = null; }, function (db, gone) {
+      return new Promise(function (res, rej) {
+        var t;
+        try { t = db.transaction("cards", mode); } catch (e) { gone(); rej(e); return; }
+        t.oncomplete = function () { res(); };
+        t.onerror = t.onabort = function () { rej(t.error); };
+        fn(t.objectStore("cards"));
+      });
+    });
+  }
+  function binCard(it) {
+    return { key: it.key, kind: it.kind, id: it.id, at: it.at, title: (it.meta && it.meta.title) || (it.doc && it.doc.title) || "Untitled", thumb: it.meta && it.meta.thumb, snap: !!(it.doc && it.doc.snapOf) };
+  }
+  function newestFirst(a, b) { return b.at - a.at; }
+  function binCards() {
+    var keys, cards;
+    return Promise.all([binTx("readonly", function (s) { keys = s.getAllKeys(); }), cardTx("readonly", function (s) { cards = s.getAll(); })]).then(function () {
+      var have = {}, there = {}, out = [], extra = [], chain = Promise.resolve();
+      (cards.result || []).forEach(function (c) { have[c.key] = c; });
+      (keys.result || []).forEach(function (k) {
+        there[k] = 1;
+        if (have[k]) { out.push(have[k]); return; }
+        chain = chain.then(function () {               // no card yet: this one piece is read, once
+          var r;
+          return binTx("readonly", function (s) { r = s.get(k); }).then(function () {
+            if (!r.result) return;
+            var c = binCard(r.result);
+            out.push(c);
+            return cardTx("readwrite", function (s) { s.put(c); }).then(null, function () {});
+          });
+        });
+      });
+      Object.keys(have).forEach(function (k) { if (!there[k]) extra.push(k); });
+      if (extra.length) cardTx("readwrite", function (s) { extra.forEach(function (k) { s["delete"](k); }); }).then(null, function () {});
+      return chain.then(function () { return out.sort(newestFirst); });
+    });
+  }
+  function cardsOn() { return QA.isOn("binquick"); }
+  function cardDrop(key) {      // key: one card, or none for every card. It never fails the job it follows.
+    if (!cardsOn()) return Promise.resolve();
+    return cardTx("readwrite", function (s) { if (key) s["delete"](key); else s.clear(); }).then(null, function () {});
+  }
   QA.bin = {
     // Moves one piece into the bin. It leaves its store only once the bin holds it safely.
     put: function (kind, id) {
@@ -514,17 +576,20 @@
         if (!doc) throw new Error("gone");
         r[1].forEach(function (m) { if (m.id === id) meta = m; });
         var item = { key: kind + ":" + id, kind: kind, id: id, at: Date.now(), doc: doc, meta: meta || { id: id, title: doc.title } };
-        return binTx("readwrite", function (s) { s.put(item); }).then(function () { return S.remove(id); });
+        return binTx("readwrite", function (s) { s.put(item); }).then(function () {
+          return cardsOn() ? cardTx("readwrite", function (s) { s.put(binCard(item)); }).then(null, function () {}) : null;
+        }).then(function () { return S.remove(id); });
       });
     },
     // What is in the bin, newest first: the cards only, never the pieces themselves.
     list: function () {
       var r;
-      return binTx("readonly", function (s) { r = s.getAll(); }).then(function () {
-        return (r.result || []).map(function (it) {
-          return { key: it.key, kind: it.kind, id: it.id, at: it.at, title: (it.meta && it.meta.title) || it.doc.title || "Untitled", thumb: it.meta && it.meta.thumb, snap: !!(it.doc && it.doc.snapOf) };
-        }).sort(function (a, b) { return b.at - a.at; });
-      }, function () { return []; });
+      function whole() {       // as it was: every piece is read whole
+        return binTx("readonly", function (s) { r = s.getAll(); }).then(function () {
+          return (r.result || []).map(binCard).sort(newestFirst);
+        }, function () { return []; });
+      }
+      return cardsOn() ? binCards().then(null, whole) : whole();
     },
     // Puts a piece back as it was. If the device has a piece with the same id again, it comes back as a copy.
     restore: function (key) {
@@ -541,13 +606,13 @@
           }
           return (it.kind === "paper" ? S.save(doc) : S.save(doc, meta)).then(function () {
             return binTx("readwrite", function (s) { s["delete"](key); });
-          });
+          }).then(function () { return cardDrop(key); });
         });
       });
     },
     // Takes pieces away for good: one (key), or every one in the bin (no key).
     empty: function (key) {
-      return binTx("readwrite", function (s) { if (key) s["delete"](key); else s.clear(); });
+      return binTx("readwrite", function (s) { if (key) s["delete"](key); else s.clear(); }).then(function () { return cardDrop(key); });
     }
   };
 
