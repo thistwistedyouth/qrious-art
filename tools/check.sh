@@ -580,7 +580,9 @@ grep -q '^    area: true,' public/js/core.js && grep -q '^    fill: true,' publi
 # cannot be made; a warning stays while nothing is being saved, whatever the reason; a rescue copy is kept in
 # this browser and brought back by itself; and a button that leaves the studio asks first. Nothing is sent.
 grep -q '^    savesafe: true,' public/js/core.js \
-  && grep -qF 'QA.IDB_WAIT = [10000, 25000];' public/js/core.js \
+  && grep -qF 'QA.IDB_WAIT = [6000, 25000];' public/js/core.js \
+  && grep -qF 'QA.PICS_WAIT = 3000;' public/js/core.js \
+  && [ "$(grep -c 'QA.idbFresh(function' public/js/core.js)" = "5" ] && grep -qF 'window.QA.idbFresh(function' public/js/paper.js \
   && grep -qF 'over = true; late(); rej(new Error("The device' public/js/core.js \
   && grep -qF 'if (safe && lost) forget();' public/js/core.js \
   && grep -qF 'QA.rescue = (function () {' public/js/core.js \

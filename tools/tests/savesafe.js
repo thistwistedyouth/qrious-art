@@ -16,6 +16,8 @@ const BREAK = `
     // A zombie: every connection opened BEFORE the moment it was switched on answers nothing; a fresh one works.
     IDBFactory.prototype.open = function () {
       if (window.__idb.dead) return {};
+      if (window.__hang > 0 && arguments[0] === 'qriousart') { window.__hang--; return {}; }   // the first so many openings never answer
+      if (window.__noPics && arguments[0] === 'qriousart-pics') return {};
       var rq = realOpen.apply(this, arguments), born = ++stamp;
       rq.addEventListener('success', function () { try { rq.result.__born = born; } catch (e) {} });
       return rq;
@@ -178,6 +180,50 @@ const warn = pg => pg.evaluate(() => !document.getElementById('saveWarn').hidden
   await pg.waitForTimeout(1800);
   ok(await stored(pg) === 2, 'switch off: it still saves');
   ok(await mark(pg) === '' && !(await warn(pg)), 'switch off: no word beside the name, no warning');
+  await pg.close();
+
+  // 9. The page comes back from the background with a dead connection: it is let go at once, so the next save
+  //    does not even have to wait for the time limit.
+  pg = await page(br);
+  await newDrawing(pg);
+  await stroke(pg, 2);
+  await pg.waitForTimeout(1500);
+  await pg.evaluate(() => { QA.IDB_WAIT = [20000, 20000]; window.__zombieNow(); document.dispatchEvent(new Event('visibilitychange')); });
+  await stroke(pg, 1);
+  await pg.waitForTimeout(2200);
+  ok(await stored(pg) === 3, 'back from the background: the next stroke is saved at once on a store opened afresh');
+  await pg.close();
+
+  // 10. My timeline when the store does not answer the first time it is opened: the cards still come.
+  pg = await page(br);
+  await newDrawing(pg);
+  await stroke(pg, 2);
+  await pg.waitForTimeout(1500);
+  const madeUp = await pg.evaluate(() => new Promise(res => {
+    const id = new URLSearchParams(location.search).get('id'), rq = indexedDB.open('qriousart', 1);
+    rq.onsuccess = () => { const g = rq.result.transaction('docs').objectStore('docs').get(id); g.onsuccess = () => res(JSON.stringify(g.result)); };
+  }));
+  await pg.addInitScript(() => { window.__hang = 1; });
+  await pg.goto(BASE + 'timeline.html?who=mine');
+  await pg.evaluate(() => { QA.IDB_WAIT = [1500, 5000]; });
+  await pg.waitForTimeout(700);
+  const before = await pg.evaluate(() => document.body.innerText.indexOf('2 strokes') !== -1);
+  await pg.waitForTimeout(8000);
+  const after = await pg.evaluate(() => document.body.innerText.indexOf('2 strokes') !== -1);
+  ok(!before && after, 'My timeline: the store does not answer at first, and the drawing still shows by itself', 'before ' + before + ', after ' + after);
+  await pg.close();
+
+  // 11. The pictures kept of public drawings never answer: a public drawing is still read and shown.
+  pg = await page(br);
+  await pg.addInitScript(() => { window.__noPics = true; });
+  await pg.route('**/art/made-up.json', r => r.fulfill({ status: 200, contentType: 'application/json', headers: { ETag: '"t1"' }, body: madeUp }));
+  await pg.goto(BASE + 'timeline.html');
+  const came = await pg.evaluate(async () => {
+    const t0 = performance.now();
+    const p = await Promise.race([QA.piece('art', 'made-up.json'), new Promise(r => setTimeout(() => r(null), 9000))]);
+    return p && p.card ? Math.round(performance.now() - t0) : 'never came';
+  });
+  ok(typeof came === 'number' && came < 6000, 'public pictures: with their store dead a drawing still comes', String(came) + (typeof came === 'number' ? ' ms' : ''));
   await pg.close();
 
   await br.close();

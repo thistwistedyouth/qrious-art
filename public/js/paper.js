@@ -159,6 +159,7 @@
 
   // ---------- paper pieces saved on this device (their own IndexedDB, apart from the drawings) ----------
   var dbp = null;
+  if (window.QA.idbFresh) window.QA.idbFresh(function () { var was = dbp; dbp = null; return was; });   // (js/core.js, the switch `savesafe`)
   function open() {
     if (dbp) return dbp;
     dbp = new Promise(function (res, rej) {

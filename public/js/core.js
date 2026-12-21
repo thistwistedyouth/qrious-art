@@ -253,16 +253,25 @@
     });
     return picDb;
   }
+  QA.PICS_WAIT = 3000;
   QA.pics = {
+    // (the switch `savesafe`) This store only saves time: a drawing whose kept picture does not come is read
+    // and drawn instead. So it is given three seconds and no more. Before, a store that never answered left
+    // the front page and the timelines with no pictures at all until the page was loaded again.
     get: function (url) {
       if (!QA.isOn("quick")) return Promise.resolve(null);
-      return picOpen().then(function (db) {
+      var asked = picOpen().then(function (db) {
         return new Promise(function (res) {
           var rq = db.transaction("pics", "readonly").objectStore("pics").get(url);
           rq.onsuccess = function () { res(rq.result || null); };
           rq.onerror = function () { res(null); };
         });
       }).catch(function () { return null; });
+      if (!QA.isOn("savesafe")) return asked;
+      return new Promise(function (res) {
+        var t = setTimeout(function () { picDb = null; res(null); }, QA.PICS_WAIT);
+        asked.then(function (v) { clearTimeout(t); res(v); });
+      });
     },
     put: function (rec) {
       if (!QA.isOn("quick") || !rec || !rec.url || !rec.tag) return;
@@ -395,7 +404,24 @@
   // save after that waited for ever. Now each question has a time limit (QA.IDB_WAIT: the first try, then the
   // try on a store opened afresh). Out of time counts as a dropped connection: the store is closed and
   // forgotten and the question asked once more; if that runs out too, the caller is told it failed.
-  QA.IDB_WAIT = [10000, 25000];
+  QA.IDB_WAIT = [6000, 25000];
+  // WHEN THE PAGE COMES BACK (from the background, or by the Back button out of the browser's kept pages): the
+  // connections it kept are the ones Safari may have left dead, so each store lets its own go and the next
+  // question opens it afresh. What was already asked of the old one is finished first; that is how a store closes.
+  var fresh = [];
+  QA.idbFresh = function (take) {                      // take(): gives the kept connection (a promise) and forgets it
+    fresh.push(take);
+  };
+  function freshAll() {
+    if (!QA.isOn("savesafe")) return;
+    fresh.forEach(function (take) {
+      var was = take();
+      if (was) was.then(function (db) { try { db.close(); } catch (e) {} }, function () {});
+    });
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) freshAll(); });
+  window.addEventListener("pageshow", function (ev) { if (ev.persisted) freshAll(); });
+  QA.idbFresh(function () { var was = picDb; picDb = null; return was; });   // the pictures kept of public drawings (above)
   QA.idbAgain = function (open, forget, ask) {
     var safe = QA.isOn("savesafe");
     function limit(p, ms, late) {
@@ -485,15 +511,7 @@
     });
     return dbp;
   }
-  // The page has come back from the background: the kept connection is the one Safari may have left dead, so
-  // it is let go and the next question opens the store afresh (the switch `savesafe`). What was already asked
-  // of the old one is finished first; that is how a store closes.
-  document.addEventListener("visibilitychange", function () {
-    if (document.hidden || !dbp || !QA.isOn("savesafe")) return;
-    var was = dbp;
-    dbp = null;
-    was.then(function (db) { try { db.close(); } catch (e) {} }, function () {});
-  });
+  QA.idbFresh(function () { var was = dbp; dbp = null; return was; });
   function tx(names, mode, fn) {
     return QA.idbAgain(open, function () { dbp = null; }, function (db, gone) {
       return new Promise(function (res, rej) {
@@ -571,6 +589,7 @@
   // Restore puts it back exactly. Only "Empty" (one piece or all, each asked twice) takes it away for good.
   // A store of its own on this device (`qriousart-bin`, `-dad` for the second sketchbook). Nothing is sent anywhere.
   var binDb = null;
+  QA.idbFresh(function () { var was = binDb; binDb = null; return was; });
   function binOpen() {
     if (binDb) return binDb;
     binDb = new Promise(function (res, rej) {
@@ -600,6 +619,7 @@
   // (`qriousart-bincards`) and only the cards are read. The pieces stay as they were. A piece with no card yet
   // is read once and given one; a card whose piece is gone is let go.
   var cardDb = null;
+  QA.idbFresh(function () { var was = cardDb; cardDb = null; return was; });
   function cardOpen() {
     if (cardDb) return cardDb;
     cardDb = new Promise(function (res, rej) {
@@ -708,6 +728,7 @@
   // inside the drawing, so the drawing file is as it always was. One line per drawing (its first level):
   // {id, n: steps in the log, sig, w, h, layers: [{id, n, blob}], snaps: [{id, n, blob}]}. Nothing is sent anywhere.
   var lpp = null;
+  QA.idbFresh(function () { var was = lpp; lpp = null; return was; });
   function lpOpen() {
     if (!lpp) lpp = new Promise(function (res, rej) {
       var rq;
