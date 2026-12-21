@@ -14,6 +14,7 @@
 <header class="topbar">
   <a class="btn" href="index.html" id="homeBtn">Home</a>
   <input class="title-input" id="title" type="text" maxlength="60" aria-label="Name of this drawing" placeholder="Name your drawing">
+  <span class="save-mark" id="saveMark" data-switch="savesafe" role="status" hidden>Saved</span>
   <span class="spacer"></span>
   <button class="btn" id="undoBtn" type="button">Undo</button>
   <button class="btn" id="redoBtn" type="button">Redo</button>
@@ -205,6 +206,11 @@
   </div>
 </div>
 
+<div class="save-warn" id="saveWarn" hidden role="alert" data-switch="savesafe">
+  <p id="saveWarnText">This drawing is NOT being saved on this device.</p>
+  <button class="btn primary" id="saveWarnFile" type="button">Download drawing file</button>
+  <button class="btn" id="saveWarnAgain" type="button">Try saving again</button>
+</div>
 <div class="opening" id="openingCurtain" hidden role="status" aria-live="polite">
   <div class="opening-note">
     <p id="openingNote">Opening your drawing.</p>

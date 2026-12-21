@@ -60,6 +60,7 @@
     bin: true,      // Delete on My timeline moves a piece to a recycle bin on this device, to restore or empty (15 Dec 2026)
     neat: true,     // the studio's Draw choice: Straight line, Box, Oval, Triangle, each an ordinary stroke (21 Dec 2026)
     persp: true,    // Warp has Perspective: drag the four corners (21 Dec 2026)
+    savesafe: true, // a save can never fail without a word: the device store is given a time limit and opened afresh, the studio says Saved or NOT SAVED, a warning stays, and a rescue copy comes back by itself (21 Dec 2026)
     binquick: true, // Delete does not wait for a copy that is going up; the bin is counted from small cards (21 Dec 2026)
     area: true,     // the studio's Area button: a part of the page, found by a tap inside lines (docs/ideas/areas.md, 21 Dec 2026)
     fill: true,     // Fill an area, and the Filled tick on Box, Oval, Triangle, Star and Heart: the step "fill"
@@ -387,12 +388,33 @@
   // Since 19 Dec 2026 (the switch `calm`): a question that finds the connection dropped opens the store afresh
   // and is asked once more. open() gives the store, forget() lets the kept one go, and ask(db, gone) answers a
   // promise, calling gone() first if the store would not take the question at all.
+  // A STORE THAT NEVER ANSWERS (21 Dec 2026, the switch `savesafe`; Clive: "she reloaded it and she lost an hours
+  // work ... it only seems to have saved an old state", on an iPad, with no message). After the page has been
+  // away and come back, Safari can leave the kept connection neither working nor failing: a question is taken
+  // and no answer ever comes. Nothing was thrown, so nothing was tried again and nothing was said, and every
+  // save after that waited for ever. Now each question has a time limit (QA.IDB_WAIT: the first try, then the
+  // try on a store opened afresh). Out of time counts as a dropped connection: the store is closed and
+  // forgotten and the question asked once more; if that runs out too, the caller is told it failed.
+  QA.IDB_WAIT = [10000, 25000];
   QA.idbAgain = function (open, forget, ask) {
+    var safe = QA.isOn("savesafe");
+    function limit(p, ms, late) {
+      if (!safe) return p;
+      return new Promise(function (res, rej) {
+        var over = false, t = setTimeout(function () {
+          if (over) return;
+          over = true; late(); rej(new Error("The device's store did not answer."));
+        }, ms);
+        p.then(function (v) { if (!over) { over = true; clearTimeout(t); res(v); } },
+          function (e) { if (!over) { over = true; clearTimeout(t); rej(e); } });
+      });
+    }
     function go(last) {
-      var lost = false;
-      return open().then(function (db) {
-        return ask(db, function () { lost = true; });
+      var lost = false, ms = QA.IDB_WAIT[last ? 1 : 0];
+      return limit(open(), ms, function () { lost = true; }).then(function (db) {
+        return limit(ask(db, function () { lost = true; }), ms, function () { lost = true; try { db.close(); } catch (e) {} });
       }, function (e) { lost = true; throw e; }).catch(function (e) {
+        if (safe && lost) forget();                    // the next question opens the store afresh, whatever happens here
         if (last || !lost || !QA.isOn("calm")) throw e;
         forget();
         return go(true);
@@ -400,6 +422,53 @@
     }
     return go(false);
   };
+  // A RESCUE COPY (the switch `savesafe`). When the studio cannot save a drawing in the device's store, one
+  // copy of it is kept another way in this browser (localStorage, packed small when the browser can), and the
+  // studio brings it back by itself the next time that drawing is opened. One drawing at most: the last one
+  // that could not be saved. It is let go as soon as the drawing is saved properly. Nothing is sent anywhere.
+  QA.rescue = (function () {
+    function key() { return QA.bookKey("qa-rescue"); }
+    function b64(buf) {
+      var s = "", u = new Uint8Array(buf), i;
+      for (i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768));
+      return btoa(s);
+    }
+    function keep(doc, z, d) {
+      try { localStorage.setItem(key(), JSON.stringify({ id: doc.id, updated: doc.updated || 0, z: z, d: d })); return true; } catch (e) { return false; }
+    }
+    function read() { try { var r = JSON.parse(localStorage.getItem(key())); return r && typeof r === "object" && typeof r.id === "string" && typeof r.d === "string" ? r : null; } catch (e) { return null; } }
+    return {
+      // At once, unpacked: for the moment the page is going away. true if it was kept.
+      now: function (doc) {
+        if (!QA.isOn("savesafe") || !doc) return false;
+        try { return keep(doc, 0, JSON.stringify(doc)); } catch (e) { return false; }
+      },
+      // Packed small if the browser can. Answers true if it was kept.
+      put: function (doc) {
+        if (!QA.isOn("savesafe") || !doc) return Promise.resolve(false);
+        var json;
+        try { json = JSON.stringify(doc); } catch (e) { return Promise.resolve(false); }
+        if (!window.CompressionStream || !window.Response) return Promise.resolve(keep(doc, 0, json));
+        return new Response(new Blob([json]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer()
+          .then(function (b) { return keep(doc, 1, b64(b)) || keep(doc, 0, json); }, function () { return keep(doc, 0, json); });
+      },
+      // The rescue copy of this drawing, or null.
+      get: function (id) {
+        var r = QA.isOn("savesafe") ? read() : null;
+        if (!r || r.id !== id) return Promise.resolve(null);
+        var text;
+        if (!r.z) text = Promise.resolve(r.d);
+        else if (!window.DecompressionStream || !window.Response) return Promise.resolve(null);
+        else {
+          var s = atob(r.d), u = new Uint8Array(s.length), i;
+          for (i = 0; i < s.length; i++) u[i] = s.charCodeAt(i);
+          text = new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
+        }
+        return text.then(function (t) { var d = JSON.parse(t); return QA.isDoc && QA.isDoc(d) && d.id === id ? d : null; }).catch(function () { return null; });
+      },
+      drop: function (id) { var r = read(); if (r && (!id || r.id === id)) { try { localStorage.removeItem(key()); } catch (e) {} } }
+    };
+  })();
   var dbp = null;
   function open() {
     if (dbp) return dbp;
@@ -416,6 +485,15 @@
     });
     return dbp;
   }
+  // The page has come back from the background: the kept connection is the one Safari may have left dead, so
+  // it is let go and the next question opens the store afresh (the switch `savesafe`). What was already asked
+  // of the old one is finished first; that is how a store closes.
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden || !dbp || !QA.isOn("savesafe")) return;
+    var was = dbp;
+    dbp = null;
+    was.then(function (db) { try { db.close(); } catch (e) {} }, function () {});
+  });
   function tx(names, mode, fn) {
     return QA.idbAgain(open, function () { dbp = null; }, function (db, gone) {
       return new Promise(function (res, rej) {

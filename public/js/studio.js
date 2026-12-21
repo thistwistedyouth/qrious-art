@@ -108,6 +108,7 @@
   // pics: the pictures of the first level's layers kept at the last save (quick open, below), or nothing.
   function open(d, pics) {
     root = d; rootThumb = "";
+    SV.id = d.id; SV.upd = d.updated || 0; SV.since = 0;   // as it was opened, it is as saved as it will ever be
     chain = zoomOn ? QA.allLevels(d) : [d];
     endPick();
     Z.chips = [];
@@ -248,9 +249,15 @@
     if (!root || (!root.log.length && chain.length < 2)) return Promise.resolve();
     if (opening) { opening.save = true; return Promise.resolve(); }   // the paper is not whole yet: saved when it is
     // The small picture of a drawing is its first level, whichever level is on the paper.
-    var t = thumb();
-    if (lv === 0) rootThumb = t;
-    paintChip(lv);
+    // (the switch `savesafe`) THE DRAWING IS SAVED EVEN IF ITS SMALL PICTURE CANNOT BE MADE: an iPad that has run
+    // out of room for pictures failed here, before the drawing was written, and nothing was said.
+    var t = "", r = root, at = Date.now(), upd = root.updated || 0;
+    try {
+      t = thumb();
+      if (lv === 0) rootThumb = t;
+      paintChip(lv);
+    } catch (e) { if (!SAFE) throw e; t = t || lastThumb; }
+    if (t) lastThumb = t;
     var meta = {
       id: root.id, title: root.title, created: root.created, updated: root.updated, w: root.w, h: root.h,
       strokes: strokeCount(), thumb: rootThumb || t, finished: QA.finished.ids().indexOf(root.id) !== -1
@@ -258,15 +265,82 @@
     var deep = QA.levels(root).length;
     if (deep > 1) meta.levels = deep;                   // "zooms 3 deep" on the timeline
     if (root.snapOf) meta.snapOf = root.snapOf;   // an older version stays marked as one
-    if (QA.area) chain.forEach(function (d) { QA.area.tidy(d, d === doc && AR ? AR.id : 0); });
-    var saved = QA.store.save(root, meta);
+    var saved;
+    try {
+      if (QA.area) chain.forEach(function (d) { QA.area.tidy(d, d === doc && AR ? AR.id : 0); });
+      saved = QA.store.save(root, meta);
+    } catch (e) { if (!SAFE) throw e; saved = Promise.reject(e); }
     saved.then(function () {
       keepSoon(); slimCheck();
       // The locker kept up to date by itself (js/aj.js): a copy follows a little later, in the background.
       if (QA.aj && !root.snapOf) QA.aj.autoKeep(root.id);
     }, function () {});
-    return saved.catch(function () {
+    if (!SAFE) return saved.catch(function () {
       QA.toast("Couldn't save on this device. Use More, then Download drawing file, to keep it.");
+    });
+    // Answers true when it is saved and false when it is not: a button that leaves the studio asks first.
+    return saved.then(function () { if (r === root) savedOk(upd, at); return true; }, function () { if (r === root) saveBad(); return false; });
+  }
+
+  // ---------- is it saved? (21 Dec 2026, the switch `savesafe`) ----------
+  // Clive: "she reloaded it and she lost an hours work ... it only seems to have saved an old state". The iPad
+  // and the server both held the drawing as it was an hour before, and no message had been shown: for an hour
+  // no save had gone through and the studio had not noticed. Now the studio knows whether the drawing on the
+  // paper is the one in the device's store (SV.upd: the drawing's "updated" at the last save that went
+  // through), says so beside the name (Saved, Saving, NOT SAVED), and when a save fails, OR NOTHING HAS BEEN
+  // SAVED FOR A MINUTE WHATEVER THE REASON, shows a warning that stays until a save goes through, keeps a
+  // rescue copy (QA.rescue, js/core.js) and keeps trying. Nothing is sent anywhere.
+  var SAFE = QA.isOn("savesafe"), lastThumb = "";
+  var SV = { id: "", upd: 0, since: 0, bad: false, kept: false, tried: 0, rescued: 0 };
+  QA.SAVE_LATE = 60000;    // unsaved this long, with no save gone through: the warning comes
+  QA.SAVE_SPARE = 8000;    // unsaved this long: a rescue copy is kept meanwhile
+  function unsaved() { return !!(SAFE && root && SV.id === root.id && (root.updated || 0) > SV.upd && (root.log.length || chain.length > 1)); }
+  function saveMark() {
+    var m = $("saveMark");
+    if (!m || !SAFE) return;
+    var u = unsaved();
+    m.hidden = !root;
+    m.textContent = SV.bad ? "NOT SAVED" : u ? "Saving" : "Saved";
+    m.className = "save-mark" + (SV.bad ? " bad" : u ? " busy" : "");
+    var w = $("saveWarn");
+    if (w.hidden === SV.bad) w.hidden = !SV.bad;
+    if (SV.bad) $("saveWarnText").textContent = "This drawing is NOT being saved on this device. " +
+      (SV.kept ? "A rescue copy is kept here and comes back when you open the drawing again. To be sure, " : "Do not close or reload this page yet: ") +
+      "tap Download drawing file to keep everything you have drawn.";
+  }
+  function savedOk(upd, at) {
+    if (upd > SV.upd) SV.upd = upd;
+    SV.since = unsaved() ? at : 0;         // what is not saved yet was drawn since this save set off
+    if (SV.bad) { SV.bad = false; QA.toast("Saved again. Everything you drew is safe on this device.", 6000); }
+    if (!unsaved() && (SV.kept || SV.rescued)) { QA.rescue.drop(root.id); SV.kept = false; SV.rescued = 0; }
+    saveMark();
+  }
+  function rescueSoon() {
+    var r = root;
+    SV.rescued = Date.now();
+    QA.rescue.put(r).then(function (ok) { if (r === root) { SV.kept = ok; saveMark(); } });
+  }
+  // The page is going out of sight with something not saved yet: a rescue copy at once, in case it never comes back.
+  function spareNow() { if (unsaved() && QA.rescue.now(root)) { SV.kept = true; SV.rescued = Date.now(); } }
+  function saveBad() {
+    SV.bad = true; SV.tried = Date.now();
+    saveMark();
+    rescueSoon();
+  }
+  if (SAFE) setInterval(function () {
+    if (!root || opening) return;
+    var u = unsaved(), t = Date.now();
+    if (!u) SV.since = 0; else if (!SV.since) SV.since = t;
+    if (u && !SV.bad && t - SV.since > QA.SAVE_LATE) saveBad();          // nothing said it failed, and still it is not saved
+    if (u && t - SV.since > QA.SAVE_SPARE && t - SV.rescued > 20000 && !drawing) rescueSoon();
+    if (SV.bad && !drawing && t - SV.tried > 15000) { SV.tried = t; save(); }   // it keeps trying
+    saveMark();
+  }, 2000);
+  // A button that leaves the studio: it saves first, and if that did not work it asks before anything is lost.
+  function thenGo(go) {
+    return save().then(function (ok) {
+      if (ok === false && !window.confirm("This drawing could NOT be saved on this device.\n\nIf you leave now you may lose what you drew since it was last saved.\n\nTap Cancel to stay, then tap Download drawing file.\nTap OK to leave anyway.")) { saveMark(); return; }
+      go();
     });
   }
 
@@ -2094,7 +2168,7 @@
     if (dlgT.close) dlgT.close(); else dlgT.removeAttribute("open");
   });
   $("trailMake").addEventListener("click", function () {
-    save().then(function () { location.href = "doodles.html"; });
+    thenGo(function () { location.href = "doodles.html"; });
   });
   if (QA.isOn("doodles")) loadTrail();
   Array.prototype.forEach.call(document.querySelectorAll(".tool[data-tool]"), function (b) {
@@ -2196,14 +2270,20 @@
   $("finishBtn").addEventListener("click", function () {
     if (!doc || !strokeCount()) { QA.toast("Draw something first, then finish."); return; }
     QA.finished.add(root.id);
-    save().then(function () { location.href = "replay.html?local=" + encodeURIComponent(root.id) + "&done=1"; });
+    thenGo(function () { location.href = "replay.html?local=" + encodeURIComponent(root.id) + "&done=1"; });
   });
   $("homeBtn").addEventListener("click", function (e) {
     if (!doc) return;
     e.preventDefault();
-    save().then(function () { location.href = "index.html"; });
+    thenGo(function () { location.href = "index.html"; });
   });
-  document.addEventListener("visibilitychange", function () { if (document.hidden) { if (fingersOn) dropTouches(-1); save(); keepLayers(); } });
+  // Going out of sight: saved, and if it is not saved yet a rescue copy is kept at once, in case the page never comes back.
+  document.addEventListener("visibilitychange", function () { if (document.hidden) { if (fingersOn) dropTouches(-1); spareNow(); save(); keepLayers(); } });
+  window.addEventListener("pagehide", spareNow);
+  if (SAFE) {
+    $("saveWarnFile").addEventListener("click", function () { $("fileBtn").click(); });
+    $("saveWarnAgain").addEventListener("click", function () { SV.tried = Date.now(); QA.toast("Trying to save again."); save(); });
+  }
 
   // ---------- "Put on my timeline" (15 Dec 2026, the switch `puton`): one tap, for AJ signed in ----------
   // The same as switching "On AJ's timeline" on, on My timeline. Only offered on a device signed in as AJ,
@@ -2473,7 +2553,7 @@
   dlg.addEventListener("cancel", function (e) { if (!doc) { e.preventDefault(); location.href = "index.html"; } });
   $("newBtn").addEventListener("click", function () {
     $("moreMenu").hidden = true;
-    save().then(showNew);
+    thenGo(showNew);
   });
 
   // ---------- Save and close, Save as a copy (15 Dec 2026, Clive; the switch `saveas`) ----------
@@ -2482,13 +2562,14 @@
   $("saveCloseBtn").addEventListener("click", function () {
     $("moreMenu").hidden = true;
     if (RR) rrStop();
-    save().then(function () { keepLayers(); location.href = "timeline.html?who=mine"; });
+    thenGo(function () { keepLayers(); location.href = "timeline.html?who=mine"; });
   });
   $("saveCopyBtn").addEventListener("click", function () {
     $("moreMenu").hidden = true;
     if (RR) rrStop();
     if (!root || !root.log.length) { QA.toast("Draw something first, then it can be copied."); return; }
-    save().then(function () {
+    save().then(function (ok) {
+      if (ok === false) throw new Error("not saved");
       var copy = JSON.parse(JSON.stringify(root)), now = Date.now();
       copy.id = QA.newDoc().id; delete copy.snapOf;
       copy.title = String(root.title || "Untitled").slice(0, 100) + " (copy)"; copy.updated = now;
@@ -2512,7 +2593,8 @@
   function slimOpen() {
     if (RR) rrStop();
     slimAt = Date.now();
-    save().then(function () {
+    save().then(function (ok) {
+      if (ok === false) return;                          // the warning is showing: nothing is made from a drawing that is not saved
       SLIM.open(root, { saved: function (c) {
         try { sessionStorage.setItem("qa-slimmed", c.title); } catch (e) {}
         location.replace("studio.html?id=" + encodeURIComponent(c.id));
@@ -2567,8 +2649,20 @@
     });
   }
   if (id) {
-    Promise.all([QA.store.get(id), loadPics(id)]).then(function (r) {
-      if (QA.isDoc(r[0])) open(r[0], r[1]); else fresh();
+    // (the switch `savesafe`) A rescue copy of this drawing, kept when a save could not go through, is used if it
+    // is newer than what the device's store holds, and saved properly straight away.
+    Promise.all([QA.store.get(id).catch(function (e) { if (!SAFE) throw e; return null; }), loadPics(id), QA.rescue.get(id)]).then(function (r) {
+      var d = r[0], spare = r[2];
+      if (spare && (!QA.isDoc(d) || (spare.updated || 0) > (d.updated || 0))) {
+        open(spare, QA.isDoc(d) ? r[1] : null);
+        SV.upd = QA.isDoc(d) ? d.updated || 0 : 0;       // the store holds the older one: this is not saved yet
+        SV.kept = true;                                  // and the rescue copy is let go once it is
+        QA.toast("The last save had not gone through. What you drew has been brought back from the rescue copy.", 12000);
+        save();
+        return;
+      }
+      if (spare) QA.rescue.drop(id);                     // the store already holds it, as new or newer
+      if (QA.isDoc(d)) open(d, r[1]); else fresh();
     }, fresh);
   } else fresh();
 })();

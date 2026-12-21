@@ -278,3 +278,14 @@ The questions are `docs/artist-questions.html`. What she chose:
   - The browser tests are kept in the project from now on (`tools/tests/`), with the engine as it was live on 21 Dec 2026 beside them, so any later session can prove old drawings still draw the same.
   - Eight switches: `area`, `fill`, `keepin`, `grad`, `neatmore`, `holdline`, `shades`, `recent`.
   - The weight limit stays at 1000 KB. That is low for a site like this, not high; the limit is there to make a session notice growth, not because the site is heavy.
+
+## A lost hour, and the save protection (Clive, 21 Dec 2026)
+- "my daughter was just working on 21 dec 2026 and she reloaded it and she lost an hours work is there any way to get it back it only seems to have saved an old state". Then: an iPad, signed in, no message shown, "she had been out and back in again possible after an update", the iPad and the server both at 655 strokes.
+- Decided in the session, for Clive to overrule:
+  - The hour cannot be got back, and that was said plainly.
+  - The protection was built at once on the side line without waiting for a yes, because it only adds safety; it goes live only on his word. Switch `savesafe`.
+  - A save that has not gone through for a minute brings a warning whatever the reason, so a cause nobody has thought of is still caught.
+  - A rescue copy is kept in the browser's small store (localStorage), one drawing at most, and comes back by itself. It is the first time a drawing is kept anywhere on the device but its usual store; nothing is sent anywhere.
+  - Buttons that leave the studio ask first when the save did not work (the browser's own OK or Cancel box).
+  - The time limit for the device's store is 10 seconds, then 25 on a store opened afresh.
+

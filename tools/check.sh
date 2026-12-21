@@ -573,6 +573,32 @@ grep -q '^    area: true,' public/js/core.js && grep -q '^    fill: true,' publi
   && ok "Areas (switches area, fill, keepin, grad): an area is found once by the studio's own script, which sends nothing, and travels in the drawing; a fill is laid by the code that lays a stroke; choosing an area never draws; a drawing of fills alone counts as drawn." \
   || say "Areas have changed (public/js/area.js; public/js/engine.js: _mask, cutTo, _fill, the step fill, ar, ao, un; public/js/studio.js: the Area bar; public/studio.html; the switches area, fill, keepin, grad, neatmore, holdline, shades, recent). An area must be found once and carried in the drawing, a drawing with none must be drawn exactly as before, and docs/ideas/areas.md says the rest."
 
+# A save can never fail without a word (21 Dec 2026, the switch savesafe; Clive: "she reloaded it and she lost
+# an hours work ... it only seems to have saved an old state", on an iPad, with no message). The device's store
+# can take a question and never answer: every question now has a time limit and is asked once more of a store
+# opened afresh. The studio's save answers true or false; the drawing is written even if its small picture
+# cannot be made; a warning stays while nothing is being saved, whatever the reason; a rescue copy is kept in
+# this browser and brought back by itself; and a button that leaves the studio asks first. Nothing is sent.
+grep -q '^    savesafe: true,' public/js/core.js \
+  && grep -qF 'QA.IDB_WAIT = [10000, 25000];' public/js/core.js \
+  && grep -qF 'over = true; late(); rej(new Error("The device' public/js/core.js \
+  && grep -qF 'if (safe && lost) forget();' public/js/core.js \
+  && grep -qF 'QA.rescue = (function () {' public/js/core.js \
+  && grep -qF 'return saved.then(function () { if (r === root) savedOk(upd, at); return true; }, function () { if (r === root) saveBad(); return false; });' public/js/studio.js \
+  && grep -qF '} catch (e) { if (!SAFE) throw e; t = t || lastThumb; }' public/js/studio.js \
+  && grep -qF 'QA.SAVE_LATE = 60000;' public/js/studio.js \
+  && grep -qF 'if (u && !SV.bad && t - SV.since > QA.SAVE_LATE) saveBad();' public/js/studio.js \
+  && grep -qF 'if (ok === false && !window.confirm(' public/js/studio.js \
+  && grep -qF 'thenGo(function () { location.href = "index.html"; });' public/js/studio.js \
+  && grep -qF 'thenGo(showNew);' public/js/studio.js \
+  && grep -qF 'window.addEventListener("pagehide", spareNow);' public/js/studio.js \
+  && grep -qF 'QA.rescue.get(id)]).then(function (r) {' public/js/studio.js \
+  && grep -qF 'id="saveMark" data-switch="savesafe"' public/studio.html \
+  && grep -qF 'id="saveWarn" hidden role="alert" data-switch="savesafe"' public/studio.html \
+  && [ -f tools/tests/savesafe.js ] \
+  && ok "A save cannot fail silently (switch savesafe): the device's store has a time limit and is opened afresh; the studio says Saved or NOT SAVED, warns and stays warning, keeps a rescue copy and asks before leaving." \
+  || say "The save protection has changed (public/js/core.js: QA.idbAgain, QA.IDB_WAIT, QA.rescue; public/js/studio.js: save, savedOk, saveBad, thenGo, the rescue copy at opening; public/studio.html: saveMark, saveWarn; the switch savesafe). A child lost an hour of drawing on 21 Dec 2026 because a save failed with no word. Do not loosen this without Clive's say-so."
+
 # The timeline's lightbox and sharp pictures (20 Dec 2026, switches tlbox and sharp; Clive: "Now do the timeline
 # lightbox and sharper pictures"). The lightbox only shows: it never talks to the server. A sharp picture goes up
 # only with AJ's sign-in, through QA.aj.post (pics or sharp), from My timeline's and the studio's taps or her tap
