@@ -1,6 +1,6 @@
 # Areas: fill, fade, and painting only inside the lines: a plan
 
-Purpose: the plan for filled shapes, the fill bucket, a gradient ("fade") fill, and painting only inside a shape drawn by hand | Read when: before any leg of the `areas` run | Written: 21 Dec 2026, from the chat where Clive asked for it | BUILT on the side line `claude/affectionate-wright-91nvru` on 21 Dec 2026, all four legs (Clive: "Build all 4"). NOT LIVE: it waits for Clive's "go live". What was built, and where it differs from this plan, is at the end ("As built").
+Purpose: the plan for filled shapes, the fill bucket, a gradient ("fade") fill, and painting only inside a shape drawn by hand | Read when: before any leg of the `areas` run | Written: 21 Dec 2026, from the chat where Clive asked for it | BUILT on the side line `claude/affectionate-wright-91nvru` on 21 Dec 2026, all four legs (Clive: "Build all 4"). LIVE since 21 Dec 2026 (Clive: "Ok. Go live please.", save 66fb43d). What was built, and where it differs from this plan, is at the end ("As built").
 
 ## What Clive said (21 Dec 2026)
 After neat lines, shapes and Perspective went live: "Plan the above as well as an option to fill or draw only inside a freehand drawn shape so sai if water colour you could colour up to a freehand shapes internal boundaries." "The above" was the session's list: a fill bucket, filled shapes, a gradient fill, hold still to straighten, draw from the middle, more shapes, a lighter and darker strip, recent colours, a round mirror.
@@ -65,7 +65,7 @@ Not in this plan: the round mirror (it is in `docs/ideas/eyes.md`).
 2. The names: "Area", "Tap inside lines", "Draw round it", "Fill", "Fade", "Paint inside", "Outside instead", "Gaps". AJ's words win.
 3. Should a fill show in the replay all at once (simplest), or sweep in over a moment?
 
-## As built (21 Dec 2026, on the side line, not live)
+## As built (21 Dec 2026, live the same day)
 Clive: "Build all 4". All four legs were built in one relay. The three questions above were not answered first, so a session chose: all four legs; the names as written here; a fill shows all at once in a replay. Each is easy to change.
 - THE SWITCHES: `area`, `fill`, `keepin`, `grad` (legs 1 to 3), `neatmore`, `holdline`, `shades`, `recent` (leg 4). Each off puts that part away.
 - WHERE IT IS: `public/js/area.js` (new, the studio only: finds an area and packs it small), `public/js/engine.js` (lays a fill and keeps a stroke inside an area, in the studio and in every replay), `public/js/studio.js` and `public/studio.html` (the Area button and its bar).
