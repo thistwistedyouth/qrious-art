@@ -1,6 +1,6 @@
 # Saving a step at a time, on the device and on the server: a plan
 
-LEGS 1 TO 3 ARE BUILT ON THE SIDE LINE `claude/affectionate-wright-91nvru` (21 Dec 2026, Clive: "Yes build legs 1 to 3"). NOT LIVE: they go live only on Clive's "go live". What was built, and where it differs from the plan below, is in "As built" at the end.
+LEGS 1 TO 3 ARE LIVE since 22 Dec 2026 (Clive, 21 Dec: "Yes build legs 1 to 3"; 22 Dec: "Go live and say what next."; save e9dd002). What was built, and where it differs from the plan below, is in "As built" at the end. What comes next is in `STATUS.md`.
 
 Purpose: the plan for a lighter, safer way to save a drawing: each stroke saved by itself, a whole copy only now and then, the new strokes sent straight to the signed-in sketchbook on the server, and earlier moments of a drawing kept | Read when: before any leg of the `step-save` run | Written: 21 Dec 2026, from the chat where Clive asked for it | NOT BUILT. Nothing here is on the site. It waits for Clive's yes, leg by leg.
 
@@ -91,7 +91,7 @@ BIG: about the size of the areas run, and it touches the three most sensitive pl
 4. Should a friend's sketchbook have a smaller disk limit than 10 GB if there are to be many?
 5. Wait a few days for the iPad's answer first, or start leg 1 now?
 
-## As built (21 Dec 2026, on the side line, not live)
+## As built (21 Dec 2026 on the side line; live since 22 Dec 2026)
 Clive: "One new server question what does that mean and what do you recommend and can we do legs 1 to 3 in a ine stop relay and test after. ?", then "Yes build legs 1 to 3". Three saves on the side line, one for each leg.
 
 ### Leg 1, on the device (switch `stepsave`)

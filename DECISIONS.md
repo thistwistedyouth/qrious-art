@@ -308,4 +308,4 @@ The questions are `docs/artist-questions.html`. What she chose:
   - Earlier moments: noted when a drawing is opened again and every ten minutes of drawing, 60 at most. A copy from a moment is called "Name (earlier)".
   - If the device cannot save, the steps still go to the server. The page still says NOT SAVED, because on that device it is not.
   - The server joins the copy and its added steps each time a drawing is handed back, and does not rewrite the copy when it does: the copy and the added steps stay as they were sent.
-
+- "Go live and say what next." (Clive, 22 Dec 2026): legs 1 to 3 went onto qriousart.com (save `e9dd002`). The live check read "qriousart.com has this save, and its scripts and styles match" and "AJ's sign-in answers".
