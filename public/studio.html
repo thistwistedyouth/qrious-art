@@ -179,13 +179,17 @@
     <div class="layer-acts">
       <button class="btn small" id="addLayer" type="button">Add a layer</button>
       <button class="btn small" id="dupLayer" type="button" data-switch="layerplus">Copy this layer</button>
+      <div class="layer-pair" data-switch="layerdrag">
+        <button class="btn small" id="layerUp" type="button">Move up</button>
+        <button class="btn small" id="layerDown" type="button">Move down</button>
+      </div>
       <button class="btn small" id="mergeLayer" type="button" data-switch="merge">Merge down</button>
       <button class="btn small" id="shapeLayer" type="button" data-switch="shape">Move or resize</button>
       <button class="btn small" id="warpLayer" type="button" data-switch="warp">Warp</button>
       <button class="btn small" id="clearLayer" type="button">Wipe this layer</button>
       <button class="btn small danger" id="delLayer" type="button">Delete this layer</button>
     </div>
-    <p class="soft" style="font-size:14px;margin:4px 0 0">The top of the list is the top of the picture.</p>
+    <p class="soft" style="font-size:14px;margin:4px 0 0">The top of the list is the top of the picture.<span data-switch="layerdrag"> Drag a layer's small picture up or down to move it.</span></p>
   </aside>
 
   <div class="menu pop" id="moreMenu" hidden>

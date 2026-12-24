@@ -846,9 +846,101 @@
     }
     buildLayers();
   }
+  // ---------- layers moved by dragging (24 Dec 2026, the switch `layerdrag`) ----------
+  // Clive: "Could we have it so layers can be ordered by dragging them up and down?" Each row has a small picture
+  // of its layer at its left end, and that picture is the handle: drag it up or down the list (finger, pencil or
+  // mouse), or press the arrow keys on it, or press Move up or Move down for the layer chosen. Letting go keeps
+  // ONE step, {k:"order", ids} (js/engine.js, the top): the replay shows the move, Undo puts the stack back, and
+  // no layer is drawn again. A tap on the picture without a drag chooses the layer.
+  // The small pictures are made a moment after a layer changes, only for the layer that changed, and only while
+  // the list can be seen: nothing is added to the work of a stroke.
+  var DRAG = QA.isOn("layerdrag"), lift = null, lpics = {}, lpicsOf = null, lpicTimer = 0;
+  function stackIds() { return P.layers.map(function (l) { return l.id; }); }
+  function restack(ids) {
+    var was = stackIds();
+    if (drawing || RR || opening || ids.length !== was.length || ids.join() === was.join()) return false;
+    record({ k: "order", ids: ids, t: now() });
+    return true;
+  }
+  // by: 1 is one place up the picture, -1 one place down.
+  function nudgeLayer(id, by) {
+    var ids = stackIds(), i = ids.indexOf(id), j = i + by;
+    if (i < 0 || j < 0 || j >= ids.length) return false;
+    ids.splice(i, 1); ids.splice(j, 0, id);
+    return restack(ids);
+  }
+  function layerPic(l) {
+    if (lpicsOf !== P) { lpics = {}; lpicsOf = P; }
+    var k = lpics[l.id];
+    if (!k) k = lpics[l.id] = { rev: 0, c: QA.el("canvas", { class: "lpic", width: 72, height: Math.max(8, Math.round(72 * P.h / P.w)) }) };
+    if (k.rev !== l.rev) { clearTimeout(lpicTimer); lpicTimer = setTimeout(drawLayerPics, 350); }
+    return k.c;
+  }
+  function drawLayerPics() {
+    if (!P || lpicsOf !== P || !$("layerList").offsetWidth) return;
+    P.layers.forEach(function (l) {
+      var k = lpics[l.id], x;
+      if (!k || k.rev === l.rev) return;
+      x = k.c.getContext("2d");
+      x.drawImage(P.paper, 0, 0, k.c.width, k.c.height);
+      x.drawImage(l.canvas, 0, 0, k.c.width, k.c.height);
+      k.rev = l.rev;
+    });
+  }
+  // The handle of one row. While it is held the list is not rebuilt (buildLayers waits), and the OTHER rows are
+  // moved round the held one, so the held one never leaves the page and keeps hold of the finger.
+  function gripFor(l, name, row, list) {
+    var grip = QA.el("button", { class: "lgrip", type: "button", title: "Drag up or down to move this layer",
+      "aria-label": "Move " + name + ": drag it up or down the list, or press the up or down arrow key" }, [layerPic(l)]);
+    grip.addEventListener("pointerdown", function (e) {
+      if (lift || naming || drawing || RR || opening || (e.pointerType === "mouse" && e.button !== 0)) return;
+      try { grip.setPointerCapture(e.pointerId); } catch (x) {}
+      lift = { id: l.id, pid: e.pointerId, y: e.clientY, moved: false };
+    });
+    grip.addEventListener("pointermove", function (e) {
+      if (!lift || lift.pid !== e.pointerId || lift.id !== l.id) return;
+      if (!lift.moved && Math.abs(e.clientY - lift.y) < 6) return;
+      if (!lift.moved) { lift.moved = true; row.classList.add("lifted"); }
+      e.preventDefault();
+      var others = Array.prototype.filter.call(list.children, function (r) { return r !== row; }), n = 0, i;
+      others.forEach(function (r) { var b = r.getBoundingClientRect(); if (e.clientY > b.top + b.height / 2) n++; });
+      if (Array.prototype.indexOf.call(list.children, row) === n) return;
+      for (i = 0; i < n; i++) list.insertBefore(others[i], row);
+      for (i = n; i < others.length; i++) list.appendChild(others[i]);
+    });
+    function drop(e, cancel) {
+      if (!lift || lift.pid !== e.pointerId || lift.id !== l.id) return;
+      var moved = lift.moved && !cancel;
+      lift = null;
+      // The list reads from the top of the picture down; the step is kept from the bottom up.
+      var ids = Array.prototype.map.call(list.children, function (r) { return Number(r.getAttribute("data-layer")); }).reverse();
+      if (!cancel) S.layer = l.id;
+      if (moved && restack(ids)) QA.toast("Layer moved. Undo puts it back.");
+      else buildLayers();
+    }
+    grip.addEventListener("pointerup", function (e) { drop(e, false); });
+    grip.addEventListener("pointercancel", function (e) { drop(e, true); });
+    grip.addEventListener("click", function () { if (S.layer !== l.id && !lift) { S.layer = l.id; buildLayers(); } });
+    grip.addEventListener("keydown", function (e) {
+      var by = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0;
+      if (!by) return;
+      e.preventDefault(); e.stopPropagation();        // the arrows here move the layer; they are not the studio's shortcuts
+      S.layer = l.id;
+      if (!nudgeLayer(l.id, by)) buildLayers();
+      var g = list.querySelector('[data-layer="' + l.id + '"] .lgrip');
+      if (g) g.focus();
+    });
+    return grip;
+  }
+  if (DRAG) {
+    $("layerUp").addEventListener("click", function () { nudgeLayer(S.layer, 1); });
+    $("layerDown").addEventListener("click", function () { nudgeLayer(S.layer, -1); });
+  }
+
   function buildLayers() {
     var list = $("layerList");
     if (naming && list.querySelector(".lname-edit")) return;   // a name is being typed: the list is left alone
+    if (lift) return;                                          // a layer is being dragged: the list is left alone
     list.textContent = "";
     P.layers.slice().reverse().forEach(function (l) {
       var shown = P.isVisible(l.id), name = layerName(l.id), kids;
@@ -876,8 +968,15 @@
         kids.push(QA.el("button", { class: "eye", type: "button", text: shown ? "Shown" : "Hidden", "aria-label": name + (shown ? " is shown. Hide it." : " is hidden. Show it."),
           onclick: function () { record({ k: "vis", id: l.id, on: !shown, t: now() }); } }));
       }
-      list.appendChild(QA.el("div", { class: "layer-row" + (namesOn ? " named" : "") + (l.id === S.layer ? " on" : "") }, kids));
+      var row = QA.el("div", { class: "layer-row" + (namesOn ? " named" : "") + (l.id === S.layer ? " on" : "") + (DRAG ? " drag" : "") + (shown ? "" : " hid"), "data-layer": String(l.id) });
+      (DRAG ? [gripFor(l, name, row, list), QA.el("div", { class: "lbody" }, kids)] : kids).forEach(function (k) { row.appendChild(k); });
+      list.appendChild(row);
     });
+    if (DRAG) {
+      var at = P.layers.indexOf(P.layer(S.layer));
+      $("layerUp").disabled = at < 0 || at >= P.layers.length - 1;
+      $("layerDown").disabled = at < 1;
+    }
     // Straight away, inside the tap itself: a tablet only brings its keyboard up that way.
     var eb = list.querySelector(".lname-edit");
     if (eb) { try { eb.focus(); eb.select(); } catch (e) {} }
@@ -961,7 +1060,7 @@
     record({ k: "layer-", id: S.layer, t: now() });
     QA.toast("Layer deleted. Undo brings it back.");
   });
-  $("layersBtn").addEventListener("click", function () { $("layersPanel").hidden = !$("layersPanel").hidden; });
+  $("layersBtn").addEventListener("click", function () { $("layersPanel").hidden = !$("layersPanel").hidden; if (DRAG) drawLayerPics(); });
 
   // ---------- shaping a layer (20 Dec 2026, the switches `merge`, `shape`, `warp`; docs/ideas/shape.md) ----------
   // MERGE DOWN: the step {k:"merge", layer, from, a}: the layer chosen is laid onto the one just below it, as

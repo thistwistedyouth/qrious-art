@@ -113,6 +113,7 @@
     keeptool: true, // the studio: picking a colour while on the rubber or a blend tool goes back to the last colour tool used, not always the pencil (19 Dec 2026)
     gentle: true,   // the studio: a drawing that must be drawn again opens in short turns with a note, never frozen; layer pictures are kept one at a time (19 Dec 2026)
     minefirst: true, // the timeline page opens on My timeline on a device signed in to a sketchbook (19 Dec 2026)
+    layerdrag: true, // the studio: a layer is moved up or down the list by dragging its small picture, the step "order" (24 Dec 2026). Off, the handle and the two buttons are gone (a drawing that has the step still draws)
     layernames: true, // the studio: a layer can be given a name, kept in the drawing as names:{id: text} (19 Dec 2026)
     calm: true, // My timeline stays still: the list is no longer rebuilt every 5 seconds while a copy waits, its buttons say what they are doing and never stay stuck, and a dropped device store is opened afresh (19 Dec 2026)
     editcopy: true, // My timeline: "Edit picture" opens a piece as it is, with no older version kept first, and "Edit as a new copy" opens a copy and leaves the piece alone (20 Dec 2026)

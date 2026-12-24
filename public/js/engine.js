@@ -96,6 +96,13 @@
  *   changes nothing about how a drawing replays and no page shows it to anyone else. My timeline can make a
  *   COPY of the drawing as it was at a moment (each level's steps up to n); the drawing itself is never cut.
  *   No "moments" means none were noted.
+ * Added 24 Dec 2026, the order of the layers (the switch `layerdrag`). An addition again: a drawing without this
+ *   step draws as before, and a copy of the site from before this passes the step over (the layers then stay
+ *   in the order they were made).
+ *   - {k:"order", ids:[layer ids, the bottom one first]}: the layers are stacked in that order from now on. A
+ *     layer not named stays above the named ones, in the order it had; a name with no layer is passed over.
+ *     No layer's own picture changes, only which lies over which. Undone like a stroke: Undo puts the stack
+ *     back as it was. A new layer still goes on top, and a copy just above the layer it was made from.
  */
 (function () {
   "use strict";
@@ -1032,6 +1039,9 @@
         }
         this._dropSnaps(op.id, -1);
         break;
+      case "order":
+        this._reorder(op.ids);
+        break;
       case "fill":
         layer = this.layer(op.layer);
         if (!layer) return;
@@ -1065,6 +1075,51 @@
         layer.n++; this._snap(layer, true); this._pinAt(layer.id, layer.n);
         break;
     }
+  };
+
+  // ---------- the order of the layers (24 Dec 2026, the step "order") ----------
+  // A stack of layer ids, bottom first, put in the order "want" asks for. The ids that are named and there come
+  // first, in that order; any layer not named stays above them, in the order it had. Names of layers that are
+  // not there, and a name given twice, are passed over.
+  function ordered(ids, want) {
+    var out = [], i;
+    if (!Array.isArray(want)) return ids.slice();
+    for (i = 0; i < want.length; i++) if (ids.indexOf(want[i]) >= 0 && out.indexOf(want[i]) < 0) out.push(want[i]);
+    for (i = 0; i < ids.length; i++) if (out.indexOf(ids[i]) < 0) out.push(ids[i]);
+    return out;
+  }
+  // The stack the steps of an undo list leave, bottom first, with nothing drawn: the very rules of _do.
+  function orderOf(act) {
+    var ids = [1], i, o, at;
+    for (i = 0; i < act.length; i++) {
+      o = act[i];
+      if (o.k === "layer+") {
+        if (ids.indexOf(o.id) < 0) {
+          at = typeof o.from === "number" ? ids.indexOf(o.from) : -1;
+          if (at < 0) ids.push(o.id); else ids.splice(at + 1, 0, o.id);
+        }
+      } else if (o.k === "layer-") {
+        at = ids.indexOf(o.id);
+        if (at >= 0) ids.splice(at, 1);
+      } else if (o.k === "merge") {
+        at = ids.indexOf(o.from);
+        if (at >= 0 && o.from !== o.layer && ids.indexOf(o.layer) >= 0) ids.splice(at, 1);
+      } else if (o.k === "order") ids = ordered(ids, o.ids);
+    }
+    return ids;
+  }
+  // No layer's own picture changes: only which lies over which.
+  Painting.prototype._reorder = function (want) {
+    var by = {}, L = this.layers;
+    L.forEach(function (l) { by[l.id] = l; });
+    this.layers = ordered(L.map(function (l) { return l.id; }), want).map(function (id) { return by[id]; });
+  };
+  // Undo of an "order" step: the stack goes back to what the steps still standing leave. Nothing is drawn again.
+  // (If the stack worked out does not hold the very layers that are there, everything is drawn again instead.)
+  Painting.prototype._unorder = function () {
+    var ids = orderOf(this.active), self = this;
+    if (ids.length !== this.layers.length || !ids.every(function (id) { return self.layer(id); })) { this._rebuildAll(); return; }
+    this._reorder(ids);
   };
 
   // ---------- shaping a layer (20 Dec 2026, docs/ideas/shape.md) ----------
@@ -1401,6 +1456,7 @@
     var ids = [1], copy = {}, gone = {}, n = {}, i, op, at, self = this;
     for (i = 0; i < act.length; i++) {
       op = act[i];
+      if (op.k === "order") { ids = ordered(ids, op.ids); continue; }   // the layers restacked (24 Dec 2026)
       if (op.k === "layer-") {
         // A deleted layer (20 Dec 2026): it leaves the list, and its number is never used again by the studio.
         // (Until today any drawing with a deleted layer was refused here, and so was drawn again every time.)
@@ -1461,6 +1517,7 @@
         if (!this.active.length) return;
         o = this.active.pop(); this.redo.push(o);
         if (o.k === "s" || o.k === "clear" || o.k === "shape" || o.k === "fill") this._rebuildLayer(o.layer);
+        else if (o.k === "order") this._unorder();
         else if (o.k !== "merge" || !this._unmerge(o)) this._rebuildAll();
         break;
       case "redo":

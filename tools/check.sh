@@ -291,6 +291,20 @@ found="$(grep -lE '#join|location\.hash' public/*.html public/js/*.js 2>/dev/nul
   && ok "The invitation is made on AJ's page only, from the one answer that tells a word; its link's word is read once by the sign-up page, taken out of the address bar and kept nowhere (switch invitecard)." \
   || say "The invitation changed: $found only public/js/signin.js may make it (once, from the answer that tells the word) and only public/js/locker.js may read #join, once, clearing the address bar, behind the switch invitecard, keeping nothing."
 
+# Layers moved by dragging (24 Dec 2026, Clive: "Could we have it so layers can be ordered by dragging them up and
+# down?"; switch layerdrag). The move is ONE new kind of step, "order", written at the top of the engine: an
+# addition, so a drawing without it draws as before. No layer is drawn again by it or by its Undo, the quick
+# opening knows it, and the studio keeps it in one place only. The server's program was not touched for it.
+grep -q '{k:"order", ids:\[layer ids, the bottom one first\]}' public/js/engine.js \
+  && grep -A2 '^      case "order":' public/js/engine.js | grep -q 'this._reorder(op.ids);' \
+  && grep -q 'else if (o.k === "order") this._unorder();' public/js/engine.js \
+  && grep -q 'if (op.k === "order") { ids = ordered(ids, op.ids); continue; }' public/js/engine.js \
+  && [ "$(grep -c 'k: "order"' public/js/studio.js)" = "1" ] && grep -q 'var DRAG = QA.isOn("layerdrag")' public/js/studio.js \
+  && grep -q '^    layerdrag: true' public/js/core.js && ! grep -q "'order'" public/api/aj.php \
+  && [ -f tools/tests/order.js ] && [ -f tools/tests/layerdrag.js ] \
+  && ok "Layers are moved by one step, order: written in the format, done and undone with no layer drawn again, known to the quick opening, kept by the studio in one place (switch layerdrag)." \
+  || say "The step order changed (public/js/engine.js, public/js/studio.js): it must stay in the format notes, in _do, in Undo (_unorder), in adopt, and be kept by the studio in one place behind the switch layerdrag. Run node tools/tests/order.js and node tools/tests/same.js."
+
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
 found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'locker-book*' -o -path 'public/api/friend-*' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "The server's own sign-in files are not in the project." || say "These belong to the server only and must not be in the project: $found"

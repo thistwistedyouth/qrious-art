@@ -23,7 +23,7 @@ const B = 'http://127.0.0.1:8791/';
   ok('the invitation holds the word', card.includes('Your invite word is: ' + word), card);
   const link = (card.match(/http\S+/) || [''])[0];
   ok('the invitation holds the address with the word', link === B + 'locker.html#join=' + word.replace(/ /g, '-'), link);
-  ok('the invitation says what they join', /own sketchbook and your own timeline/.test(card) && /13 or over/.test(card) && !/\u2014/.test(card));
+  ok('the invitation says what they join', /own sketchbook and your own timeline/.test(card) && /13 or over/.test(card) && card.indexOf(String.fromCharCode(8212)) < 0);
   await p.click('#wordCard');
   await p.waitForTimeout(300);
   const clip = await p.evaluate(() => navigator.clipboard.readText());
