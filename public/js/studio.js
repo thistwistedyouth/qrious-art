@@ -920,6 +920,8 @@
     }
     grip.addEventListener("pointerup", function (e) { drop(e, false); });
     grip.addEventListener("pointercancel", function (e) { drop(e, true); });
+    // If the hold is lost with no word of its end (the page went out of sight mid-drag), the list is set free again.
+    grip.addEventListener("lostpointercapture", function (e) { drop(e, true); });
     grip.addEventListener("click", function () { if (S.layer !== l.id && !lift) { S.layer = l.id; buildLayers(); } });
     grip.addEventListener("keydown", function (e) {
       var by = e.key === "ArrowUp" ? 1 : e.key === "ArrowDown" ? -1 : 0;

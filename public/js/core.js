@@ -106,6 +106,7 @@
     herolite: true, // the front page is light on phones: the drawing rests between frames, waits when it cannot be seen, and a struggling phone shows the finished pictures (20 Dec 2026)
     stepquick: true, // the step cards page draws its pictures a little at a time and keeps them on the device, so the next visit shows them at once (16 Dec 2026)
     menu: true,     // the header's Settings button is a menu: My timeline, My scrapbook, Recycle bin, the settings, Sign out; signed in, the Sign in button is gone (16 Dec 2026)
+    suggest: true,  // a friend asking AJ to show a drawing says where they would like it, and may suggest a NEW timeline; AJ can make it, and it then says "suggested by" (24 Dec 2026, js/timeline.js, js/signin.js, one question on the server; a SAFE part)
     invitecard: true, // AJ's page: "Copy the invitation" beside a new invite word, and its link opens the sign-up page with the word typed in (24 Dec 2026, js/signin.js, js/locker.js)
     invites: true,  // AJ's invite words on her sign-in page: several open at once, each with a note, claimed by whom, Cancel (js/signin.js)
     fingers: true,  // the studio on a touch screen: a resting hand or a lost finger no longer zooms the paper, Lock paper, and what one finger does (19 Dec 2026)
@@ -193,7 +194,9 @@
         if (!l || typeof l.id !== "string" || !LINE_ID.test(l.id) || typeof l.name !== "string" || !l.name.trim()) return;
         var name = l.name.trim().slice(0, 30), had = null;
         out.forEach(function (o) { if (o.id === l.id) had = o; });
-        if (had) had.name = name; else out.push({ id: l.id, name: name });
+        if (had) had.name = name;
+        // by: the sketchbook name of the friend who suggested this timeline (24 Dec 2026, the switch `suggest`)
+        else out.push(typeof l.by === "string" && /^[A-Za-z0-9][A-Za-z0-9 _-]{0,22}[A-Za-z0-9]$/.test(l.by) && QA.isOn("suggest") ? { id: l.id, name: name, by: l.by } : { id: l.id, name: name });
       });
       return out.slice(0, 10);
     });

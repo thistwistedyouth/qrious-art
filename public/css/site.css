@@ -615,6 +615,12 @@ dialog.slim input[type="range"] { width: 100%; }
 /* Her friends (15 Dec 2026, the switch `friends`): the sketchbook Sign in button, and AJ's box of what friends asked */
 .lk-btn { margin-right: 6px; }
 .tl-ask { flex-wrap: wrap; }
+/* A friend suggests a timeline (24 Dec 2026, the switch suggest) */
+.tl-wishbox, .tl-wish { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.tl-wish[hidden], .tl-wishname[hidden] { display: none; }
+.tl-wishname { font: inherit; font-size: 15px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); width: 12em; max-width: 100%; }
+.tl-wishsaid { margin: 4px 0; font-weight: 600; }
+.tl-by { grid-column: 1 / -1; margin: 0; padding: 8px 14px; border-left: 4px solid var(--accent); background: var(--panel); border-radius: 8px; font-weight: 700; }
 .tl-friends { border: 2px solid var(--accent); border-radius: 14px; padding: 14px; margin: 0 0 22px; background: var(--panel); }
 .tl-friends h2 { font-size: 20px; font-weight: 800; margin: 4px 0 6px; }
 .tl-fr { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line); }

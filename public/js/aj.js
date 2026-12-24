@@ -560,7 +560,7 @@
       }),
       // the public timelines (the switch `lines`): Main and Community first, then any AJ made
       lines: (Array.isArray(b.lines) ? b.lines : []).filter(function (l) { return l && typeof l.id === "string" && typeof l.name === "string"; })
-        .map(function (l) { return { id: l.id, name: l.name }; }),
+        .map(function (l) { return { id: l.id, name: l.name, by: typeof l.by === "string" ? l.by : "" }; }),
       max: { one: Number(max.one) || POST_ONE, count: Number(max.count) || 0, lines: Number(max.lines) || 10, name: Number(max.name) || 30 }
     };
     if (!j.post.lines.length) j.post.lines = [{ id: "main", name: "Main timeline" }, { id: "community", name: "Community timeline" }];
@@ -658,16 +658,25 @@
   // ---------- her friends ask AJ (15 Dec 2026, the switch `friends`) ----------
   // A friend (a sketchbook login) asks AJ to show one of their studio drawings on the main gallery. AJ, signed in,
   // sees what is waiting, looks at each, and says yes or no. Nothing of a friend's is shown until she says yes.
+  // Where a friend would like a drawing shown (24 Dec 2026, the switch `suggest`): {line: id}, {name: text} or null.
+  function wishNorm(w) {
+    if (!w || typeof w !== "object") return null;
+    if (typeof w.name === "string" && w.name) return { name: w.name.slice(0, 30) };
+    return typeof w.line === "string" && w.line ? { line: w.line } : null;
+  }
   function friendNorm(j) {
     j = j || {};
     if (j.ok !== true) { j.ok = false; return j; }
     if (Array.isArray(j.wait)) j.wait = j.wait.filter(function (w) { return w && typeof w.key === "string"; }).map(function (w) {
       return { key: w.key, name: String(w.name || ""), title: String(w.title || "Untitled"), strokes: Number(w.strokes) || 0,
-        bytes: Number(w.bytes) || 0, sent: Number(w.sent) || 0 };
+        bytes: Number(w.bytes) || 0, sent: Number(w.sent) || 0, wish: wishNorm(w.wish) };
     });
     if (j.mine) {
       var m = j.mine, ids = function (a) { return Array.isArray(a) ? a.filter(function (x) { return typeof x === "string"; }) : []; };
-      j.mine = { wait: ids(m.wait), shown: ids(m.shown), no: ids(m.no), max: m.max || {} };
+      var wishes = {}, where = {};
+      Object.keys(m.wishes && typeof m.wishes === "object" ? m.wishes : {}).forEach(function (k) { var w = wishNorm(m.wishes[k]); if (w) wishes[k] = w; });
+      Object.keys(m.where && typeof m.where === "object" ? m.where : {}).forEach(function (k) { if (typeof m.where[k] === "string") where[k] = m.where[k]; });
+      j.mine = { wait: ids(m.wait), shown: ids(m.shown), no: ids(m.no), wishes: wishes, where: where, max: m.max || {} };
     }
     if (j.post) postNorm(j);
     return j;
@@ -857,6 +866,7 @@
       facts: function (id, title, day) { return ask("post-facts", { id: id, title: title, day: day }).then(postNorm); },
       lineMake: function (name) { return ask("line-make", { name: name }).then(postNorm); },
       lineName: function (id, name) { return ask("line-name", { id: id, name: name }).then(postNorm); },
+      lineUnby: function (id, name) { return ask("line-name", { id: id, name: name, by: "" }).then(postNorm); },   // takes "suggested by" off
       lineDrop: function (id) { return ask("line-drop", { id: id }).then(postNorm); },
       pics: postPics,  // a friend's drawing AJ said yes to gets its pictures this way (js/timeline.js only)
       sharp: postSharp // the sharp picture alone, for an older public drawing (js/timeline.js only)
@@ -868,7 +878,10 @@
       ask: function (doc) { return sendDoc("friend-ask" + factsQ(doc), doc, POST_ONE).then(friendNorm); },
       take: function (id) { return ask("friend-take", { id: id }).then(friendNorm); },
       get: function (key) { return ask("friend-get", { key: key }); },
-      yes: function (key, line) { return ask("friend-yes", line ? { key: key, line: line } : { key: key }).then(friendNorm); },
+      // make: the name of a NEW timeline to make for it, in place of line (only where the friend suggested one).
+      yes: function (key, line, make) { return ask("friend-yes", make ? { key: key, make: make } : line ? { key: key, line: line } : { key: key }).then(friendNorm); },
+      // A friend's wish for one of their own waiting drawings: {line: id}, {name: text}, or nothing to take it off.
+      wish: function (id, w) { return ask("friend-wish", w && w.name ? { id: id, name: w.name } : w && w.line ? { id: id, line: w.line } : { id: id }).then(friendNorm); },
       no: function (key) { return ask("friend-no", { key: key }).then(friendNorm); }
     }
   };

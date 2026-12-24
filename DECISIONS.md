@@ -309,3 +309,9 @@ The questions are `docs/artist-questions.html`. What she chose:
   - If the device cannot save, the steps still go to the server. The page still says NOT SAVED, because on that device it is not.
   - The server joins the copy and its added steps each time a drawing is handed back, and does not rewrite the copy when it does: the copy and the added steps stay as they were sent.
 - "Go live and say what next." (Clive, 22 Dec 2026): legs 1 to 3 went onto qriousart.com (save `e9dd002`). The live check read "qriousart.com has this save, and its scripts and styles match" and "AJ's sign-in answers".
+
+## 24 Dec 2026: the invitation, layers moved by dragging, a friend suggests a timeline
+- Clive: "Ok for [AJ's] art it is running and saving much smoother. Could we have it so layers can be ordered by dragging them up and down? Also could we have the invite link copy the sign up address secret words and an invitation of what they are joining ... they can also suggest a new timeline when they submit their pic and if [AJ] approves she can agree that it gets made or assign it to an existing timeline. If they suggest one they get a note at the top eg portrait Gallery suggested by.."
+- The session set out three legs, six choices and six other suggestions. Clive: "Build all three". Built on the side line, not live. Leg 3 (`suggest`) is a SAFE part and goes live only on his word.
+- Decided in the session, for Clive to overrule (the list is in `docs/ideas/suggest.md`): the invitation's link carries the word; one Undo puts the layers back; AJ can correct a suggested name; a friend cannot ask for Main; the most timelines stays 10; only AJ can take "suggested by" off.
+- Not built, waiting for Clive to pick: a number on AJ's menu when a friend's ask is waiting; a welcome card at a friend's first sign-in; a ten minute checklist for AJ's real iPad; `STATUS.md` made short.

@@ -22,6 +22,14 @@
     ((pub && pub.lines && pub.lines.length ? pub.lines : lines) || []).forEach(function (l) { if (l.id === id) n = l.name; });
     return n || "public timeline";
   }
+  // A friend suggests a timeline (24 Dec 2026, the switch `suggest`): by is the sketchbook name of the friend
+  // who suggested a public timeline, "" for any other.
+  var SUGGEST = LINES && QA.isOn("suggest");
+  function lineBy(id) {
+    var b = "";
+    if (SUGGEST) ((pub && pub.lines && pub.lines.length ? pub.lines : lines) || []).forEach(function (l) { if (l.id === id) b = l.by || ""; });
+    return b;
+  }
   var AJ = QA.aj && QA.isOn("signin") ? QA.aj : null;
   // In the second sketchbook (the switch `books`) nothing is offered that sends a drawing to the server:
   // only AJ's work is public, and the locker on this device is the first sketchbook's.
@@ -451,6 +459,8 @@
     saveBar(entries);
     if (BK) BK.paint(entries);
     if (FR && ajIn && who === "mine" && !picking && place === "") friendsBox(list);
+    // A public timeline that a friend suggested says so at its top (the switch `suggest`).
+    if (who === "aj" && lineBy(lineNow)) list.appendChild(QA.el("p", { class: "tl-by", text: lineName(lineNow) + ", suggested by " + lineBy(lineNow) }));
     if (!entries.length && ONE && (who === "aj" ? lineNow !== "main" : place === "scrap")) {
       list.appendChild(QA.el("p", { class: "empty", text: who === "aj"
         ? "Nothing is on the " + lineName(lineNow) + " yet."
@@ -1426,6 +1436,9 @@
     if (r.error === "busy") return "AJ has a lot waiting just now. Try again in a few days.";
     if (r.error === "taken") return "That drawing can't be sent. Make a copy of it with Duplicate, and send the copy.";
     if (r.error === "gone") return "That one isn't waiting any more.";
+    if (r.error === "lines-full") return "You have " + (r.max || 10) + " public timelines, the most. Drop an empty one on your page, or choose one of yours.";
+    if (r.error === "name") return "A timeline's name needs 2 to " + (r.max || 30) + " letters.";
+    if (r.error === "wish") return "That friend did not suggest a new timeline for this one. Choose one of yours.";
     if (r.status === 0) return "The site can't be reached. Check the internet and try again.";
     return "That didn't work (the site answered " + r.status + "). Try again in a moment.";
   }
@@ -1446,28 +1459,71 @@
         if (tooBig(r)) slimOpen(e);
       };
     }
+    var at = SUGGEST && m.where ? m.where[id] : "", wsh = SUGGEST && m.wishes ? m.wishes[id] : null;
     if (shown) {
-      row.appendChild(QA.el("span", { class: "tag pub", text: LINES ? "On a public timeline" : "On the main gallery" }));
+      row.appendChild(QA.el("span", { class: "tag pub", text: at ? "On the " + lineName(at) + (box && box.name && lineBy(at) === box.name ? ", the timeline you suggested" : "")
+        : LINES ? "On a public timeline" : "On the main gallery" }));
       row.appendChild(btn("Take it down", "", function (b) {
         FR.take(id).then(after(b, "Take it down", "Taken down. Only you can see it now."));
       }));
     } else if (wait) {
-      row.appendChild(QA.el("span", { class: "soft", text: "Waiting for AJ to look at it." }));
+      row.appendChild(QA.el("span", { class: "soft", text: "Waiting for AJ to look at it." + (!wsh ? "" : wsh.name ? " You suggested a new timeline, \u201c" + wsh.name + "\u201d."
+        : " You asked for the " + lineName(wsh.line) + ".") }));
       row.appendChild(btn("Stop asking", "", function (b) {
         FR.take(id).then(after(b, "Stop asking", "AJ won't be asked about this one now."));
       }));
     } else {
       if (no) row.appendChild(QA.el("span", { class: "soft", text: "AJ chose not to show this one. It's still yours." }));
       var word = no ? "Ask AJ again" : "Ask AJ to show this";
-      row.appendChild(btn(word, no ? "" : "primary", function (b) {
+      // wish: where they would like it (the switch `suggest`), or null. It travels after the drawing, as a second,
+      // small question; if that one fails the drawing is still with AJ, and she chooses.
+      var send = function (b, wish, back) {
         b.textContent = "Sending";
         getDoc(e).then(function (doc) {
           return QA.isDoc(doc) ? FR.ask(doc) : { status: 400, error: "drawing" };
-        }, function () { return { status: 400, error: "drawing" }; }).then(after(b, word, "Sent to AJ. She'll decide whether it goes on " + GAL + ", with your name, " + name + "."));
-      }));
+        }, function () { return { status: 400, error: "drawing" }; }).then(function (r) {
+          if (!r.ok || !wish) return r;
+          return FR.wish(id, wish).then(function (w) { if (w.ok) return w; r.wishLost = true; return r; });
+        }).then(function (r) {
+          after(b, back, r.wishLost ? "Sent to AJ. Where you would like it could not be noted, so AJ will choose."
+            : "Sent to AJ. She'll decide whether it goes on " + GAL + ", with your name, " + name + ".")(r);
+        });
+      };
+      if (!SUGGEST) row.appendChild(btn(word, no ? "" : "primary", function (b) { send(b, null, word); }));
+      else row.appendChild(wishForm(e, word, no, name, send));
       row.appendChild(QA.el("span", { class: "soft facts", text: "If AJ says yes, everyone can see it on " + GAL + ", with your sketchbook name, " + name + "." }));
     }
     return row;
+  }
+  // Where would you like it? (24 Dec 2026, the switch `suggest`; Clive: "can submit finished pieces to the community
+  // or other timelines [AJ] sets up, they can also suggest a new timeline when they submit their pic".) The first
+  // tap opens this; nothing is sent until "Send to AJ". The Main timeline is not offered: it is AJ's own work.
+  function wishForm(e, word, no, name, send) {
+    var open = QA.el("button", { class: "btn small" + (no ? "" : " primary"), type: "button", text: word, "aria-expanded": "false" });
+    var sel = QA.el("select", { class: "tl-line", "aria-label": "Where would you like " + (e.title || "this drawing") + " shown?" });
+    sel.appendChild(QA.el("option", { value: "", text: "AJ chooses where" }));
+    lines.forEach(function (l) { if (l.id !== "main") sel.appendChild(QA.el("option", { value: l.id, text: "On the " + l.name })); });
+    sel.appendChild(QA.el("option", { value: "+", text: "On a new timeline (suggest one)" }));
+    var nm = QA.el("input", { class: "tl-wishname", type: "text", maxlength: "30", placeholder: "Portrait Gallery", autocomplete: "off",
+      "aria-label": "A name for the new timeline you suggest", hidden: true });
+    var hint = QA.el("span", { class: "soft facts", hidden: true, text: "AJ decides. If she makes your timeline, its top will say: suggested by " + name + "." });
+    sel.addEventListener("change", function () { nm.hidden = hint.hidden = sel.value !== "+"; if (!nm.hidden) nm.focus(); });
+    var go = QA.el("button", { class: "btn small primary", type: "button", text: "Send to AJ" });
+    go.addEventListener("click", function () {
+      var wish = null, text = nm.value.replace(/\s+/g, " ").trim();
+      if (sel.value === "+") {
+        if (text.length < 2) { QA.toast("Give the new timeline a name first, 2 to 30 letters."); nm.focus(); return; }
+        wish = { name: text };
+      } else if (sel.value) wish = { line: sel.value };
+      go.disabled = true;
+      send(go, wish, "Send to AJ");
+    });
+    var stop = QA.el("button", { class: "btn small", type: "button", text: "Cancel" });
+    var form = QA.el("span", { class: "tl-wish", hidden: true }, [QA.el("span", { class: "soft", text: "Where would you like it?" }), sel, nm, go, stop, hint]);
+    function show(on) { form.hidden = !on; open.hidden = on; open.setAttribute("aria-expanded", on ? "true" : "false"); if (on) sel.focus(); }
+    open.addEventListener("click", function () { show(true); });
+    stop.addEventListener("click", function () { show(false); });
+    return QA.el("span", { class: "tl-wishbox" }, [open, form]);
   }
   // AJ's box: what her friends asked her, each looked at before she says yes or no, and her friends' drawings on show.
   function friendsBox(list) {
@@ -1506,6 +1562,24 @@
     var where = QA.el("select", { class: "tl-line", "aria-label": "Which public timeline to show " + w.title + " on", hidden: true });
     if (LINES && pub) pub.lines.forEach(function (l) { where.appendChild(QA.el("option", { value: l.id, text: "on the " + l.name })); });
     where.value = "community";
+    // What the friend asked for (the switch `suggest`): one of AJ's timelines is chosen for her to begin with; a
+    // suggested NEW timeline is offered first, with its name in a box she can correct. She still decides.
+    var wish = SUGGEST && pub ? w.wish : null, mk = null, wishWords = "";
+    if (wish && wish.name) {
+      var full = pub.lines.length >= pub.max.lines;
+      var o = QA.el("option", { value: "+", text: full ? "on a NEW timeline (you have " + pub.max.lines + ", the most)" : "on a NEW timeline, made now" });
+      o.disabled = full;
+      where.insertBefore(o, where.firstChild);
+      mk = QA.el("input", { class: "tl-wishname", type: "text", maxlength: String(pub.max.name), autocomplete: "off", "aria-label": "The new timeline's name", hidden: true });
+      mk.value = wish.name;
+      if (!full) where.value = "+";
+      wishWords = w.name + " suggests a NEW timeline for it: \u201c" + wish.name + "\u201d. " + (full ? "You have " + pub.max.lines + " timelines, the most, so choose one of yours, or drop an empty one on your page first."
+        : "Make it (you can correct its name), or choose one of yours. Its top will say: suggested by " + w.name + ".");
+    } else if (wish && wish.line && pub.lines.some(function (l) { return l.id === wish.line; })) {
+      where.value = wish.line;
+      wishWords = w.name + " would like it on the " + lineName(wish.line) + ". You choose.";
+    }
+    where.addEventListener("change", function () { if (mk) mk.hidden = where.value !== "+"; });
     var no = QA.el("button", { class: "btn small", type: "button", text: "No thanks", hidden: true });
     var when = "";
     try { when = new Date(w.sent * 1000).toLocaleDateString("en-GB", { day: "numeric", month: "long" }); } catch (e) {}
@@ -1516,18 +1590,26 @@
         doc = r.doc; look.textContent = "Drawing it";
         var draw = QA.slim && QA.slim.picture ? QA.slim.picture(doc, 320) : Promise.reject(new Error("none"));
         draw.then(function (c) { pic.textContent = ""; pic.appendChild(c); }, function () { pic.textContent = "The picture couldn't be drawn here."; })
-          .then(function () { look.hidden = true; yes.hidden = false; no.hidden = false; where.hidden = !(LINES && pub); });
+          .then(function () { look.hidden = true; yes.hidden = false; no.hidden = false; where.hidden = !(LINES && pub); if (mk) mk.hidden = where.hidden || where.value !== "+"; });
       });
     });
     yes.addEventListener("click", function () {
+      var toLine = LINES && pub && where.value ? where.value : "", make = "";
+      if (mk && toLine === "+") {
+        make = mk.value.replace(/\s+/g, " ").trim(); toLine = "";
+        if (make.length < 2) { QA.toast("Give the new timeline a name first, 2 to " + pub.max.name + " letters."); mk.focus(); return; }
+      }
       yes.disabled = no.disabled = true; yes.textContent = "Putting it up";
-      var toLine = LINES && pub && where.value ? where.value : "";
-      FR.yes(w.key, toLine).then(function (r) {
+      FR.yes(w.key, toLine, make).then(function (r) {
         if (!r.ok) { yes.disabled = no.disabled = false; yes.textContent = yesWord; QA.toast(r.status === 409 && r.error === "full" ? "There are 200 public drawings already. Take one down first." : friendTrouble(r)); return; }
         setFriend(r); cache.aj = null; QA.shelfAgain();
         // Its pictures follow, as for her own, so the front page shows the picture without drawing every stroke.
         var pics = QA.isOn("pics") && QA.renderFinal && doc ? PO.pics(doc).then(function (p) { if (p.ok) setPub(p.post); }, function () {}) : Promise.resolve();
-        pics.then(function () { QA.toast("It's on " + (toLine ? "the " + lineName(toLine) : "the main gallery") + " now, by " + w.name + "."); refresh(); });
+        pics.then(function () {
+          QA.toast(make ? "Made the " + make + " timeline, suggested by " + w.name + ". The drawing is on it now."
+            : "It's on " + (toLine ? "the " + lineName(toLine) : "the main gallery") + " now, by " + w.name + ".");
+          refresh();
+        });
       });
     });
     no.addEventListener("click", function () {
@@ -1542,7 +1624,8 @@
       QA.el("div", { class: "tl-frbody" }, [
         QA.el("strong", { text: w.title }),
         QA.el("p", { class: "soft", text: "From " + w.name + (when ? ", " + when : "") + ". " + w.strokes + (w.strokes === 1 ? " stroke." : " strokes.") }),
-        QA.el("p", { class: "tl-acts" }, [look, yes, where, " ", no])
+        wishWords ? QA.el("p", { class: "tl-wishsaid", text: wishWords }) : null,
+        QA.el("p", { class: "tl-acts" }, [look, yes, where, mk, " ", no])
       ])
     ]);
   }

@@ -165,8 +165,19 @@
       var li = QA.el("li", null, [QA.el("span", { class: "aj-name" }, [
         QA.el("a", { href: "timeline.html?line=" + encodeURIComponent(l.id), text: l.name }),
         QA.el("span", { class: "soft aj-sub", text: (n === 0 ? "Nothing on it yet" : n === 1 ? "1 drawing" : n + " drawings") +
-          (l.id === "main" ? ". The front page shows the newest from here." : l.id === "community" ? ". Where your friends' drawings go unless you choose another." : ".") })
+          (l.id === "main" ? ". The front page shows the newest from here." : l.id === "community" ? ". Where your friends' drawings go unless you choose another." : ".") +
+          (l.by && QA.isOn("suggest") ? " Suggested by " + l.by + ": its top says so." : "") })
       ])]);
+      // A timeline a friend suggested (24 Dec 2026, the switch `suggest`): AJ can take the "suggested by" off.
+      if (l.by && QA.isOn("suggest")) {
+        var un = twice("Take \u201csuggested by\u201d off", "Really take it off?", function () {
+          PO.lineUnby(l.id, l.name).then(function (r) {
+            if (r.ok) { QA.shelfAgain(); QA.toast("Taken off. The timeline stays."); paintPublic(r.post); return; }
+            un.disabled = false; lineOff(r);
+          });
+        });
+        li.appendChild(un);
+      }
       var rn = QA.el("button", { class: "btn small", type: "button", text: "Rename" });
       rn.addEventListener("click", function () {
         var old = li.querySelector("form");

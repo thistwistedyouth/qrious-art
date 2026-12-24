@@ -167,8 +167,11 @@ if [ -f public/api/aj.php ]; then
   # from 7 to 8 and lockerBook() from 12 to 13. A drawing's file is now read in lockerWhole, with the file of steps
   # added since beside it (the eighth reader), and lockerWhole is called in ONE place, locker-get, for the
   # signed-in sketchbook's own folder. The thirteenth lockerBook() is locker-add, held further down.)
+  # (24 Dec 2026, a friend suggests a timeline, Clive: "Build all three", the switch `suggest`: lockerBook() went
+  # from 13 to 14. The fourteenth is friend-wish, for one of the signed-in sketchbook's own WAITING drawings, held
+  # further down. It reads no drawing and no file was added to the readers.)
   [ "$(grep -c "^    case 'locker-get':" public/api/aj.php)" = "1" ] && ! grep -qE "locker-(read|fetch|down)" public/api/aj.php public/js/*.js \
-    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "8" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "13" ] \
+    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "8" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "14" ] \
     && [ "$(grep -c 'lockerWhole(' public/api/aj.php)" = "2" ] && grep -q '^        \$doc = lockerWhole(\$book, \$id);' public/api/aj.php \
     && grep -A3 '^function lockerStepsFile' public/api/aj.php | grep -q "return privateDir() . '/' . \$book . '/' . \$id . '.steps.php';" \
     && grep -q "^        lockerBack(lockerBook(), \$id);" public/api/aj.php && grep -A8 '^function lockerBack' public/api/aj.php | grep -q "\$index\[\$id\]\['where'\] = '';" \
@@ -242,7 +245,7 @@ if [ -f public/api/aj.php ]; then
     && [ "$(grep -A2 -E "^    case 'friend-(ask|take)':" public/api/aj.php | grep -c "if (\$book === '') out(401")" = "2" ] \
     && grep -A6 "^    case 'friend-ask':" public/api/aj.php | grep -q 'lockerDrawing(\$raw)' \
     && grep -A3 '^function friendRaw' public/api/aj.php | grep -q "privateDir() . '/friend-wait/' . \$key . '.php'" \
-    && grep -A30 "^    case 'friend-yes':" public/api/aj.php | grep -q "'on' => lineOn(\$ln), 'by' => \$c\['name'\]\]" \
+    && grep -A46 "^    case 'friend-yes':" public/api/aj.php | grep -q "'on' => lineOn(\$ln), 'by' => \$c\['name'\]\]" \
     && grep -A22 "^    case 'friend-yes':" public/api/aj.php | grep -q "\$ln = isset(\$in\['line'\]) ? lineId(\$in\['line'\]) : 'community';" \
     && grep -A1 "^function lockerOwner" public/api/aj.php -A8 | grep -q "isset(\$all\[AJ_KEY\]) ? (string) \$all\[AJ_KEY\]\['name'\] : 'AJ'" \
     && grep -q "if (isset(\$all\[\$k\]) || \$k === AJ_KEY) out(409, \['error' => 'taken'\]);" public/api/aj.php \
@@ -250,6 +253,33 @@ if [ -f public/api/aj.php ]; then
     && ok "Only AJ decides what a friend's drawing does; a friend reaches only their own; AJ chooses the public timeline, Community if she names none." \
     || say "A friend question in public/api/aj.php changed who may ask it, where it reads, or where a drawing shows: ask Clive first."
 fi
+# A friend suggests a timeline (24 Dec 2026, Clive: "they can also suggest a new timeline when they submit their pic
+# and if [AJ] approves she can agree that it gets made or assign it to an existing timeline. If they suggest one
+# they get a note at the top eg portrait Gallery suggested by.."; switch suggest; a SAFE part). A wish is words a
+# friend typed, so: it is only ever about one of their own WAITING drawings, found from their sign-in; it can never
+# name Main; it is told to AJ's sign-in and back to its own sketchbook and to nobody else; and it makes nothing.
+# Only AJ's yes makes the timeline, only where that friend suggested one, and the 10 timelines stay 10. Only that
+# yes writes "suggested by" on a timeline, and only AJ's sign-in takes it off.
+if [ -f public/api/aj.php ]; then
+  grep -A2 "^    case 'friend-wish':" public/api/aj.php | grep -q "if (\$book === '') out(401" \
+    && grep -A8 "^    case 'friend-wish':" public/api/aj.php | grep -q "\$key = friendKey(\$book, \$id);" \
+    && grep -A8 "^    case 'friend-wish':" public/api/aj.php | grep -q "if (!isset(\$index\[\$key\])) out(404" \
+    && grep -A18 "^    case 'friend-wish':" public/api/aj.php | grep -q "if (\$ln === '' || \$ln === 'main' || !isset(lineList()\[\$ln\])) out(400" \
+    && grep -A14 "^    case 'friend-wish':" public/api/aj.php | grep -q "\$name = lineName(\$in\['name'\]);" \
+    && grep -A36 "^    case 'friend-yes':" public/api/aj.php | grep -q "if (!isset(friendWish(\$c, \$lines)\['name'\])) out(400, \['error' => 'wish'\]);" \
+    && grep -A36 "^    case 'friend-yes':" public/api/aj.php | grep -q "if (count(\$lines) >= LINE_MAX) out(409, \['error' => 'lines-full'" \
+    && [ "$(grep -c 'lineBy() + \[' public/api/aj.php)" = "1" ] && grep -A38 "^    case 'friend-yes':" public/api/aj.php | grep -q "\$lby = lineBy() + \[\$ln => \$c\['name'\]\];" \
+    && [ "$(grep -c "'wish' =>" public/api/aj.php)" = "1" ] && grep -A8 '^function friendWaitCards' public/api/aj.php | grep -q "\['wish' => \$w\]" && [ "$(grep -c "\['wish'\] = " public/api/aj.php)" = "1" ] \
+    && grep -q '^const LINE_MAX = 10;' public/api/aj.php && grep -q '^const LINE_NAME = 30;' public/api/aj.php \
+    && ok "A friend's wish is about their own waiting drawing only, never Main, told only to AJ, and makes nothing; only AJ's yes makes a suggested timeline and writes suggested by; 10 timelines stay 10." \
+    || say "A friend suggests a timeline (public/api/aj.php): friend-wish, the make in friend-yes, or who writes suggested by on a timeline changed. Ask Clive first, then run bash tools/locker-test.sh."
+fi
+found="$(grep -lE 'friend-wish|friend\.wish|FR\.wish|lineUnby' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' -e '^public/js/signin\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && [ "$(grep -c 'FR\.wish(' public/js/timeline.js)" = "1" ] && ! grep -q 'FR\.wish\|friend-wish' public/js/signin.js && ! grep -q 'lineUnby' public/js/timeline.js \
+  && grep -q 'var SUGGEST = LINES && QA.isOn("suggest");' public/js/timeline.js && grep -q '^    suggest: true' public/js/core.js \
+  && ok "A friend's wish is sent from one place only, after the tap Send to AJ on My timeline; only AJ's page takes suggested by off (switch suggest)." \
+  || say "A friend's wish is sent from: $found Only public/js/timeline.js may (FR.wish once, behind the switch suggest), and only public/js/signin.js may take suggested by off."
+
 found="$(grep -lE 'friend-ask|friend\.ask|FR\.ask|post\.pics|PO\.pics' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/aj\.js$' -e '^public/js/timeline\.js$' | tr '\n' ' ')"
 [ -z "$found" ] && [ "$(grep -c 'FR\.ask(' public/js/timeline.js)" = "1" ] && [ "$(grep -c 'PO\.pics(' public/js/timeline.js)" = "1" ] \
   && ok "A friend's drawing is sent to AJ from one tap only, and gets its pictures from AJ's yes only." \

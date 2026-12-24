@@ -659,6 +659,65 @@ get locker-list "$JP";                                  check "Asking AJ brings 
 ask friend-take '{"id":"dpat3"}' "$JP"
 get friend-list "$JA";                                  check "AJ no longer has it waiting" '! echo "$RES" | grep -q "Pat three"'
 
+echo "-- a friend suggests a timeline (24 Dec 2026, the switch suggest): a wish only, and AJ's yes makes it"
+# Nine timelines exist here (Main, Community, Line 4 to Line 10), so one more can be made and then no more.
+LINEBY() { php -r '$j=json_decode(file_get_contents($argv[1]),true); foreach($j["lines"] as $l) if($l["name"]===$argv[2]) echo $l["id"].":".($l["by"]??"");' "$SHELF/index.json" "$1"; }
+LINES() { php -r '$j=json_decode(file_get_contents($argv[1]),true); echo count($j["lines"]);' "$SHELF/index.json"; }
+for n in 5 6 7; do doc "dpat$n" "Pat $n" 5 | gzip -c > "$HERE/pat$n.gz"; done
+ask friend-wish '{"id":"dpat5","name":"Portrait Gallery"}' "$JX"; want "A visitor cannot wish" 401 '"error":"signed-out"'
+ask friend-wish '{"id":"dpat5","name":"Portrait Gallery"}' "$JP"; want "A wish for a drawing that is not waiting is refused" 404 '"error":"gone"'
+ask friend-wish '{"id":"../x","name":"Portrait Gallery"}' "$JP";  want "A wish must name a drawing" 400 '"error":"drawing"'
+pk friend-ask "$HERE/pat5.gz" "$JP";                    want "Pat asks AJ to show a drawing" 200 '"wait":["dpat5"]'
+check "With no wish made, none is told" 'echo "$RES" | grep -q "\"wishes\":{}"'
+ask friend-wish '{"id":"dpat5","name":"x"}' "$JP";      want "A one-letter name is refused" 400 '"error":"name"'
+ask friend-wish '{"id":"dpat5","name":"A name that is far too long for any timeline"}' "$JP"; want "A name over 30 letters is refused" 400 '"error":"name"'
+ask friend-wish '{"id":"dpat5","name":["Portrait"]}' "$JP"; want "A name that is not words is refused" 400 '"error":"name"'
+ask friend-wish '{"id":"dpat5","line":"main"}' "$JP";   want "The Main timeline cannot be asked for: it is AJ's own work" 400 '"error":"line"'
+ask friend-wish '{"id":"dpat5","line":"nowhere"}' "$JP"; want "A timeline that does not exist cannot be asked for" 400 '"error":"line"'
+ask friend-wish '{"id":"dpat5","line":"community"}' "$JP"; want "Pat would like it on the Community timeline" 200 '"wishes":{"dpat5":{"line":"community"}}'
+get friend-list "$JA";                                  want "AJ is told the wish" 200 '"wish":{"line":"community"}'
+ask friend-wish '{"id":"dpat5","name":"  Portrait   Gallery "}' "$JP"; want "Pat suggests a new timeline instead, and the name is tidied" 200 '"wishes":{"dpat5":{"name":"Portrait Gallery"}}'
+get friend-list "$JA";                                  want "AJ is told the suggestion" 200 '"wish":{"name":"Portrait Gallery"}'
+KEY="$(echo "$RES" | grep -oE '"key":"w[a-f0-9]{20}","name":"Pat Pen","title":"Pat 5"' | cut -d'"' -f4)"
+get friend-list "$JL";                                  check "Another friend is told nothing of it" '! echo "$RES" | grep -q "Portrait"'
+get friend-list "$JX";                                  want "A visitor is told nothing at all" 401 '"error":"signed-out"'
+check "A wish shows nothing to anyone and makes no timeline" '! grep -q "Portrait" "$SHELF/index.json" && [ "$(LINES)" = "9" ] && ! grep -q dpat5 "$SHELF/index.json"'
+ask friend-yes "{\"key\":\"$KEY\",\"make\":\"Portraits\"}" "$JP"; want "A friend cannot make the timeline themselves" 401 '"error":"signed-out"'
+ask friend-yes "{\"key\":\"$KEY\",\"make\":\"Portraits\"}" "$JX"; want "A visitor cannot either" 401 '"error":"signed-out"'
+ask line-make '{"name":"Portrait Gallery"}' "$JP";      want "and a friend still cannot make one the plain way" 401 '"error":"signed-out"'
+ask friend-yes "{\"key\":\"$KEY\",\"make\":\"x\"}" "$JA"; want "A one-letter name is refused even from AJ" 400 '"error":"name"'
+check "and nothing was made or shown by that" '[ "$(LINES)" = "9" ] && ! grep -q dpat5 "$SHELF/index.json"'
+ask friend-yes "{\"key\":\"$KEY\",\"make\":\"Portraits\"}" "$JA"; want "AJ makes it, under the name as she corrected it" 200 '"name":"Portraits","by":"Pat Pen"'
+PL="$(LINEBY Portraits)"; PLID="${PL%%:*}"
+check "The new timeline says who suggested it, in the list any browser reads" '[ "${PL#*:}" = "Pat Pen" ] && [ "$(LINES)" = "10" ]'
+check "The drawing is on it, with the friend's sketchbook name" '[ "$(ONOF dpat5)" = "'"$PLID"':{\"timeline\":false,\"feed\":false}:Pat Pen" ]'
+get friend-list "$JP";                                  want "Pat is told which timeline it is on" 200 "\"dpat5\":\"$PLID\""
+get friend-list "$JA";                                  check "It no longer waits" '! echo "$RES" | grep -q "Pat 5"'
+pk friend-ask "$HERE/pat6.gz" "$JP"; ask friend-wish '{"id":"dpat6","name":"Landscapes"}' "$JP"
+get friend-list "$JA"; KEY="$(echo "$RES" | grep -oE '"key":"w[a-f0-9]{20}","name":"Pat Pen","title":"Pat 6"' | cut -d'"' -f4)"
+ask friend-yes "{\"key\":\"$KEY\",\"make\":\"Landscapes\"}" "$JA"; want "With ten timelines an eleventh cannot be made this way either" 409 '"error":"lines-full"'
+check "and nothing was made or shown by that" '[ "$(LINES)" = "10" ] && ! grep -q dpat6 "$SHELF/index.json" && ! grep -q Landscapes "$SHELF/index.json"'
+ask friend-yes "{\"key\":\"$KEY\",\"line\":\"$PLID\"}" "$JA"; want "AJ puts it on a timeline that exists instead" 200 '"id":"dpat6"'
+pk friend-ask "$HERE/pat7.gz" "$JP"; ask friend-wish '{"id":"dpat7","line":"community"}' "$JP"
+get friend-list "$JA"; KEY="$(echo "$RES" | grep -oE '"key":"w[a-f0-9]{20}","name":"Pat Pen","title":"Pat 7"' | cut -d'"' -f4)"
+ask line-drop '{"id":"'"$(LINEBY 'Line 10' | cut -d: -f1)"'"}' "$JA"
+ask friend-yes "{\"key\":\"$KEY\",\"make\":\"Sneaky\"}" "$JA"; want "No timeline is made where the friend suggested none" 400 '"error":"wish"'
+ask friend-wish '{"id":"dpat7"}' "$JP";                 want "Pat takes the wish off" 200 '"wishes":{}'
+ask friend-yes "{\"key\":\"$KEY\",\"make\":\"Sneaky\"}" "$JA"; want "and still none is made" 400 '"error":"wish"'
+ask friend-no "{\"key\":\"$KEY\"}" "$JA"
+ask line-name "{\"id\":\"$PLID\",\"name\":\"Faces\"}" "$JA"; want "AJ names the suggested timeline again" 200 '"name":"Faces","by":"Pat Pen"'
+check "and it still says who suggested it" '[ "$(LINEBY Faces)" = "'"$PLID"':Pat Pen" ]'
+ask line-name "{\"id\":\"$PLID\",\"name\":\"Faces\",\"by\":\"\"}" "$JP"; want "A friend cannot take the note off" 401 '"error":"signed-out"'
+L4="$(LINEBY 'Line 4' | cut -d: -f1)"
+ask line-name "{\"id\":\"$L4\",\"name\":\"Line 4\",\"by\":\"Pat Pen\"}" "$JA"; want "Nothing but a yes to a suggestion can put a name on a timeline" 200 '"ok":true'
+check "so that one has none" '[ "$(LINEBY "Line 4")" = "'"$L4"':" ]'
+ask line-name "{\"id\":\"$PLID\",\"name\":\"Faces\",\"by\":\"\"}" "$JA"; want "AJ takes the note off" 200 '"ok":true'
+check "and it is off, with the timeline and its drawings as they were" '[ "$(LINEBY Faces)" = "'"$PLID"':" ] && [ "$(ONOF dpat5)" = "'"$PLID"':{\"timeline\":false,\"feed\":false}:Pat Pen" ]'
+ask friend-take '{"id":"dpat5"}' "$JP"; ask friend-take '{"id":"dpat6"}' "$JP"
+want "Pat takes both down again" 200 '"shown":["dpat2"]'
+ask line-drop "{\"id\":\"$PLID\"}" "$JA";               want "Empty now, the timeline can be dropped like any AJ made" 200 '"ok":true'
+ask line-make '{"name":"Line 10"}' "$JA"
+
 echo "-- AJ sees the sketchbook login names, and can set a new password for one"
 get locker-names "$JX";                                 want "A visitor is told no names" 401 '"error":"signed-out"'
 get locker-names "$JP";                                 want "A friend is told no names" 401 '"error":"signed-out"'

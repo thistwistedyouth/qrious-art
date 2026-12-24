@@ -142,6 +142,22 @@
  * take any drawing down with post-take, as before. 20 drawings waiting per friend, 200 from all friends.
  * Waiting drawings are kept in the private folder, friend-wait/, each in KEY.php with the first line that shows
  * nothing; the key is made here from the sketchbook and the drawing's id.
+ * ADDED 24 Dec 2026, A FRIEND SUGGESTS A TIMELINE (the switch `suggest`; Clive: "they can also suggest a new
+ * timeline when they submit their pic and if [AJ] approves she can agree that it gets made or assign it to an
+ * existing timeline. If they suggest one they get a note at the top eg portrait Gallery suggested by.."):
+ *   POST ?a=friend-wish   a sketchbook: where it would like one of its own WAITING drawings shown: {id, line} for
+ *                         one of AJ's public timelines (never Main), or {id, name} for a NEW timeline by a name it
+ *                         suggests (2 to 30 characters, as for any timeline), or {id} to take the wish off.
+ *                         A wish and nothing more: it is kept on the waiting card, told to AJ's sign-in only
+ *                         (friend-list) and back to its own sketchbook, and shows nothing to anyone else.
+ *   POST ?a=friend-yes    may now carry make: NAME in place of line. Then a NEW public timeline is made in the
+ *                         same yes, by that name (the friend's suggestion as AJ corrected it), the drawing goes on
+ *                         it, and the timeline carries by: the friend's sketchbook name ("suggested by"). Only
+ *                         where that friend did suggest a timeline for this drawing; the 10 timelines stay 10.
+ *   POST ?a=line-name     may carry by: '' : AJ takes the "suggested by" off a timeline. Nothing puts one on but
+ *                         her yes above.
+ * The public list (shelf/index.json) names by on such a timeline, beside its id and name: a sketchbook's made-up
+ * name, the same one that already goes with that friend's public drawings.
  *
  *
  * AJ'S INVITE WORDS (15 Dec 2026, Clive: "Can aj have a screen so she can see which words have been given with a
@@ -991,10 +1007,27 @@ function lineOn(string $line): array
     return ['timeline' => $line === 'main', 'feed' => $line === 'main' || $line === 'community'];
 }
 
-function lineBox(array $lines): array
+// A public timeline a friend suggested carries that friend's sketchbook name, "suggested by" (24 Dec 2026, the
+// switch `suggest`). By timeline id; never Main or Community. Only AJ's yes to a suggestion writes one (friend-yes
+// with "make"), and AJ can take it off again (line-name with by: '').
+function lineBy(): array
 {
+    $j = json_decode(postRead('index.json'), true);
     $out = [];
-    foreach ($lines as $id => $name) $out[] = ['id' => (string) $id, 'name' => $name];
+    foreach (is_array($j) && isset($j['lines']) && is_array($j['lines']) ? $j['lines'] : [] as $l) {
+        if (!is_array($l)) continue;
+        $id = lineId($l['id'] ?? null);
+        $by = $l['by'] ?? null;
+        if ($id !== '' && $id !== 'main' && $id !== 'community' && is_string($by) && lockerName($by) === $by) $out[$id] = $by;
+    }
+    return $out;
+}
+
+function lineBox(array $lines, ?array $by = null): array
+{
+    $by = $by ?? lineBy();
+    $out = [];
+    foreach ($lines as $id => $name) $out[] = ['id' => (string) $id, 'name' => $name] + (isset($by[$id]) ? ['by' => $by[$id]] : []);
     return $out;
 }
 
@@ -1062,13 +1095,13 @@ function postJpeg(string $raw, int $side): bool
     return $ok;
 }
 
-function postSave(array $index, ?array $lines = null): void
+function postSave(array $index, ?array $lines = null, ?array $by = null): void
 {
     $dir = postDir();
     if (!is_dir($dir) && !@mkdir($dir, 0755, true)) out(500, ['error' => 'store']);
     $j = json_decode(postRead('index.json'), true);
     if (!is_array($j)) $j = [];
-    $j['lines'] = lineBox($lines ?? lineList());
+    $j['lines'] = lineBox($lines ?? lineList(), $by);
     $j['art'] = array_values($index);
     $body = json_encode($j, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
     if (!putFile($dir . '/index.json', $body, '.tmp')) out(500, ['error' => 'store']);
@@ -1168,13 +1201,26 @@ function friendRetire(string $key): void
     if (is_file($file) && !@rename($file, $dir . '/' . $key . '_' . time() . '.php')) out(500, ['error' => 'store']);
 }
 
+// Where a friend would like a waiting drawing shown (24 Dec 2026, the switch `suggest`): ['line' => one of AJ's
+// public timelines, never Main], or ['name' => a new timeline they suggest], or null. A wish and nothing more.
+function friendWish(array $c, array $lines): ?array
+{
+    $w = $c['wish'] ?? null;
+    if (!is_array($w)) return null;
+    if (isset($w['name'])) return is_string($w['name']) && lineName($w['name']) === $w['name'] ? ['name' => $w['name']] : null;
+    $ln = lineId($w['line'] ?? null);
+    return $ln !== '' && $ln !== 'main' && isset($lines[$ln]) ? ['line' => $ln] : null;
+}
+
 // What AJ sees waiting: the cards only, newest first. Never which folder a drawing came from.
 function friendWaitCards(array $index): array
 {
     $out = [];
+    $lines = lineList();
     foreach ($index as $key => $c) {
+        $w = friendWish($c, $lines);
         $out[] = ['key' => (string) $key, 'name' => $c['name'], 'title' => (string) ($c['title'] ?? ''), 'strokes' => (int) ($c['strokes'] ?? 0),
-            'bytes' => (int) ($c['bytes'] ?? 0), 'sent' => (int) ($c['sent'] ?? 0)];
+            'bytes' => (int) ($c['bytes'] ?? 0), 'sent' => (int) ($c['sent'] ?? 0)] + ($w === null ? [] : ['wish' => $w]);
     }
     usort($out, function ($a, $b) { return $b['sent'] <=> $a['sent']; });
     return $out;
@@ -1184,14 +1230,27 @@ function friendWaitCards(array $index): array
 function friendMine(string $book): array
 {
     $wait = [];
-    foreach (friendIndex() as $c) if ($c['book'] === $book) $wait[] = $c['id'];
+    $wishes = [];      // what they asked for, by drawing id (24 Dec 2026): only their own, only while it waits
+    $lines = lineList();
+    foreach (friendIndex() as $c) {
+        if ($c['book'] !== $book) continue;
+        $wait[] = $c['id'];
+        $w = friendWish($c, $lines);
+        if ($w !== null) $wishes[$c['id']] = $w;
+    }
     $shown = [];
+    $where = [];       // which public timeline each shown one is on, by drawing id
     $pidx = postIndex();
-    foreach (readData('friend-shown', []) as $id => $b) if ($b === $book && isset($pidx[(string) $id])) $shown[] = (string) $id;
+    foreach (readData('friend-shown', []) as $id => $b) {
+        if ($b !== $book || !isset($pidx[(string) $id])) continue;
+        $shown[] = (string) $id;
+        $where[(string) $id] = $pidx[(string) $id]['line'];
+    }
     $said = readData('friend-said', []);
     $no = is_array($said) && isset($said[$book]) && is_array($said[$book]) ? array_map('strval', array_keys($said[$book])) : [];
     return ['wait' => $wait, 'shown' => $shown, 'no' => array_values(array_diff($no, $wait, $shown)),
-        'max' => ['one' => POST_ONE, 'unpacked' => unpackMax(), 'wait' => FRIEND_WAIT]];
+        'wishes' => (object) $wishes, 'where' => (object) $where,
+        'max' => ['one' => POST_ONE, 'unpacked' => unpackMax(), 'wait' => FRIEND_WAIT, 'name' => LINE_NAME]];
 }
 
 // ---------------------------------------------------------------- the questions
@@ -1762,6 +1821,7 @@ switch ($a) {
         if (!signedIn()) out(401, ['error' => 'signed-out']);
         $lines = lineList();
         $index = postIndex();
+        $by = null;
         if ($a === 'line-make') {
             $name = lineName($in['name'] ?? null);
             if ($name === '') out(400, ['error' => 'name', 'max' => LINE_NAME]);
@@ -1774,13 +1834,15 @@ switch ($a) {
                 $name = lineName($in['name'] ?? null);
                 if ($name === '') out(400, ['error' => 'name', 'max' => LINE_NAME]);
                 $lines[$ln] = $name;
+                // by: '' takes a friend's "suggested by" off this timeline (24 Dec 2026). Nothing can put one on here.
+                if (($in['by'] ?? null) === '') { $by = lineBy(); unset($by[$ln]); }
             } else {
                 if ($ln === 'main' || $ln === 'community') out(400, ['error' => 'kept']);
                 foreach ($index as $p) if ($p['line'] === $ln) out(409, ['error' => 'used']);
                 unset($lines[$ln]);
             }
         }
-        postSave($index, $lines);
+        postSave($index, $lines, $by);
         out(200, ['ok' => true, 'post' => postBox(postIndex())]);
 
     case 'post-take':
@@ -1823,6 +1885,33 @@ switch ($a) {
         if (is_array($said) && isset($said[$book][$id])) { unset($said[$book][$id]); writeData('friend-said', $said); }
         out(200, ['ok' => true, 'mine' => friendMine($book)]);
 
+    // A friend says where they would like a waiting drawing shown (24 Dec 2026, the switch `suggest`): one of
+    // AJ's public timelines (never Main, which is her own work), or a NEW timeline by a name they suggest, 2 to
+    // 30 letters like any timeline's name. It is a wish and nothing more: only AJ's sign-in is told it, and only
+    // her yes shows a drawing or makes a timeline. The drawing is found from the sign-in, never from the
+    // question, and it must be one of theirs that is waiting. Neither named: the wish is taken off.
+    case 'friend-wish':
+        $book = lockerBook();
+        if ($book === '') out(401, ['error' => 'signed-out']);
+        $id = lockerId($in['id'] ?? null);
+        if ($id === '') out(400, ['error' => 'drawing']);
+        $index = friendIndex();
+        $key = friendKey($book, $id);
+        if (!isset($index[$key])) out(404, ['error' => 'gone']);
+        $wish = null;
+        if (isset($in['name'])) {
+            $name = lineName($in['name']);
+            if ($name === '') out(400, ['error' => 'name', 'max' => LINE_NAME]);
+            $wish = ['name' => $name];
+        } elseif (isset($in['line'])) {
+            $ln = lineId($in['line']);
+            if ($ln === '' || $ln === 'main' || !isset(lineList()[$ln])) out(400, ['error' => 'line']);
+            $wish = ['line' => $ln];
+        }
+        if ($wish === null) unset($index[$key]['wish']); else $index[$key]['wish'] = $wish;
+        friendSave($index);
+        out(200, ['ok' => true, 'mine' => friendMine($book)]);
+
     case 'friend-get':
         if (!signedIn()) out(401, ['error' => 'signed-out']);
         $key = friendKeyFrom($in['key'] ?? null);
@@ -1856,6 +1945,22 @@ switch ($a) {
         // Community timeline unless she names another. It always carries the friend's sketchbook name.
         $ln = isset($in['line']) ? lineId($in['line']) : 'community';
         if (!isset(lineList()[$ln])) out(400, ['error' => 'line']);
+        // A NEW timeline (24 Dec 2026, the switch `suggest`; Clive: "they can also suggest a new timeline when they
+        // submit their pic and if [AJ] approves she can agree that it gets made or assign it to an existing
+        // timeline"). Made here, inside AJ's yes, by the name she sends (the friend's, as she corrected it), and only
+        // where that friend did suggest one for this drawing. It carries the friend's sketchbook name, "suggested by".
+        $lines = null;
+        $lby = null;
+        if (isset($in['make'])) {
+            $lines = lineList();
+            if (!isset(friendWish($c, $lines)['name'])) out(400, ['error' => 'wish']);
+            $made = lineName($in['make']);
+            if ($made === '') out(400, ['error' => 'name', 'max' => LINE_NAME]);
+            if (count($lines) >= LINE_MAX) out(409, ['error' => 'lines-full', 'max' => LINE_MAX]);
+            do { $ln = 'l' . bin2hex(random_bytes(4)); } while (isset($lines[$ln]));
+            $lines[$ln] = $made;
+            $lby = lineBy() + [$ln => $c['name']];
+        }
         $name = 'shelf_' . $id . '.json';
         if (!putFile($dir . '/' . $name, $raw, '.tmp')) out(500, ['error' => 'store']);
         $line = ['file' => $name, 'title' => $card['title'], 'day' => gmdate('Y-m-d', (int) $c['sent'] ?: time()),
@@ -1864,7 +1969,7 @@ switch ($a) {
             + ['line' => $ln];
         if (isset($pidx[$id])) { postPicsGone($pidx[$id]); $pidx[$id] = $line; }
         else $pidx = [$id => $line] + $pidx;
-        postSave($pidx);
+        postSave($pidx, $lines, $lby);
         $shown[$id] = $c['book'];
         writeData('friend-shown', $shown);
         @unlink(privateDir() . '/friend-wait/' . $key . '.php');   // its copy is on the gallery now
