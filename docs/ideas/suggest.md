@@ -1,6 +1,6 @@
 # The invitation, layers moved by dragging, and a friend suggests a timeline
 
-BUILT ON THE SIDE LINE `claude/happy-gauss-afu0wc`, NOT LIVE (24 Dec 2026). Three saves, one for each leg, each behind a switch of its own. Clive: "Build all three". Live only on his "go live".
+ALL THREE LEGS ARE LIVE since 24 Dec 2026 (Clive: "Build all three", then "Go live"). Built on the side line `claude/happy-gauss-afu0wc`, three saves, one for each leg, each behind a switch of its own, then joined into `main`.
 
 Purpose: what Clive asked for on 24 Dec 2026, what was built for each of the three legs, and what was decided for him | Read when: before changing the invitation, the order of layers, or what a friend can ask AJ | Written: 24 Dec 2026
 
