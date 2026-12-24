@@ -542,6 +542,9 @@ body.rerunning #guides, body.rerunning #cursor { display: none; }
 /* AJ's invite words (switch invites): the new word, shown once, and the list. */
 .aj-hidden h3 { font-size: 15px; margin: 18px 0 8px; }
 .aj-newword { border: 2px dashed var(--accent); border-radius: 12px; padding: 10px 14px; margin: 10px 0; }
+.aj-cardlab { display: block; font-weight: 600; margin: 10px 0 4px; }
+.aj-card { text-align: left; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; line-height: 1.45; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg2); color: var(--ink); resize: vertical; }
+.lk-hello { border-left: 4px solid var(--accent); padding: 6px 12px; margin: 10px 0; }
 .aj-bigword { font-size: 24px; font-weight: 700; margin: 4px 0; user-select: all; overflow-wrap: anywhere; }
 .aj-list li.aj-cancelled { opacity: .6; }
 @media (prefers-reduced-motion: reduce) { .sw-track, .sw-track::after { transition: none; } }

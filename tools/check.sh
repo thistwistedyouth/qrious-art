@@ -279,6 +279,18 @@ found="$(grep -lE 'invite-(list|make|cancel)|makeInvite|cancelInvite|locker\.inv
   && ok "Only AJ's sign-in page asks about invite words, keeps no word on the device, and sits behind the switch invites." \
   || say "Invite words are asked about from: $found (or js/signin.js keeps something on the device, or the switch invites is missing). Only AJ's sign-in page may."
 
+# The invitation (24 Dec 2026, Clive: "could we have the invite link copy the sign up address secret words and an
+# invitation of what they are joining"; switch invitecard). It is words made on AJ's page from the one answer that
+# tells a word, kept nowhere, and the server is not asked anything new. Its link ends #join= and the word: the part
+# after # never reaches a server, only the sign-up page reads it, once, and takes it out of the address bar.
+found="$(grep -lE '#join|location\.hash' public/*.html public/js/*.js 2>/dev/null | grep -v -e '^public/js/signin\.js$' -e '^public/js/locker\.js$' | tr '\n' ' ')"
+[ -z "$found" ] && [ "$(grep -c 'invitation(r\.word)' public/js/signin.js)" = "1" ] && [ "$(grep -c 'location\.hash' public/js/locker.js)" = "1" ] \
+  && ! grep -q 'location\.hash' public/js/signin.js && ! grep -qE 'localStorage|sessionStorage|indexedDB' public/js/locker.js \
+  && grep -A6 'exec(location.hash)' public/js/locker.js | grep -q 'history.replaceState(null, "", location.pathname + location.search)' \
+  && grep -q 'QA.isOn("invitecard") && /^#join' public/js/locker.js && grep -q '^    invitecard: true' public/js/core.js \
+  && ok "The invitation is made on AJ's page only, from the one answer that tells a word; its link's word is read once by the sign-up page, taken out of the address bar and kept nowhere (switch invitecard)." \
+  || say "The invitation changed: $found only public/js/signin.js may make it (once, from the answer that tells the word) and only public/js/locker.js may read #join, once, clearing the address bar, behind the switch invitecard, keeping nothing."
+
 # The server writes these itself. In the project they would overwrite AJ's hidden pieces, or worse, her password.
 found="$(find public/api \( -name 'hidden.json' -o -path 'public/api/private*' -o -name 'invite*.php' -o -name 'locker*.php' -o -name 'locker-book*' -o -path 'public/api/friend-*' -o -name 'password.php' -o -name 'signins.php' \) 2>/dev/null | tr '\n' ' ')"
 [ -z "$found" ] && ok "The server's own sign-in files are not in the project." || say "These belong to the server only and must not be in the project: $found"

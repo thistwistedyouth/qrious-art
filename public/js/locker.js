@@ -273,6 +273,30 @@
     });
   });
 
+  // ---------- an invitation's link (24 Dec 2026, the switch `invitecard`) ----------
+  // AJ's page makes an invitation to paste into a message; its link is this page with #join=word-word-word-42 on
+  // the end. The part after # is never sent to the server. It is read once, here, and taken out of the address
+  // bar at once, so the word is not left in a bookmark or a shared address. Then the sign-up form opens with the
+  // word typed in. Nothing else changes: the word is still checked by the server, once, like one typed by hand.
+  var came = null;
+  (function () {
+    var m = QA.isOn("invitecard") && /^#join(?:=([A-Za-z0-9-]{1,80}))?$/.exec(location.hash);
+    if (!m) return;
+    came = (m[1] || "").replace(/-/g, " ").trim();
+    try { history.replaceState(null, "", location.pathname + location.search); } catch (e) {}
+  })();
+  function invited(s, name) {
+    var word = came;
+    came = null;
+    if (name) { QA.toast("This device is already signed in as " + name + ". To use the invitation, sign out first, then open its link again."); return false; }
+    if (!s.open) { say("inMsg", "That invitation can't be used just now: no invite word is open. Ask AJ for a new one."); return false; }
+    $("joinInvite").value = word;
+    $("joinHello").hidden = false;
+    say("joinMsg", ""); show("paneJoin");
+    if (word) setTimeout(function () { $("joinName").focus(); }, 60);
+    return true;
+  }
+
   // ---------- where to start ----------
   function start() {
     show("paneWait");
@@ -280,6 +304,7 @@
       var s = r[0], aj = !!(r[1] && r[1].ok && r[1].signedIn);
       if (!s.ok) { show("paneOff"); return; }
       offer(s.open);
+      if (came !== null && invited(s, aj ? "AJ" : s.signedIn ? s.name : "")) return;
       if (aj) { done("AJ", false, true); return; }
       if (s.signedIn) { done(s.name, false, false, s.reset); return; }
       show("paneIn");

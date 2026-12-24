@@ -364,7 +364,35 @@
       say("inviteState", r.status === 401 ? "Sign in again to see your invite words." : "The invite words aren't answering just now.");
     });
   }
-  function hideWord() { $("wordShow").textContent = $("wordFor").textContent = ""; $("wordNew").hidden = true; }
+  function hideWord() { $("wordShow").textContent = $("wordFor").textContent = ""; $("wordCardText").value = ""; $("wordNew").hidden = true; }
+  // The invitation (24 Dec 2026, the switch `invitecard`; Clive: "could we have the invite link copy the sign up
+  // address secret words and an invitation of what they are joining"). Words to paste into a private message: what
+  // QriousArt is, what the friend gets, the address and the word. The address ends #join= and the word with dashes
+  // for its spaces: the part after # is never sent to any server, and the sign-up page (js/locker.js) types the
+  // word in from it and takes it out of the address bar. It is made here, from the one answer that tells the
+  // word, and like the word it is kept nowhere: "Done, hide it" clears it.
+  var CARD = QA.isOn("invitecard");
+  function invitation(word) {
+    var where = location.origin + "/locker.html#join=" + word.replace(/ /g, "-");
+    var can = QA.isOn("lines") ? "the Community timeline or another of her timelines" : "the main gallery";
+    return ["AJ has invited you to QriousArt, her drawing studio, where every drawing can draw itself again.",
+      "",
+      "You get your own sketchbook and your own timeline, which only you can see. When a drawing is finished you can ask AJ to show it to everyone on " + can
+        + (QA.isOn("suggest") && QA.isOn("lines") ? ", and you can suggest a new timeline for it" : "") + ". AJ decides.",
+      "",
+      "To join, open this link:",
+      where,
+      "",
+      "Your invite word is: " + word,
+      "It works once and it is for you only, so please don't pass it on. Make up a sketchbook name (not your real name) and choose a password. You need to be 13 or over. No email, nothing to pay."
+    ].join("\n");
+  }
+  $("wordCard").addEventListener("click", function () {
+    var box = $("wordCardText");
+    function pick() { box.focus(); box.select(); QA.toast("It's selected. Copy it from your device's menu."); }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(box.value).then(function () { QA.toast("Copied. Paste it into a message to your friend only."); }, pick);
+    else pick();
+  });
   $("wordForm").addEventListener("submit", function (ev) {
     ev.preventDefault();
     var note = $("wordNote").value.replace(/\s+/g, " ").trim(), form = this;
@@ -382,6 +410,8 @@
       say("wordMsg", ""); $("wordNote").value = "";
       $("wordFor").textContent = "Your new invite word (" + note + "):";
       $("wordShow").textContent = r.word; $("wordNew").hidden = false;
+      if (CARD) $("wordCardText").value = invitation(r.word);
+      else $("wordCopy").textContent = "Copy";
       paintWords(r.invites); cheer();
     });
   });

@@ -125,7 +125,12 @@
           <div class="aj-newword" id="wordNew" hidden>
             <p class="soft" id="wordFor"></p>
             <p class="aj-bigword" id="wordShow"></p>
-            <p class="aj-acts lk-left"><button class="btn primary small" id="wordCopy" type="button">Copy</button> <button class="btn small" id="wordDone" type="button">Done, hide it</button></p>
+            <p class="aj-acts lk-left"><button class="btn primary small" id="wordCard" type="button" data-switch="invitecard">Copy the invitation</button> <button class="btn small" id="wordCopy" type="button">Copy the word only</button> <button class="btn small" id="wordDone" type="button">Done, hide it</button></p>
+            <div data-switch="invitecard">
+              <label class="aj-cardlab" for="wordCardText">The invitation, ready to paste into a message to your friend</label>
+              <textarea class="aj-card" id="wordCardText" rows="12" readonly spellcheck="false"></textarea>
+              <p class="soft aj-hint">The link in it opens the sign-up page with the word already typed. Send it to your friend only, in a private message.</p>
+            </div>
             <p class="soft aj-hint">This is the only time this word is shown. Copy it or write it down now. If it gets lost, cancel it and make a new one.</p>
           </div>
           <h3>Your invite words</h3>
