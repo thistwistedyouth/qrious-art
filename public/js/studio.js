@@ -1548,6 +1548,25 @@
   // `grad` (Fade, Whole page). The area lights up first: nothing is laid until she chooses.
   var AREA = QA.isOn("area") && !!QA.area, FILL = AREA && QA.isOn("fill"), KEEPIN = AREA && QA.isOn("keepin"), GRAD = AREA && QA.isOn("grad");
   var AR = { on: false, pick: "tap", id: 0, whole: false, bare: false, out: false, keep: false, fade: false, dots: null, pic: null, picOf: "", pad: 0, note: "" };
+  // A fade between two colours she chooses (24 Dec 2026, the switch `fade2`; Clive: AJ "would quite like a two
+  // colour fade"). The drawing's format had it from the first day of fades (a "fill" with g and c2); what was
+  // missing was a plain way to choose the two. From is the brush's own colour. To is kept here: "" means nothing
+  // (the colour fades away). chip: which of the two the next colour she taps goes to.
+  var FADE2 = QA.isOn("fade2") && QA.isOn("grad");
+  AR.to = ""; AR.chip = "from";
+  function fadeChips() {
+    if (!FADE2) return;
+    var rub = S.tool === "eraser", to = AR.to;
+    $("fadeToSet").hidden = true;
+    $("fadeTwo").hidden = rub;
+    $("fadeFrom").setAttribute("aria-pressed", AR.chip === "from" ? "true" : "false");
+    $("fadeInto").setAttribute("aria-pressed", AR.chip === "to" ? "true" : "false");
+    $("fadeFromDot").style.background = S.color;
+    $("fadeIntoDot").style.background = to || "";
+    $("fadeIntoDot").classList.toggle("none", !to);
+    $("fadeNone").disabled = !to;
+    $("fadeSwap").disabled = !to;
+  }
   function vis(id, on) { var el = $(id), sw = el.getAttribute("data-switch"); el.hidden = !on || (!!sw && !QA.isOn(sw)); }
   // What the sheet over the stage shows for the area: tinted while it is being chosen, only its edge while it
   // is painted in. extra(g): something more to draw over it (the loop or the fade being dragged).
@@ -1580,6 +1599,7 @@
     if (!AR.on) return;
     ["areaTap", "areaLoop", "areaAll", "areaGapSet", "areaOneSet", "areaFill", "areaFade", "areaKeep"].forEach(function (id) { vis(id, !AR.keep); });
     vis("fadeSet", AR.fade && !AR.keep);
+    fadeChips();
     $("areaTap").setAttribute("aria-pressed", AR.pick === "tap" && !AR.whole ? "true" : "false");
     $("areaLoop").setAttribute("aria-pressed", AR.pick === "loop" && !AR.whole ? "true" : "false");
     $("areaAll").setAttribute("aria-pressed", AR.whole ? "true" : "false");
@@ -1589,6 +1609,9 @@
     $("areaKeep").disabled = $("areaOut").disabled = !AR.id;
     $("areaCancel").textContent = AR.keep ? "Done" : "Close";
     if (AR.keep) cap = "Painting " + (AR.out ? "outside" : "inside") + " the area: every brush, and the rubber, stays " + (AR.out ? "out of" : "inside") + " it. Done when you have finished.";
+    else if (AR.fade && FADE2 && S.tool !== "eraser") cap = AR.chip === "to" ? "Fade: now tap the colour it should end with. Then press on the paper where From should be, and drag to where To should be."
+      : AR.to ? "Fade from one colour to the other: press where From should be, and drag to where To should be. To change a colour, tap From or To, then a colour."
+      : "Fade: press where the colour should be strongest, and drag to where it fades away. For two colours, tap To, then a colour.";
     else if (AR.fade) cap = "Fade: press where the colour should be strongest, and drag to where it fades away.";
     else if (AR.note) cap = AR.note;
     else if (has) cap = "Area chosen. Nothing is laid yet: choose Fill, Fade or Paint inside, or choose another.";
@@ -1665,8 +1688,8 @@
     if (AR.out && AR.id) op.ao = 1;
     // Where she tapped was bare, so the colour goes UNDER what the layer has: it meets her lines without covering them.
     if (AR.bare && !op.ao && !op.in && op.tool !== "eraser" && T.blend === "source-over") op.un = 1;
-    if (g) { op.g = g; if ($("fadeTo").checked && S.prev && op.tool !== "eraser") op.c2 = S.prev; }
-    if (op.tool !== "eraser") usedColour(op.color);
+    if (g) { op.g = g; if ((FADE2 ? AR.to : $("fadeTo").checked && S.prev) && op.tool !== "eraser") op.c2 = FADE2 ? AR.to : S.prev; }
+    if (op.tool !== "eraser") { usedColour(op.color); if (op.c2) usedColour(op.c2); }
     record(op);
     areaDrop();
     AR.note = (op.tool === "eraser" ? "Rubbed out." : g ? "Faded." : "Filled.") + " Undo takes it back. Choose another area, or Close.";
@@ -1699,7 +1722,7 @@
       if ($("fadeKind").value === "2") { g.arc(sx(d.x0), sy(d.y0), r, 0, 6.2832); g.stroke(); g.beginPath(); }
       g.moveTo(sx(d.x0), sy(d.y0)); g.lineTo(sx(d.x1), sy(d.y1)); g.stroke();
       g.beginPath(); g.fillStyle = S.color; g.arc(sx(d.x0), sy(d.y0), 7, 0, 6.2832); g.fill(); g.stroke();
-      g.beginPath(); g.fillStyle = "#ffffff"; g.arc(sx(d.x1), sy(d.y1), 5, 0, 6.2832); g.fill(); g.stroke();
+      g.beginPath(); g.fillStyle = FADE2 && AR.to && S.tool !== "eraser" ? AR.to : "#ffffff"; g.arc(sx(d.x1), sy(d.y1), FADE2 && AR.to ? 7 : 5, 0, 6.2832); g.fill(); g.stroke();
     });
   }
   function areaUp(d) {
@@ -1722,7 +1745,18 @@
     $("areaLoop").addEventListener("click", function () { AR.pick = "loop"; areaDrop(); areaBar(); areaShow(); });
     $("areaAll").addEventListener("click", function () { areaDrop(); AR.whole = true; AR.note = "The whole page is chosen. Fill covers the layer; Fade fades across it."; areaBar(); areaShow(); });
     $("areaFill").addEventListener("click", function () { areaFill(null); });
-    $("areaFade").addEventListener("click", function () { AR.fade = !AR.fade; areaBar(); });
+    $("areaFade").addEventListener("click", function () { AR.fade = !AR.fade; AR.chip = "from"; areaBar(); });
+    if (FADE2) {
+      $("fadeFrom").addEventListener("click", function () { AR.chip = "from"; areaBar(); });
+      $("fadeInto").addEventListener("click", function () { AR.chip = "to"; areaBar(); });
+      $("fadeNone").addEventListener("click", function () { AR.to = ""; AR.chip = "from"; areaBar(); });
+      $("fadeSwap").addEventListener("click", function () {
+        if (!AR.to) return;
+        var was = S.color;
+        brushColour(AR.to); AR.to = was;
+        areaBar();
+      });
+    }
     $("areaKeep").addEventListener("click", function () { if (!AR.id) return; AR.keep = true; AR.fade = false; AR.note = ""; areaBar(); areaShow(); });
     $("areaOut").addEventListener("click", function () { AR.out = !AR.out; areaBar(); });
   }
@@ -2169,6 +2203,7 @@
   var lastPaint = "pencil";
   function setTool(tool) {
     S.tool = tool;
+    if (FADE2 && AR.on) setTimeout(areaBar, 0);      // the rubber has no colours: From and To go while it is held
     if (!QA.TOOLS[tool].direct) lastPaint = tool;
     Array.prototype.forEach.call(document.querySelectorAll(".tool[data-tool]"), function (b) {
       b.setAttribute("aria-pressed", b.getAttribute("data-tool") === tool ? "true" : "false");
@@ -2370,7 +2405,13 @@
   Array.prototype.forEach.call(document.querySelectorAll(".tool[data-tool]"), function (b) {
     b.addEventListener("click", function () { setTool(b.getAttribute("data-tool")); });
   });
+  // While a fade's To is being chosen, the colour she taps goes to it and the brush keeps its own (switch fade2).
   function setColour(c) {
+    if (FADE2 && AR.on && AR.fade && !AR.keep && AR.chip === "to" && S.tool !== "eraser") { AR.to = c; areaBar(); return; }
+    brushColour(c);
+    if (FADE2 && AR.on) fadeChips();
+  }
+  function brushColour(c) {
     if (c !== S.color) S.prev = S.color;      // "Into my last colour", for a fade
     S.color = c; $("customColour").value = c;
     Array.prototype.forEach.call(document.querySelectorAll(".swatch"), function (b) {

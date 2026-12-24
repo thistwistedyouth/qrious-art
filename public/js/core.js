@@ -69,6 +69,7 @@
     fill: true,     // Fill an area, and the Filled tick on Box, Oval, Triangle, Star and Heart: the step "fill"
     keepin: true,   // Draw round it, Paint inside and Outside instead: strokes kept to an area ("ar")
     grad: true,     // Fade (a fill that fades, straight or round) and Whole page
+    fade2: true,    // a fade between two colours she chooses: From and To on the Area bar, To nothing, Swap (24 Dec 2026)
     neatmore: true, // Draw: Star, Heart, Arrow, Curved line, and From the middle
     holdline: true, // a line held still at its end becomes a straight line
     shades: true,   // under the colours: two lighter and two darker shades of the colour chosen

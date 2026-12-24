@@ -606,6 +606,14 @@ grep -q '^    neat: true,' public/js/core.js && grep -q '^    persp: true,' publ
   && ok "The studio draws neat lines and shapes (switch neat) as ordinary strokes, laid only on the lift, and Warp has Perspective (switch persp), which writes the same warp step; the engine never reads a stroke's sh." \
   || say "Neat lines and shapes or Perspective have changed (public/js/studio.js: neatTo, neatPts, neatEnd, perspFill; public/studio.html: neat, neatEven, posePersp; the switches neat and persp). A neat shape must stay an ordinary stroke, and the engine must not read sh."
 
+# A fade between two colours (24 Dec 2026, Clive: AJ "would quite like a two colour fade"; switch fade2). Nothing
+# new in the drawing: the same "fill" with g and c2 that fades always had. Only the way the two are chosen is new,
+# and with the switch off the old tick box is back.
+grep -q '^    fade2: true,' public/js/core.js && grep -q 'var FADE2 = QA.isOn("fade2") && QA.isOn("grad");' public/js/studio.js \
+  && grep -qF 'id="fadeTwo" data-switch="fade2"' public/studio.html && grep -qF 'op.c2 = FADE2 ? AR.to : S.prev;' public/js/studio.js \
+  && [ "$(grep -c 'c2' public/js/engine.js)" = "3" ] && grep -qF '!rub && HEX.test(op.c2 || "") ? op.c2 :' public/js/engine.js && [ -f tools/tests/fade2.js ] \
+  && ok "A fade between two colours (switch fade2) is the fill with g and c2 the format always had: only the choosing is new." \
+  || say "The two-colour fade changed (public/js/studio.js: FADE2, fadeChips, areaFill; public/studio.html: fadeTwo; the switch fade2), or the engine's c2 did. Run node tools/tests/fade2.js and node tools/tests/same.js."
 # Areas: fill, fade, painting only inside (21 Dec 2026, docs/ideas/areas.md; the switches area, fill, keepin, grad;
 # Clive: "an option to fill or draw only inside a freehand drawn shape", then "Build all 4"). An area is found
 # ONCE, on the device the drawing is made on (public/js/area.js, which only the studio asks for and which sends

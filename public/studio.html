@@ -101,7 +101,13 @@
             <option value="2">Round</option>
           </select>
         </label>
-        <label for="fadeTo"><input id="fadeTo" type="checkbox"> Into my last colour</label>
+        <label for="fadeTo" id="fadeToSet"><input id="fadeTo" type="checkbox"> Into my last colour</label>
+        <span class="fade-two" id="fadeTwo" data-switch="fade2">
+          <button class="fade-chip" id="fadeFrom" type="button" aria-pressed="true" aria-label="From: the colour the fade starts with. Tap, then choose a colour">From <span class="fade-dot" id="fadeFromDot"></span></button>
+          <button class="fade-chip" id="fadeInto" type="button" aria-pressed="false" aria-label="To: the colour the fade ends with. Tap, then choose a colour">To <span class="fade-dot" id="fadeIntoDot"></span></button>
+          <button class="btn small" id="fadeNone" type="button">To nothing</button>
+          <button class="btn small" id="fadeSwap" type="button">Swap</button>
+        </span>
       </span>
       <button class="btn small" id="areaKeep" type="button" data-switch="keepin" disabled>Paint inside</button>
       <button class="btn small pose-mode" id="areaOut" type="button" data-switch="keepin" aria-pressed="false" disabled>Outside instead</button>

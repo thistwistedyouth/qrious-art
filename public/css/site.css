@@ -423,6 +423,13 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 .along-cap { flex: 1 1 260px; min-width: 0; }
 .along-acts { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
 .along-acts label { display: inline-flex; align-items: center; gap: 6px; }
+/* A fade between two colours (switch fade2): From and To, each a button with a dot of its colour. */
+.fade-two { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fade-two[hidden] { display: none; }
+.fade-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 4px 10px; border-radius: 999px; border: 2px solid var(--line); background: var(--bg2); color: var(--ink); font: inherit; font-size: 0.9rem; cursor: pointer; }
+.fade-chip[aria-pressed="true"] { border-color: var(--accent); }
+.fade-dot { width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(128,128,128,0.7); }
+.fade-dot.none { background: repeating-conic-gradient(#bbb 0% 25%, #fff 0% 50%) 50% / 10px 10px; }
 #ghost { pointer-events: none; opacity: var(--ghost-o, .6); }
 #ghost.showing { opacity: 1; }
 /* infinite zoom: the levels strip in the studio */
