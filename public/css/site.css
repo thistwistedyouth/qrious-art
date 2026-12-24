@@ -417,6 +417,15 @@ dd { margin: 2px 0 0; overflow-wrap: anywhere; max-width: 70ch; }
 /* ---------- step cards and drawing along ---------- */
 .step-grid { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); padding-bottom: 8px; }
 .step-card .cap { margin: 0; }
+/* Choosing the steps herself (switch choosesteps): the drawing, a slider, and Make a step here. */
+.chooser { margin: 0 0 18px; padding: 14px 16px 16px; border: 2px solid var(--accent); border-radius: 14px; background: var(--panel); }
+.chooser[hidden] { display: none; }
+.chooser h2 { margin: 0 0 4px; font-size: 1.15rem; }
+.chooser-stage { margin: 10px auto; max-width: 720px; background: var(--stage); border-radius: 10px; overflow: hidden; }
+.chooser-stage canvas { display: block; width: 100%; height: auto; max-height: 56vh; object-fit: contain; }
+.chooser-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chooser-bar .scrub { flex: 1 1 220px; min-width: 140px; min-height: 36px; }
+.chooser-say { margin: 10px 0; font-weight: 600; }
 .step-card textarea { min-height: 5.5em; }
 .step-card label { font-weight: 600; }
 .along { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 12px; }

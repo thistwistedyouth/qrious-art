@@ -606,6 +606,17 @@ grep -q '^    neat: true,' public/js/core.js && grep -q '^    persp: true,' publ
   && ok "The studio draws neat lines and shapes (switch neat) as ordinary strokes, laid only on the lift, and Warp has Perspective (switch persp), which writes the same warp step; the engine never reads a stroke's sh." \
   || say "Neat lines and shapes or Perspective have changed (public/js/studio.js: neatTo, neatPts, neatEnd, perspFill; public/studio.html: neat, neatEven, posePersp; the switches neat and persp). A neat shape must stay an ordinary stroke, and the engine must not read sh."
 
+# Choosing the steps herself (24 Dec 2026, Clive: "have this automatic breakdown but also have a button that says
+# select steps ... slide through the replay and click generate step at each point"; switch choosesteps). The site's
+# own cuts are as they were, 24 steps is still the most, a step is still {at, cap} inside the drawing, and the page
+# sends nothing anywhere.
+grep -q '^    choosesteps: true,' public/js/core.js && grep -q 'var CHOOSE = QA.isOn("choosesteps");' public/js/steps-desk.js \
+  && grep -qF 'id="chooseBtn" type="button" data-switch="choosesteps"' public/steps.html && grep -q '^  ST.marks = function (doc) {' public/js/steps.js \
+  && grep -q '^  ST.MAX = 24; ' public/js/steps.js && grep -q '^  var AUTO_MAX = 12; ' public/js/steps.js \
+  && grep -qF 'var changed = S[i].tool !== S[i - 1].tool, paused = S[i].gap >= PAUSE;' public/js/steps.js \
+  && ! grep -qE 'fetch\(|XMLHttpRequest|sendBeacon|QA\.aj\b' public/js/steps-desk.js && [ -f tools/tests/choose.js ] \
+  && ok "Choosing the steps herself (switch choosesteps): the site's own cuts and the 24 steps are as they were, and the step card maker sends nothing." \
+  || say "The step card maker changed (public/js/steps-desk.js: CHOOSE, the chooser; public/js/steps.js: ST.marks, ST.MAX, ST.auto; public/steps.html; the switch choosesteps). Run node tools/tests/choose.js."
 # A fade between two colours (24 Dec 2026, Clive: AJ "would quite like a two colour fade"; switch fade2). Nothing
 # new in the drawing: the same "fill" with g and c2 that fades always had. Only the way the two are chosen is new,
 # and with the switch off the old tick box is back.

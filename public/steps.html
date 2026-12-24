@@ -34,8 +34,29 @@
     <div class="choose-row" id="sActs" style="margin-top:14px" hidden>
       <a class="btn primary" id="seeBtn" href="lesson.html">See it as a lesson</a>
       <button class="btn" id="fileBtn" type="button">Download the drawing file</button>
+      <button class="btn" id="chooseBtn" type="button" data-switch="choosesteps" aria-expanded="false">Choose the steps myself</button>
       <button class="btn" id="againBtn" type="button">Let the site cut it again</button>
       <span class="soft small" id="sState" role="status" style="align-self:center"></span>
+    </div>
+  </section>
+
+  <section class="chooser" id="chooser" aria-label="Choose the steps yourself" hidden>
+    <h2>Choose the steps yourself</h2>
+    <p class="soft small">Slide through the drawing. Wherever a step should end, press Make a step here. Its card appears below, ready for your words.</p>
+    <div class="chooser-stage"><canvas id="chView" width="8" height="6"></canvas></div>
+    <div class="chooser-bar">
+      <button class="btn small" id="chPlay" type="button">Play</button>
+      <button class="btn small" id="chBack" type="button" aria-label="One stroke back">◀ A stroke back</button>
+      <input class="scrub" id="chScrub" type="range" min="0" max="1000" value="0" aria-label="Where you are in the drawing">
+      <button class="btn small" id="chOn" type="button" aria-label="One stroke on">A stroke on ▶</button>
+    </div>
+    <p class="chooser-say" id="chSay" role="status"></p>
+    <div class="choose-row">
+      <button class="btn primary" id="chMake" type="button">Make a step here</button>
+      <button class="btn" id="chUndo" type="button" disabled>Take the last step back</button>
+      <button class="btn" id="chClear" type="button">Clear all the steps</button>
+      <button class="btn" id="chOld" type="button" hidden>Put my old steps back</button>
+      <button class="btn" id="chDone" type="button">Close</button>
     </div>
   </section>
 

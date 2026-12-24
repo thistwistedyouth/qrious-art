@@ -31,6 +31,21 @@
     return out;
   };
 
+  // Every mark in the log: a stroke, a fill, or a layer's picture moved or bent (24 Dec 2026, the switch
+  // `choosesteps`). The step card maker lets a step end before any of these, so a drawing made of fills can be
+  // cut too. The same shape as ST.strokes, which the site's own cuts still use.
+  ST.marks = function (doc) {
+    var out = [], prevEnd = 0, log = (doc && doc.log) || [];
+    for (var i = 0; i < log.length; i++) {
+      var op = log[i], t = Number(op && op.t) || 0;
+      if (isStroke(op) || (op && (op.k === "fill" || op.k === "shape"))) {
+        out.push({ i: i, gap: out.length ? Math.max(0, t - prevEnd) : 0, tool: op.tool });
+        prevEnd = t + (isStroke(op) ? strokeTime(op) : 0);
+      } else prevEnd = Math.max(prevEnd, t);
+    }
+    return out;
+  };
+
   // A tidy list from whatever the drawing carries: in order, inside the log, the first at 0.
   ST.clean = function (doc) {
     var raw = doc && doc.steps, log = (doc && doc.log) || [], out = [], last = -1;

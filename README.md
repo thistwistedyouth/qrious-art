@@ -81,7 +81,7 @@ A lesson is a studio drawing with step cards inside it. Nothing else is needed.
 
 1. Draw the picture in the studio, the way she wants it taught. Pause between the parts: the site cuts a new step wherever the pencil rests for five seconds or the tool changes.
 2. On the front page, in **My sketchbook**, press **Step cards** on that drawing.
-3. Tidy the steps: **Join with the step before**, **Cut in two**, **End a stroke sooner** or **later**. Write a few words for each step.
+3. Tidy the steps: **Join with the step before**, **Cut in two**, **End a stroke sooner** or **later**. Write a few words for each step. Or press **Choose the steps myself**: slide through the drawing and press **Make a step here** wherever a step should end.
 4. Press **See it as a lesson**, then **Draw along**, to try it the way a learner will.
 5. Back on the step cards page, press **Download the drawing file**, and put that file in `public/art` on GitHub, exactly like any drawing.
 
