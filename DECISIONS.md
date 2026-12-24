@@ -319,6 +319,6 @@ The questions are `docs/artist-questions.html`. What she chose:
 
 ## 24 Dec 2026: a fade between two colours, and choosing the steps herself
 - Clive: "[AJ] would quite like a two colour fade ... Also we noticed that when creating the steps it breaks down when a tool is changed but this can mean that huge amounts of work are done and the changes between the steps are very small so someone might have 600 drawing strokes and others will have like four what I would propose is that we have this automatic breakdown but also have a button that says select steps. This would clear all of the current steps and allow [AJ] to slide through the replay and click generate step at each point that she wants to make a step card."
-- The session set out two legs and five choices. Clive: "Please". Built on the side line, not live.
+- The session set out two legs and five choices. Clive: "Please". Built on the side line, then "Go live" (24 Dec 2026): both were joined into `main` and went onto qriousart.com.
 - Decided in the session, for Clive to overrule: a step always ends on a whole stroke; the most steps stays 24; the cards cleared can be put back until she leaves the page; a step may end before a fill or a moved layer; steps AJ made or wrote on are not cleared by opening the chooser, only by Clear; To is remembered from one fade to the next.
 - Not decided, so not built: making the site's own cut fairer. Clive was asked yes or no and did not say.
