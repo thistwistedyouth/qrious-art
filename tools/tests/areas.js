@@ -1,5 +1,5 @@
 // Areas in the real studio, by pretend mouse: Tap inside lines, Fill, Fade, Paint inside, Outside instead, Draw
-// round it, Whole page, filled shapes, the extra shapes, hold still to straighten, the shades and used colours.
+// round it, Whole page, filled shapes, the extra shapes, a line by hand staying as drawn, the shades and used colours.
 // Needs the site running on this computer (php -S 127.0.0.1:8791 -t public) and Playwright:  node tools/tests/areas.js
 const { chromium } = require('playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:8791';
@@ -48,6 +48,15 @@ async function path(pg, pts) {
   let p = await at(pg, pts[0][0], pts[0][1]);
   await pg.mouse.move(p[0], p[1]); await pg.mouse.down();
   for (let i = 1; i < pts.length; i++) { p = await at(pg, pts[i][0], pts[i][1]); await pg.mouse.move(p[0], p[1], { steps: 6 }); }
+  await pg.mouse.up();
+}
+// A wavy line by hand. Its end is either held still for 0.9 s, or drawn very slowly: a dot every 0.2 s for 3 s.
+async function wavy(pg, down, slow) {
+  const a0 = await at(pg, 100, 1120 + down), a1 = await at(pg, 500, 1150 + down);
+  await pg.mouse.move(a0[0], a0[1]); await pg.mouse.down();
+  for (let i = 1; i <= 10; i++) await pg.mouse.move(a0[0] + (a1[0] - a0[0]) * i / 10, a0[1] + (a1[1] - a0[1]) * i / 10 + (i % 2 ? 8 : -8));
+  if (slow) for (let i = 1; i <= 15; i++) { await pg.mouse.move(a1[0] + i, a1[1] + (i % 2 ? 1 : -1)); await pg.waitForTimeout(200); }
+  else await pg.waitForTimeout(900);
   await pg.mouse.up();
 }
 async function tap(pg, x, y) { const p = await at(pg, x, y); await pg.mouse.move(p[0], p[1]); await pg.mouse.down(); await pg.mouse.up(); await pg.waitForTimeout(150); }
@@ -167,18 +176,18 @@ const cap = (pg) => pg.locator('#areaCap').textContent();
   ok('From the middle: the press is the middle of the box', Math.abs((op.sh[1] + op.sh[3]) / 2 - 13000) <= 2 && Math.abs((op.sh[2] + op.sh[4]) / 2 - 8000) <= 2, JSON.stringify(op.sh));
   await pg.uncheck('#neatMid'); await pg.selectOption('#neat', '');
 
-  // ---- hold still to straighten
+  // ---- a line by hand stays as drawn (hold still to straighten, the switch `holdline`, is OFF since 24 Dec 2026:
+  // a line drawn slowly was taken for one held still and was straightened)
   await tool(pg, 'ink');
   await path(pg, [[100, 1050], [200, 1075], [300, 1040], [400, 1080]]);
   s = await state(pg); op = s.log[s.log.length - 1];
   ok('A line by hand, let go at once, stays as drawn', op.k === 's' && !op.sh);
-  const a0 = await at(pg, 100, 1120), a1 = await at(pg, 500, 1150);
-  await pg.mouse.move(a0[0], a0[1]); await pg.mouse.down();
-  for (let i = 1; i <= 10; i++) await pg.mouse.move(a0[0] + (a1[0] - a0[0]) * i / 10, a0[1] + (a1[1] - a0[1]) * i / 10 + (i % 2 ? 8 : -8));
-  await pg.waitForTimeout(900);
-  await pg.mouse.up();
+  await wavy(pg, 0);
   s = await state(pg); op = s.log[s.log.length - 1];
-  ok('Held still at its end, it becomes a straight line (an ordinary stroke, sh kind 1)', op.k === 's' && op.sh && op.sh[0] === 1 && s.same, JSON.stringify(op.sh));
+  ok('A line by hand, held still at its end, stays as drawn', op.k === 's' && !op.sh && op.p.length / 5 >= 8 && s.same, op.p.length / 5 + ' points');
+  await wavy(pg, 40, true);
+  s = await state(pg); op = s.log[s.log.length - 1];
+  ok('A line by hand that ends very slowly stays as drawn', op.k === 's' && !op.sh && op.p.length / 5 >= 8 && s.same, op.p.length / 5 + ' points');
 
   if (process.env.SHOTS) await pg.screenshot({ path: process.env.SHOTS + '/area-end.png' });
   // ---- the colours
@@ -224,6 +233,19 @@ const cap = (pg) => pg.locator('#areaCap').textContent();
   await p3.selectOption('#neat', 'rect');
   ok('Switched off: no Area button, no Filled, no extra shapes, no shades or used colours', !(await p3.locator('#areaBtn').isVisible()) && !(await p3.locator('#neatFillSet').isVisible()) && !(await p3.locator('#neatMidSet').isVisible()) && opts === 5 && !(await p3.locator('#shades').isVisible()) && !(await p3.locator('#recent').isVisible()), opts + ' choices');
   await c3.close();
+  // ---- the retired part, with its switch put back on for this test only: held still, the line is straightened
+  const c4 = await b.newContext({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 1 });
+  const p4 = await c4.newPage();
+  await p4.route('**/js/core.js*', async r => { const res = await r.fetch(); r.fulfill({ response: res, body: (await res.text()).replace(/\bholdline: false,/, 'holdline: true,') }); });
+  p4.on('pageerror', e => { console.log('PAGEERR', e.message); fail++; });
+  await p4.goto(BASE + '/studio.html'); await p4.waitForTimeout(700);
+  if (await p4.locator('#newDlg').evaluate(d => d.open).catch(() => false)) await p4.click('#newStart');
+  await p4.waitForTimeout(400);
+  await tool(p4, 'ink');
+  await wavy(p4, -600);
+  s = await state(p4); op = s.log[s.log.length - 1];
+  ok('With holdline put on again (it is off on the site), a line held still at its end is straightened', op.k === 's' && op.sh && op.sh[0] === 1 && s.same, JSON.stringify(op.sh));
+  await c4.close();
   console.log(fail ? 'FAILED ' + fail + ' of ' + (pass + fail) : 'all ' + pass + ' passed');
   await b.close();
   process.exit(fail ? 1 : 0);

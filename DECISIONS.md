@@ -322,3 +322,8 @@ The questions are `docs/artist-questions.html`. What she chose:
 - The session set out two legs and five choices. Clive: "Please". Built on the side line, then "Go live" (24 Dec 2026): both were joined into `main` and went onto qriousart.com.
 - Decided in the session, for Clive to overrule: a step always ends on a whole stroke; the most steps stays 24; the cards cleared can be put back until she leaves the page; a step may end before a fill or a moved layer; steps AJ made or wrote on are not cleared by opening the chooser, only by Clear; To is remembered from one fade to the next.
 - Not decided, so not built: making the site's own cut fairer. Clive was asked yes or no and did not say.
+
+## 24 Dec 2026: a line drawn slowly must stay as drawn
+- Clive: "On [AJ's] art program when she draws the line slowly it turns to a straight line. Can we change this so that that does not happen?"
+- The cause was "hold still to straighten" (the switch `holdline`), one of the small extras a session suggested on 21 Dec 2026. It was not something AJ asked for.
+- Decided in the session, for Clive to overrule: the switch is off for everyone, not made slower or stricter, because slow drawing and holding still cannot be told apart for certain. Draw: "Straight line" stays. The code is kept behind its switch. It is not switched on again without Clive's word. Built on the side line, not live until he says.

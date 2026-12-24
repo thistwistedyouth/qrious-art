@@ -67,7 +67,7 @@ Not in this plan: the round mirror (it is in `docs/ideas/eyes.md`).
 
 ## As built (21 Dec 2026, live the same day)
 Clive: "Build all 4". All four legs were built in one relay. The three questions above were not answered first, so a session chose: all four legs; the names as written here; a fill shows all at once in a replay. Each is easy to change.
-- THE SWITCHES: `area`, `fill`, `keepin`, `grad` (legs 1 to 3), `neatmore`, `holdline`, `shades`, `recent` (leg 4). Each off puts that part away.
+- THE SWITCHES: `area`, `fill`, `keepin`, `grad` (legs 1 to 3), `neatmore`, `holdline`, `shades`, `recent` (leg 4). Each off puts that part away. `holdline` is OFF since 24 Dec 2026: it straightened lines that were only being drawn slowly, and Clive asked for that to stop.
 - WHERE IT IS: `public/js/area.js` (new, the studio only: finds an area and packs it small), `public/js/engine.js` (lays a fill and keeps a stroke inside an area, in the studio and in every replay), `public/js/studio.js` and `public/studio.html` (the Area button and its bar).
 - AN AREA IN THE FILE is rows of runs ("from here to here on this row"), not a picture: 3 to 15 KB each as measured, less than the 5 to 40 KB guessed above. At most 300 in one drawing; an area nothing uses is dropped before a save.
 - ADDED WHILE BUILDING, not in the plan above:

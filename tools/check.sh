@@ -631,9 +631,10 @@ grep -q '^    fade2: true,' public/js/core.js && grep -q 'var FADE2 = QA.isOn("f
 # nothing anywhere), and travels inside the drawing, so a replay never looks for one. A "fill" is laid by the very
 # code that lays a stroke. Choosing an area never draws. The four small extras (neatmore, holdline, shades,
 # recent) change nothing in a drawing's file. (The step "fill" joined the steps that count on a layer, onLayer
-# above, on the same day.)
+# above, on the same day.) holdline is OFF since 24 Dec 2026: a line drawn slowly was taken for one held still
+# and was straightened, and Clive asked for that to stop. It is not switched on again without his word.
 grep -q '^    area: true,' public/js/core.js && grep -q '^    fill: true,' public/js/core.js && grep -q '^    keepin: true,' public/js/core.js \
-  && grep -q '^    grad: true,' public/js/core.js && grep -q '^    neatmore: true,' public/js/core.js && grep -q '^    holdline: true,' public/js/core.js \
+  && grep -q '^    grad: true,' public/js/core.js && grep -q '^    neatmore: true,' public/js/core.js && grep -q '^    holdline: false,' public/js/core.js \
   && grep -q '^    shades: true,' public/js/core.js && grep -q '^    recent: true,' public/js/core.js \
   && [ -f public/js/area.js ] && ! grep -qE 'fetch\(|api/|XMLHttpRequest|sendBeacon|WebSocket|localStorage|indexedDB' public/js/area.js \
   && [ "$(grep -l 'js/area.js' public/*.html | tr '\n' ' ')" = "public/studio.html " ] \

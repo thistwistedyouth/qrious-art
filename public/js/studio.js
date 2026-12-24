@@ -1510,6 +1510,8 @@
   }
   // Hold still to straighten (the switch `holdline`): a line drawn by hand, held still at its end for a moment
   // before the lift, becomes a straight line from where it began. The end can still be moved before letting go.
+  // OFF since 24 Dec 2026 (js/core.js): drawing slowly looked the same to it as holding still, so a careful line
+  // was straightened. The code stays, behind its switch.
   function straighten(d) {
     if (drawing !== d || d.shape || d.area || !d.op.p.length) return;
     var x0 = d.op.p[0] / 10, y0 = d.op.p[1] / 10;

@@ -72,7 +72,7 @@
     choosesteps: true, // the step card maker: Choose the steps myself, by sliding through the drawing and pressing Make a step here (24 Dec 2026)
     fade2: true,    // a fade between two colours she chooses: From and To on the Area bar, To nothing, Swap (24 Dec 2026)
     neatmore: true, // Draw: Star, Heart, Arrow, Curved line, and From the middle
-    holdline: true, // a line held still at its end becomes a straight line
+    holdline: false, // a line held still at its end becomes a straight line. OFF since 24 Dec 2026: a line drawn slowly was taken for one held still and was straightened (Clive asked for that to stop). Draw: Straight line is the way to a straight line
     shades: true,   // under the colours: two lighter and two darker shades of the colour chosen
     recent: true,   // under the colours: the six colours last laid on this drawing
     saveas: true,   // the studio's More: "Save and close" and "Save as a copy" (15 Dec 2026)
