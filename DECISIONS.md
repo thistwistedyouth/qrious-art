@@ -332,3 +332,4 @@ The questions are `docs/artist-questions.html`. What she chose:
 ## 26 Dec 2026: sharing a replay or a picture
 - Clive: "can we run code to allow a share this replay or share this image. So it shares on WhatsApp with nice preview image and explanation." The session suggested that anyone looking at a drawing on show may share it, and only drawings on show. Clive: "Yes please. Can you do this and set it running."
 - Decided in the session, for Clive to overrule: a shared link plays with no pauses in about half a minute; a drawing not on show always gets the same answer; the replay as a video is left for later.
+- "Yes. Live please." (Clive, 26 Dec 2026): joined into `main` and onto qriousart.com.
