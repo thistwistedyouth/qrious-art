@@ -309,6 +309,7 @@
     if (e.remote || e.newer) watch.onclick = function (ev, a) { if (!(e.remote || e.newer)) return; ev.preventDefault(); need(e).then(function (ok) { if (ok) location.href = a.href; }); };
     it.links.push(watch);
     if (!e.local && e.kind === "studio" && e.file && QA.isOn("lessons")) it.links.push({ text: "See the steps", href: "lesson.html?art=" + encodeURIComponent(e.file) });
+    if (!e.local && e.kind === "studio" && e.file) it.share = { file: e.file, title: e.title, by: e.by, pic: e.full || e.big || "" };
     if (e.full || e.big) { it.src = e.full || e.big; return it; }
     it.small = e.img || "";
     if (NOSTROKES && !e.local && e.kind === "studio") {

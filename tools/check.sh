@@ -839,6 +839,22 @@ grep -qF 'cover: true,' public/js/core.js && grep -qF 'seepic: true,' public/js/
   && ok "A replay's frame has a time limit, a jump along the bar is drawn in short turns, and the end card sits in the controls." \
   || say "A replay must stay smooth: due() in both ticks of public/js/engine.js, seek(..., 24) in replay.js and studio.js, the switch smooth, and the end card inside the controls of replay.html."
 
+# Share this replay, Share this image (26 Dec 2026, switch share; Clive: "share this replay or share this image. So it
+# shares on WhatsApp with nice preview image and explanation"). Only a drawing on show has a share page or a button:
+# the page is made from the public list and the hidden list alone, reads no sign-in, takes the site's address from
+# the code and never from the question, and everything it prints is made safe. js/share.js sends nothing.
+sp="$(sed -n '/^function sharePiece/,/^\/\/ -----/p' public/api/aj.php)"
+echo "$sp" | grep -qF "\$p = postIndex()[\$d] ?? null;" && echo "$sp" | grep -qF "in_array(\$p['file'], hiddenList()['art'], true)" \
+  && ! echo "$sp" | grep -qE 'signedIn|locker|friend|COOKIE|HTTP_HOST|writeData|putFile|privateDir' \
+  && [ "$(grep -c 'sharePage(' public/api/aj.php)" = "2" ] && [ "$(grep -c 'sharePiece(' public/api/aj.php)" = "2" ] \
+  && grep -q "^const SITE = 'https://qriousart.com';" public/api/aj.php \
+  && grep -qF 'if (!QA.isOn("share") || !QA.isOn("shelf") || !it || !idOf(it.file)) return [];' public/js/share.js \
+  && ! grep -qE 'QA\.store|QA\.aj|method:|XMLHttpRequest|sendBeacon' public/js/share.js && [ "$(grep -c 'fetch(' public/js/share.js)" = "1" ] && grep -qF 'fetch(it.pic)' public/js/share.js \
+  && grep -qF 'if (!e.local && e.kind === "studio" && e.file) it.share = ' public/js/timeline.js \
+  && grep -q '^    share: true' public/js/core.js && [ -f public/img/share.jpg ] \
+  && ok "Only a drawing on show can be shared (switch share): its share page reads the public list, never a sign-in, a locker or a waiting drawing." \
+  || say "Sharing changed (sharePiece and sharePage in public/api/aj.php, public/js/share.js, public/js/timeline.js): only a drawing on show may have a share page or a Share button. Ask Clive first, then run bash tools/locker-test.sh."
+
 # ---------------------------------------------------------------- 4. the weight
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
 # efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the

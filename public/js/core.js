@@ -132,6 +132,7 @@
     standing: true, // a drawing drawn again whole (the studio's long way, and every small picture made from strokes) draws only the steps left standing, not the undone ones (20 Dec 2026). Off, every step is done in turn
     merge: true, // the studio: Merge down in Layers, the step "merge" (20 Dec 2026, docs/ideas/shape.md). Off, the button is gone (a drawing that has merges still draws)
     shape: true, // the studio: Move or resize in Layers (move, resize, turn, flip), the step "shape" with m (20 Dec 2026). Off, the button is gone
+    share: true, // Share this replay and Share this image, for drawings on show only (26 Dec 2026, js/share.js; the page WhatsApp reads is ?a=share in api/aj.php). Off, the buttons are gone
     warp: true // the studio: Warp in Layers and on the Move bar, the step "shape" with box and w (20 Dec 2026). Off, the button is gone
   };
   QA.isOn = function (name) { return QA.SWITCHES[name] !== false; };

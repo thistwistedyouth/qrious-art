@@ -415,6 +415,7 @@
     it.watch = function () {
       return fetch(QA.pieceUrl("art", piece.file)).then(function (r) { if (!r.ok) throw new Error("missing"); return r.json(); });
     };
+    it.share = { file: piece.file, title: piece.title, by: byOf(piece), pic: piece.pic ? QA.pieceUrl("art", piece.full || piece.pic) : "" };
     if (piece.pic) it.src = QA.pieceUrl("art", piece.full || piece.pic);
     else it.note = "The big picture of this drawing has not been made yet. Tap Watch it being drawn.";
     return it;

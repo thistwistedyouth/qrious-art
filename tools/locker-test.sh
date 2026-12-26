@@ -846,6 +846,34 @@ echo "== AJ's own sign-in still works as before"
 get state "$JA";                                        want "AJ's sign-in is still signed in" 200 '"ready":true,"signedIn":true'
 ask hide '{"kind":"art","file":"test-piece.json"}' "$JA"; want "Hide still works for AJ" 200 '"art":["test-piece.json"]'
 ask show '{"kind":"art","file":"test-piece.json"}' "$JA"; want "Show again still works for AJ" 200 '"art":[]'
+echo "== share this replay (26 Dec 2026, the switch share): one drawing on show, to anyone, and nothing else"
+shr() { local out; out="$(curl -sS "$B?a=share$1" -w '\n%{http_code}')"; CODE="${out##*$'\n'}"; RES="${out%$'\n'*}"; }
+shno() { shr "$1"; want "$2" 404 'This drawing is no longer on show'; check "  and nothing of it is told" '! echo "$RES" | grep -qE "shelf_|location.replace|Secret|Sam"'; }
+SHQ='Fox "<script>x</script>" & owl'
+post "$(doc dshare 'Secret old name' 5)" "timeline" "$JA"; want "AJ puts a drawing on show to share" 200 '"id":"dshare"'
+shr '&d=dshare';                                          want "Anyone may open its share page, with no sign-in" 200 'og:title" content="Secret old name, by AJ"'
+check "Before it has a picture, the site's own picture stands in" 'echo "$RES" | grep -qF "https://qriousart.com/img/share.jpg"'
+pic dshare big "$HERE/big.jpg" "$JA";                     want "Its picture goes up" 200 '"ok":true'
+shr '&d=dshare';                                          want "The share page then names the drawing's own picture" 200 'og:image" content="https://qriousart.com/shelf/art/shelf_dshare_'
+check "  with its true size" 'echo "$RES" | grep -qF "image:width\" content=\"800\"" && echo "$RES" | grep -qF "image:height\" content=\"600\""'
+check "  and goes on to the replay" 'echo "$RES" | grep -qF "href=\"/replay.html?art=shelf_dshare.json&amp;quick=1\""'
+check "  as a page, and it sets no cookie" 'curl -sSD - -o /dev/null "$B?a=share&d=dshare" | tee "$HERE/shr.txt" | grep -qi "^content-type: text/html" && ! grep -qi "^set-cookie" "$HERE/shr.txt"'
+check "  the site address is never taken from the question" '! curl -sS -H "Host: evil.example" "$B?a=share&d=dshare" | grep -q "evil.example"'
+php -r '$f=$argv[1]; $j=json_decode(file_get_contents($f),true); foreach($j["art"] as &$p) if($p["file"]==="shelf_dshare.json"){$p["title"]=$argv[2];$p["by"]="Sam Sketch";} file_put_contents($f,json_encode($j));' "$SHELF/index.json" "$SHQ"
+shr '&d=dshare';                                          want "A name with code in it is shown as plain letters" 200 'Fox &quot;&lt;script&gt;x&lt;/script&gt;&quot; &amp; owl, by Sam Sketch'
+ask hide '{"kind":"art","file":"shelf_dshare.json"}' "$JA"; want "AJ hides it" 200 'shelf_dshare.json'
+shno '&d=dshare' "A hidden drawing has no share page"
+ask show '{"kind":"art","file":"shelf_dshare.json"}' "$JA"; want "AJ shows it again" 200 '"ok":true'
+shr '&d=dshare';                                          want "Its share page is back" 200 'by Sam Sketch'
+ask post-take '{"id":"dshare"}' "$JA";                    want "AJ takes it down" 200 '"ok":true'
+shno '&d=dshare' "A drawing taken down has no share page"
+shno '&d=dnever' "A drawing that was never on show has none"
+shno '' "No name at all"
+shno '&d=../index' "A badly shaped name"
+shno '&d%5B%5D=dshare' "A list instead of a name"
+mkdir -p "$PRIV/locker-book-x"; echo '{}' > "$PRIV/locker-book-x/dpriv.php"
+shno '&d=dpriv' "A drawing only in a sketchbook"
+
 ask signout '{}' "$JA";                                 want "AJ's sign-out still works" 200 '"signedIn":false'
 ask signin "{\"password\":\"$AJPW\"}" "$JA";           want "AJ's sign-in still works" 200 '"signedIn":true'
 get locker "$JV";                                       want "Signing in as AJ did not touch the sketchbook sign-in" 200 '"signedIn":true,"name":"Robin Red"'

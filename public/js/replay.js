@@ -50,6 +50,13 @@
         if (p && p.file === art && QA.isOn("lines") && typeof p.title === "string" && p.title) {
           $("rTitle").textContent = p.title; document.title = p.title + " \u00b7 QriousArt";
         }
+        // Share (the switch `share`): only for a drawing on the public list, as it is named there.
+        if (p && p.file === art && QA.share) {
+          var pic = p.full || p.pic, it = { file: art, title: p.title || d.title, by: p.by || "", pic: pic ? QA.pieceUrl("art", pic) : "" };
+          var one = QA.share.one(it);
+          if (one) $("stepsLink").parentNode.insertBefore(one, $("stepsLink"));
+          QA.share.buttons(it).forEach(function (b) { b.classList.remove("small"); $("newBtn").parentNode.insertBefore(b, $("newBtn")); });
+        }
       });
     });
     document.title = (d.title || "Replay") + " · QriousArt";
@@ -76,6 +83,13 @@
         var R = QA.steps.ranges(d, QA.steps.of(d).steps)[stepNo - 1];
         if (R) player.seek(R.tk0);
       }
+    }
+    // From a shared link (quick=1): no pauses, and as fast as it takes to last about half a minute.
+    if (q.get("quick") === "1" && QA.isOn("share")) {
+      player.setSkip(true); $("skip").checked = true;
+      var n = Math.max(0, Math.min(6, Math.ceil(Math.log(player.duration() / 40000) / Math.LN2)));
+      $("speed").value = String(n); $("speed").dispatchEvent(new Event("input"));
+      $("clock").textContent = "0:00 / " + clockFmt(player.duration());
     }
     player.play();
   }

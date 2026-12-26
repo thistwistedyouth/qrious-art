@@ -175,6 +175,15 @@
  * with the note "Made before this list", and moves into invites.php at the next change.
  * The old question, invite (one word typed by AJ, replacing any other), still works for the page with the switch
  * `invites` off: it cancels every open word and makes the one typed; an empty one cancels them all.
+ *
+ *
+ * SHARE THIS REPLAY (26 Dec 2026, Clive: "can we run code to allow a share this replay or share this image. So it
+ * shares on WhatsApp with nice preview image and explanation"; the switch `share`).
+ *   GET  ?a=share&d=ID     a small page about ONE drawing that is on show: its picture, title, maker's site name and
+ *                          a line of explanation, for the preview WhatsApp makes (it does not run a page's scripts),
+ *                          then on to the replay. Anyone may ask. It reads only the public list and the hidden list,
+ *                          never a cookie, a locker or a waiting drawing, and it changes nothing. A drawing that is
+ *                          private, waiting, hidden, taken down or was never there gets the same one answer.
  */
 declare(strict_types=1);
 
@@ -217,6 +226,7 @@ const MAX_TRIES = 5;    // wrong passwords before the pause
 const PAUSE = 900;      // the pause, in seconds (15 minutes)
 const MIN_LEN = 8;      // the shortest password
 const MAX_LEN = 200;
+const SITE = 'https://qriousart.com';   // the site's own address, for the share page: never taken from the question
 const KINDS = ['art', 'paper'];
 const MAX_HIDDEN = 1000;
 
@@ -1253,12 +1263,56 @@ function friendMine(string $book): array
         'max' => ['one' => POST_ONE, 'unpacked' => unpackMax(), 'wait' => FRIEND_WAIT, 'name' => LINE_NAME]];
 }
 
+// ---------------------------------------------------------------- share this replay (26 Dec 2026, the switch `share`)
+// The public drawing a share link may show, or null: on the public list, its file there, and not hidden by AJ.
+function sharePiece($d): ?array
+{
+    if (!is_string($d) || !preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/D', $d)) return null;
+    $p = postIndex()[$d] ?? null;
+    if ($p === null || !is_file(postDir() . '/art/' . $p['file']) || in_array($p['file'], hiddenList()['art'], true)) return null;
+    return $p;
+}
+
+function sharePage($d): void
+{
+    $h = function (string $s): string { return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); };
+    $p = sharePiece($d);
+    $pic = '/img/share.jpg'; $w = 1200; $t = 630; $go = '/'; $url = SITE . '/';
+    $title = 'This drawing is no longer on show'; $line = 'There are more drawings to watch on QriousArt.'; $word = 'See the drawings';
+    if ($p !== null) {
+        $title = ($p['title'] !== '' ? $p['title'] : 'A drawing') . ', by ' . ($p['by'] ?? 'AJ');
+        $line = 'Watch this drawing draw itself, stroke by stroke. Made on QriousArt.';
+        $word = 'Watch it being drawn';
+        $go = '/replay.html?art=' . rawurlencode($p['file']) . '&quick=1';
+        $url = SITE . '/api/aj.php?a=share&d=' . rawurlencode($d);
+        foreach (['pic', 'full', 'thumb'] as $k) {
+            $s = isset($p[$k]) ? @getimagesize(postDir() . '/art/' . $p[$k]) : false;
+            if ($s) { $pic = '/shelf/art/' . $p[$k]; $w = $s[0]; $t = $s[1]; break; }
+        }
+    }
+    http_response_code($p === null ? 404 : 200);
+    header('Content-Type: text/html; charset=utf-8');
+    header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'");
+    echo '<!DOCTYPE html><html lang="en-GB" prefix="og: https://ogp.me/ns#"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">',
+        '<title>', $h($title), '</title><meta name="description" content="', $h($line), '">',
+        '<meta property="og:type" content="website"><meta property="og:site_name" content="QriousArt">',
+        '<meta property="og:title" content="', $h($title), '"><meta property="og:description" content="', $h($line), '">',
+        '<meta property="og:url" content="', $h($url), '"><meta property="og:image" content="', $h(SITE . $pic), '">',
+        '<meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="', $w, '"><meta property="og:image:height" content="', $t, '">',
+        '<meta property="og:image:alt" content="', $h($title), '"><meta name="twitter:card" content="summary_large_image">',
+        '<style>body{margin:0;padding:24px;background:#16161d;color:#f4f4f8;font:18px/1.5 system-ui,sans-serif;text-align:center}img{max-width:100%;max-height:60vh;border-radius:8px}a{color:#16161d;background:#ffd166;padding:12px 20px;border-radius:10px;display:inline-block;font-weight:700;text-decoration:none}</style>',
+        '</head><body><p><img src="', $h($pic), '" alt=""></p><h1>', $h($title), '</h1><p>', $h($line), '</p><p><a href="', $h($go), '">', $word, '</a></p>',
+        $p === null ? '' : '<script>location.replace(document.querySelector("a").href)</script>', '</body></html>';
+    exit;
+}
+
 // ---------------------------------------------------------------- the questions
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
 
 if ($method === 'GET' || $method === 'HEAD') {
     if ($a === 'ping') out(200, ['ok' => true, 'app' => 'qriousart']);
+    if ($a === 'share') sharePage($_GET['d'] ?? null);
     if ($a === 'locker') {
         $state = lockerState();
         if (signedIn()) $state['count'] = count(lockers());   // how many logins exist: only AJ's sign-in is told

@@ -23,6 +23,8 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `public/paper.html` + `js/paper-desk.js` | The paper desk: a video or photos of a paper drawing become a timelapse with notes and a voice note |
 | `public/paper-replay.html` + `js/paper-replay.js` | Watching a paper piece |
 | `public/timeline.html` + `js/timeline.js` | The timeline: every piece in date order, studio and paper together |
+| `public/js/share.js` | Share this replay and Share this image, for drawings on show only (switch `share`); the page WhatsApp reads is `?a=share` in `api/aj.php` |
+| `public/img/share.jpg` | The picture a message app shows for the site's own pages |
 | `js/slim.js` | Near the 10 MB limit: the pop-up with a slider that makes a smaller copy of a drawing (switch `slim`) |
 | `public/js/paper.js` | What a paper piece is, its player, and saving paper pieces on the device |
 | `public/paper/` | AJ's published paper pieces |

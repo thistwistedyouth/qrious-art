@@ -159,6 +159,8 @@
       if (l.onclick) a.addEventListener("click", function (ev) { l.onclick(ev, a); });
       foot.appendChild(a);
     });
+    var sh = it.share && QA.share ? QA.share.one(it.share) : null;   // a drawing on show only (js/share.js)
+    if (sh) foot.appendChild(sh);
     if (it.src) { box.appendChild(QA.el("img", { src: it.src, alt: it.title || "" })); }
     else if (!it.make) {
       if (it.small) box.appendChild(QA.el("img", { src: it.small, alt: it.title || "" }));

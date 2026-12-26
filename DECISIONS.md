@@ -328,3 +328,7 @@ The questions are `docs/artist-questions.html`. What she chose:
 - The cause was "hold still to straighten" (the switch `holdline`), one of the small extras a session suggested on 21 Dec 2026. It was not something AJ asked for.
 - Decided in the session, for Clive to overrule: the switch is off for everyone, not made slower or stricter, because slow drawing and holding still cannot be told apart for certain. Draw: "Straight line" stays. The code is kept behind its switch. It is not switched on again without Clive's word. Built on the side line, not live until he says.
 - "Please" (Clive, 24 Dec 2026, to "Want me to go live?"): joined into `main` and onto qriousart.com. He also asked whether she just refreshes her drawing to get it, and whether she should pause drawing while it uploads. Answered: yes, a refresh once the studio says Saved; and no need to pause, since an open page keeps running the scripts it already has.
+
+## 26 Dec 2026: sharing a replay or a picture
+- Clive: "can we run code to allow a share this replay or share this image. So it shares on WhatsApp with nice preview image and explanation." The session suggested that anyone looking at a drawing on show may share it, and only drawings on show. Clive: "Yes please. Can you do this and set it running."
+- Decided in the session, for Clive to overrule: a shared link plays with no pauses in about half a minute; a drawing not on show always gets the same answer; the replay as a video is left for later.
