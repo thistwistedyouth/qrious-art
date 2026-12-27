@@ -1,10 +1,34 @@
 # The main site: what qriousart.com becomes
 
-Purpose: the plan, in plain words, for what the first address shows now that AJ's site lives at aj.qriousart.com | Read when: before any leg of the `mainsite` run | Written: 27 Dec 2026, from the baton Clive pasted. NOTHING IS BUILT. It waits for Clive's choice.
+Purpose: the plan, in plain words, for what the first address shows now that AJ's site lives at aj.qriousart.com | Read when: before any leg of the `mainsite` run | Written: 27 Dec 2026, from the baton Clive pasted. NOTHING IS BUILT. Clive chose C in a new shape on 27 Dec 2026 (the section just below); questions are with him.
 
 ## What Clive asked (27 Dec 2026)
 "QRIOUSART: the main site. Read CLAUDE.md and STATUS.md first. I want qriousart.com to be [a front door / an open studio / a home for many artists]. Plan it in plain words before building anything, and keep the forwarding and 'Move my things' working."
 The words in the square brackets are three choices and none was picked. So this plan sets out all three, says which a session would pick and why, and stops.
+
+## Clive's choice (27 Dec 2026): C, in a new shape. STILL NOTHING BUILT: questions are with Clive
+Clive: "Ideally, I want to go with C." In his words, the main site is for "anyone who wants to sign up to have an account but they should be able to draw a test picture without signing in and then if they want to create an account they can make a free account to save that one picture, but if they want to draw more than three pictures, they need to subscribe", with founding members first. On ages: "initially ... accounts are for people over the age of 16? ... if a child wants an account it would have to be under the adult sign up for it. I guess I'm not quite sure how we do this please advise." On the move: "The move has been successful ... shared links haven't really been given out so it's fine if they don't go to the right place but redirect would be good", and "Don't worry about redirecting to save or move things because that isn't needed now." Clive says AJ "is fine with all of this", is fine with the Apple and the Dog being used as demo sketches, and is "happy for her work to appear on the main timeline". "AJ" in the code can stay. (The yearly price is Clive's to set and is not written in this public project until it is on the site.)
+
+THIS IS NOT THE "C" WRITTEN BELOW. That one gave each artist a room at an address of their own. This one is ONE site at qriousart.com with accounts anyone can make. It is simpler in one way (one site, and an account is the sketchbook login that already exists) and harder in another (strangers, money, and the law about both).
+
+IT CHANGES RULES OF THE PROJECT that say "no exceptions": no sign-up, no accounts for visitors, nothing sold, no email addresses. A session's advice: those rules stay word for word at aj.qriousart.com, and the main site gets rules of its own, written down and agreed by Clive before leg 2.
+
+A SESSION'S ADVICE, for Clive to accept or overrule (given to him in the chat; a session is not a solicitor):
+1. THE ACCOUNT HOLDER IS AN ADULT, 18 OR OVER, by a tick, with no proof asked. 16 does not make it easier: the law counts under 18 as a child, a paid agreement with someone under 18 is weak, and a card belongs to an adult. A CHILD DRAWS IN A SKETCHBOOK INSIDE THE ADULT'S ACCOUNT, under a made-up name; nothing about the child is asked or kept.
+2. EVERYTHING A MEMBER MAKES IS PRIVATE AT FIRST. The main timeline shows AJ's work only. While no member can see another member's work, the site stays outside most of the Online Safety Act. "Ask to be shown", with approval first, is a later leg with its own written checks.
+3. A YEAR, PAID ONCE, THAT DOES NOT RENEW BY ITSELF, with a reminder near its end. No renewal by itself means none of the rules about renewals, and no failed payments to chase.
+4. THE CARD IS TYPED ON THE PAYMENT COMPANY'S OWN PAGE, never on the site. The site only learns "paid until this day".
+5. NOTHING IS DELETED WHEN A MEMBERSHIP ENDS: the drawings stay, can be seen and downloaded, and no new one is saved past the free number.
+6. THE OLD ADDRESS'S PRIVATE FOLDER (AJ's and her friends' logins as they were at the pause) IS SET ASIDE BEFORE THE MAIN SITE HAS ANY SIGN-IN, never deleted and never used: otherwise an old login would open at the main site.
+7. "MOVE MY THINGS" stays at qriousart.com as a quiet link and nothing is forced. Old share links and pages still go on to AJ's address where that is cheap.
+
+THE LEGS, a BIG job, each stopping for Clive:
+1. THE FRONT DOOR AND ONE TEST DRAWING, no accounts, no money: the sales page, the Apple and the Dog drawing themselves, the main timeline, and a studio at qriousart.com where a visitor draws and watches their own drawing replay, kept on their device. Middling. Not a SAFE part but for the upload.
+2. FREE ACCOUNTS, a SAFE part: sign-up open to adults, a small number of drawings kept, getting back in after a lost password, deleting an account, a privacy page and terms.
+3. MEMBERSHIP, a SAFE part: paying, and the account opened for a year.
+4. LATER: sketchbooks for children inside an account; members' work shown by approval; a membership as a gift.
+
+OPEN, with Clive (asked in the chat, 27 Dec 2026): adult accounts, yes or no; private at first; an email address or a get-back-in word; paid once or renewing; which payment company and UK only or not; how many drawings a member keeps; how many founding places; who answers members; whether every tool is free to try.
 
 ## What is at qriousart.com today, from the code
 - On every save to `main` the upload sends that address's space a stamped copy of the whole of AJ's site that says "moved" (`tools/site.json`, `.github/workflows/publish.yml`).
