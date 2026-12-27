@@ -140,13 +140,13 @@ Paste this into a fresh session, only when the answer is yes:
 ## Run: `newhome` (AJ's site moves from qriousart.com to aj.qriousart.com)
 The plan: `docs/ideas/newhome.md`. Mode: SAFE (it touches the sign-in's two files, and a mistake could put drawings out of reach). The side line: `claude/festive-lovelace-4j2oss`. Clive, 27 Dec 2026: "move AJ's site from qriousart.com to aj.qriousart.com. A copy and a change of address, no new features." It stops after every leg, and each of legs 2 and 3 starts only on his words.
 
-QRIOUSART.COM IS AS IT WAS, and `main` is untouched. A COPY of the site, from the side line, is at aj.qriousart.com for looking at only: leg 3 copies over it. Delete nothing. If something could lose a drawing, stop and ask. What each leg built and tried is in the plan, under "As built".
+QRIOUSART.COM IS AS IT WAS, and `main` is untouched (true until step 1 of leg 3 is saved onto `main`: `STATUS.md` says where leg 3 stands). A COPY of the site, from the side line, is at aj.qriousart.com for looking at only: leg 3 copies over it. Delete nothing. If something could lose a drawing, stop and ask. What each leg built and tried is in the plan, under "As built".
 
 | Leg | What | State |
 |---|---|---|
 | 1 | Build and test on the side line: (a) the "Move my things" file and page (switch `move`), (b) the address through one setting (`tools/site.json`, `tools/address.js`), (c) forwarding of old shared links, replays and invitations, (d) a sign-in at one address never works at the other. Made-up drawings and passwords, the full tests. STOP and show Clive | DONE, 27 Dec 2026, on the side line, NOT live. Waiting for Clive |
 | 2 | THE COPY, only on Clive's "Yes, copy it". One step at a time: a backup of the server's files, the private folder among them, tested; the copy to the new hosting; where its upload login goes in GitHub's locked settings; the copy checked at the new address while qriousart.com carries on. STOP and show Clive | DONE, 27 Dec 2026 (Clive: "Yes, copy it"), save `31f0b39` on the side line. The backup is tested and on Clive's computer; the server's own things are in the new space; the copy is up at aj.qriousart.com from the side line (`.github/workflows/publish-second.yml`) and was read there, signed out, beside the live site, which is as it was. NOT live: `main` is untouched. Waiting for Clive |
-| 3 | THE SWITCH, only on Clive's "Yes, move it". Pause saving at the old address, copy the last changes, turn on the forwarding, a short list to check with AJ. "Move my things" stays at the old address for three months and the old site stays ready to put back | |
+| 3 | THE SWITCH, only on Clive's "Yes, move it". Pause saving at the old address, copy the last changes, turn on the forwarding, a short list to check with AJ. "Move my things" stays at the old address for three months and the old site stays ready to put back | STARTED 27 Dec 2026 (Clive: "Yes, move it"), on the side line `claude/zealous-pasteur-vg3zan`, one step at a time. STEP 0, getting ready: DONE, nothing live (the upload for the switch built, tried and rehearsed without uploading). STEP 1, the pause: WAITING FOR CLIVE'S WORD. Steps 2 to 4 after it. The steps, and how to put the old site back, are in the plan under "Leg 3" |
 
 ### The baton for leg 2
 Paste this into a fresh session, only when the answer is yes:
@@ -157,3 +157,8 @@ Paste this into a fresh session, only when the answer is yes:
 Paste this into a fresh session, only when the answer is yes:
 
 > QRIOUSART, `newhome`: Yes, move it. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/RELAY.md` and `docs/ideas/newhome.md` first. Do leg 3 and nothing more, one step at a time, waiting for me after each: pause saving at the old address, copy the last changes, turn on the forwarding, and give me a short list to check with AJ. Keep the "Move my things" page at the old address for three months and the old site ready to put back. Never ask me for a password in the chat. Delete nothing. If something could lose a drawing, stop and ask.
+
+### The baton for carrying on leg 3
+Paste this into a fresh session if the one doing leg 3 has ended part way:
+
+> QRIOUSART, `newhome`: carry on leg 3 from the first step not marked DONE. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/RELAY.md` and `docs/ideas/newhome.md` ("Leg 3") first. One step at a time, waiting for me after each. The side line is `claude/zealous-pasteur-vg3zan`. Never ask me for a password in the chat. Delete nothing. If something could lose a drawing, stop and ask.

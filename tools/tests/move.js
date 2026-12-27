@@ -14,7 +14,11 @@ const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..', '..'), SHOTS = process.env.SHOTS || '';
 const OLD = 'http://localhost:8791', NEW = 'http://aj.localhost:8792';
-const P_NEW = 8792, P_MOVED = 8793, P_PAUSED = 8794;
+const P_NEW = 8792, P_MOVED = 8793, P_PAUSED = 8794, P_FIRST = 8795;
+// The address the project's own copy says it lives at (the one setting), and the first address the site ever had
+// (FIRST_SITE in the server's program). They were the same until leg 3 of newhome; after the move they differ.
+const HOME = execFileSync('node', [path.join(ROOT, 'tools', 'address.js'), '--print']).toString().trim();
+const FIRST = /^const FIRST_SITE = '([^']+)';$/m.exec(fs.readFileSync(path.join(ROOT, 'public', 'api', 'aj.php'), 'utf8'))[1];
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-move-'));
 let pass = 0, fail = 0;
 function ok(what, good, extra) { console.log((good ? 'PASS  ' : 'FAIL  ') + what + (extra !== undefined && !good ? '  (' + JSON.stringify(extra).slice(0, 600) + ')' : '')); good ? pass++ : fail++; }
@@ -119,6 +123,7 @@ const J = x => JSON.stringify(x);
   copyOf('moved', ['--as', OLD, '--mode', 'moved', '--to', NEW]);
   copyOf('paused', ['--as', OLD, '--mode', 'paused', '--to', NEW]);
   await serve(dirNew, P_NEW); await serve(path.join(WORK, 'moved', 'public'), P_MOVED); await serve(path.join(WORK, 'paused', 'public'), P_PAUSED);
+  copyOf('first', ['--as', FIRST]); await serve(path.join(WORK, 'first', 'public'), P_FIRST);
   const br = await chromium.launch();
   const errs = [];
   async function device(o = {}) {
@@ -144,7 +149,7 @@ const J = x => JSON.stringify(x);
   ok('nor take a moved copy without the address it moved to', !tool(['--stamp', dirNew, '--as', NEW, '--mode', 'moved']).ok);
   ok('nor an address with something after its name', !tool(['--stamp', dirNew, '--as', 'https://example.com/x']).ok);
   const before = fs.readFileSync(path.join(ROOT, 'public', 'js', 'core.js'), 'utf8');
-  fs.writeFileSync(path.join(ROOT, 'public', 'js', 'core.js'), before.replace('QA.ADDRESS = "https://qriousart.com"', 'QA.ADDRESS = "https://somewhere.example"'));
+  fs.writeFileSync(path.join(ROOT, 'public', 'js', 'core.js'), before.replace('QA.ADDRESS = "' + HOME + '"', 'QA.ADDRESS = "https://somewhere.example"'));
   const caught = tool([]);
   fs.writeFileSync(path.join(ROOT, 'public', 'js', 'core.js'), before);
   ok('The check fails when one place says another address', !caught.ok && /core\.js/.test(caught.out), caught.out);
@@ -168,7 +173,8 @@ const J = x => JSON.stringify(x);
   const dr = { app: 'qriousart', v: 1, id: 'dkept', title: 'Kept on the server', shape: 'landscape', w: 1600, h: 1200, paper: 'white', created: 5, updated: 6, nextLayer: 2, log: [{ k: 's', tool: 'pencil', color: '#000000', size: 5, layer: 1, mirror: false, seed: 1, t: 10, p: [100, 100, 200, 16, 0, 500, 500, 200, 16, 0] }] };
   const put = await fetch(A + '/api/aj.php?a=locker-put', { method: 'POST', headers: { 'X-QriousArt': '1', 'Content-Type': 'application/json', Cookie: 'qa_locker=' + robin.qa_locker }, body: J(dr) });
   ok('and keeps a drawing in the sketchbook on the server', put.status === 200);
-  ok('Each sign-in\'s note says the address it was made at', /"at":"https:\\?\/\\?\/qriousart\.com"/.test(fs.readFileSync(path.join(ROOT, 'qriousart-private', 'signins.php'), 'utf8')) && /"at":"https:\\?\/\\?\/qriousart\.com"/.test(fs.readFileSync(path.join(ROOT, 'qriousart-private', 'locker-signins.php'), 'utf8')));
+  const atHome = s => s.split('\\/').join('/').includes('"at":"' + HOME + '"');
+  ok('Each sign-in\'s note says the address it was made at', atHome(fs.readFileSync(path.join(ROOT, 'qriousart-private', 'signins.php'), 'utf8')) && atHome(fs.readFileSync(path.join(ROOT, 'qriousart-private', 'locker-signins.php'), 'utf8')));
   // LEG 2's COPY, here on this computer: the whole private folder goes to the new address.
   fs.cpSync(path.join(ROOT, 'qriousart-private'), priv('new'), { recursive: true });
   fs.cpSync(path.join(ROOT, 'qriousart-private'), priv('paused'), { recursive: true });
@@ -202,10 +208,12 @@ const J = x => JSON.stringify(x);
   // A sign-in from before notes said where they were made: it counts at the first address only, qriousart.com
   // (the project's own copy says it is that address), and it is the last check here because it writes over the notes.
   const tok = crypto.randomBytes(32).toString('hex'), early = '<?php http_response_code(404); exit; ?>\n' + J([{ h: crypto.createHash('sha256').update(tok).digest('hex'), until: Math.floor(Date.now() / 1000) + 86400 }]);
-  fs.writeFileSync(path.join(priv('new'), 'signins.php'), early); fs.writeFileSync(path.join(ROOT, 'qriousart-private', 'signins.php'), early);
+  // (a copy stamped with the first address stands for qriousart.com as it was, with the same early note under it)
+  fs.mkdirSync(priv('first'), { recursive: true }); fs.cpSync(path.join(ROOT, 'qriousart-private'), priv('first'), { recursive: true });
+  fs.writeFileSync(path.join(priv('new'), 'signins.php'), early); fs.writeFileSync(path.join(priv('first'), 'signins.php'), early);
   r = await ask(N, 'state', undefined, { qa_aj: tok });
-  const r2 = await ask(A, 'state', undefined, { qa_aj: tok });
-  ok('A sign-in from before this change counts at qriousart.com and not at the new address', r.j.signedIn === false && r2.j.signedIn === true, [r.j, r2.j]);
+  const r2 = await ask('http://127.0.0.1:' + P_FIRST, 'state', undefined, { qa_aj: tok });
+  ok('A sign-in from before this change counts at the first address and not at the new address', r.j.signedIn === false && r2.j.signedIn === true, [r.j, r2.j]);
   r = await ask(N, 'signin', { password: AJPW }, aj2);      // (AJ at the new address again, for the invitation further down)
 
   // ================= pausing, and the old address after the move: the server =================

@@ -230,7 +230,7 @@ const MAX_LEN = 200;
 // tools/address.js writes the next three lines from the one setting, tools/site.json: never by hand.
 // SITE is this copy's own address: never taken from the question. MOVED_MODE is '' where the site lives.
 // At the OLD address it is 'paused' (nothing here is changed for a while) or 'moved' (the site lives at MOVED_TO).
-const SITE = 'https://qriousart.com';
+const SITE = 'https://aj.qriousart.com';
 const MOVED_MODE = '';
 const MOVED_TO = '';
 // A SIGN-IN AT ONE ADDRESS NEVER WORKS AT THE OTHER. Each sign-in's note says the address it was made at (at),

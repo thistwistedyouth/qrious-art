@@ -866,6 +866,28 @@ echo "$adr" | grep -q '^PASS' && grep -q 'node tools/address.js --print' .github
   && [ "$(grep -c 'QA\.MOVED = ' public/js/*.js | awk -F: '{n+=$2} END{print n}')" = "1" ] && [ "$(grep -c 'QA\.ADDRESS = ' public/js/*.js | awk -F: '{n+=$2} END{print n}')" = "1" ] \
   && ok "The site's address comes from one setting (tools/site.json): every page, the server and the upload's live check read it, and it is typed by hand nowhere." \
   || say "The address changed by hand, or the project's own copy says it has moved: $adr Change tools/site.json, then run node tools/address.js --write. Only a stamped copy (node tools/address.js --stamp) may be paused or moved."
+# (e) THE UPLOAD WHILE A MOVE IS ON (leg 3, 27 Dec 2026; Clive: "Yes, move it"). Two spaces, two logins, one recipe
+# (.github/workflows/publish.yml). Held here: what goes where comes from the one setting (--plan); the old address
+# only ever gets a COPY stamped paused or moved; which login opens which space is asked of the spaces themselves
+# before any upload (.github/scripts/which-space.sh, which only reads), so the site can only go to the space that
+# serves its address and the copy to the space that serves the old one; and nothing but a save to main uploads.
+pub=.github/workflows/publish.yml
+gate="$(awk '/^      - name:/{last=""} /^        if:/{last=$0} /uses: SamKirkland\/FTP-Deploy-Action|ftp-seed-state\.sh "/{n++; if (last !~ /env\.UPLOAD == .true./) bad++} END{print n+0 "/" bad+0}' "$pub")"
+dest="$(awk '/^      - name:/{srv=""} /^          server: /{srv=$0} /^          local-dir: /{n++; want=($0 ~ /old-site/) ? "outputs.old_login ==" : "outputs.site_login =="; if ($0 !~ /^          local-dir: \.\/(old-site|public)\/$/ || index(srv, want) == 0) bad++} END{print n+0 "/" bad+0}' "$pub")"
+node tools/address.js --plan >/dev/null 2>&1 \
+  && grep -qF 'node tools/address.js --plan >> "$GITHUB_OUTPUT"' "$pub" \
+  && grep -qF "UPLOAD: \${{ github.ref == 'refs/heads/main' }}" "$pub" \
+  && [ "$gate" = "6/0" ] && [ "$dest" = "4/0" ] \
+  && grep -qF 'node tools/address.js --stamp old-site --as "$OLD" --mode "$OLD_MODE" --to "$SITE"' "$pub" \
+  && [ "$(grep -cF 'local-dir: ./old-site/' "$pub")" = "2" ] && [ "$(grep -cF 'local-dir: ./public/' "$pub")" = "2" ] \
+  && [ "$(grep -c 'bash \.github/scripts/which-space\.sh "' "$pub")" = "2" ] \
+  && [ "$(grep -n 'which-space\.sh "' "$pub" | head -1 | cut -d: -f1)" -lt "$(grep -n 'ftp-seed-state\.sh "' "$pub" | head -1 | cut -d: -f1)" ] \
+  && grep -qF '[ "$first" = "$SITE" ] && site_login=first' "$pub" && grep -qF '[ "$new" = "$OLD" ] && old_login=new' "$pub" \
+  && grep -qF '[ -n "$new" ] && [ "$first" = "$new" ] && stop' "$pub" \
+  && [ -f .github/scripts/which-space.sh ] && ! grep -qE -- ' -T |--upload-file|-X |--quote|-Q |--ftp-create-dirs' .github/scripts/which-space.sh \
+  && [ ! -f .github/workflows/publish-second.yml ] && [ "$(ls .github/workflows | wc -l)" = "1" ] \
+  && ok "While a move is on, the upload sends the site to the space that serves its address and a paused or moved copy to the space of the old one, asks the spaces themselves which is which first, and uploads only for a save to main." \
+  || say "The upload for the move changed (.github/workflows/publish.yml, .github/scripts/which-space.sh, tools/site.json): every upload step must wait for main ($gate uploads/unguarded), each must go to the login its space was asked for ($dest uploads/wrong), the old address must only ever get the stamped copy, and nothing may be sent before the spaces are asked. Ask Clive first."
 # (d) A SIGN-IN AT ONE ADDRESS NEVER WORKS AT THE OTHER. The cookie names no shared address; each sign-in's note says
 # the address it was made at, and counts only there; a note from before that was made at the first address.
 sc="$(sed -n '/^function sendCookie/,/^}/p' public/api/aj.php)"

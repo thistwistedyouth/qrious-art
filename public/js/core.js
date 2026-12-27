@@ -153,7 +153,7 @@
   // ---------- the site's address, and a move to a new one (the run newhome, 27 Dec 2026; docs/ideas/newhome.md) ----------
   // tools/address.js writes the next two lines from the one setting, tools/site.json: never by hand.
   // QA.MOVED is empty where the site lives; at the OLD address it says "paused" or "moved" (docs/SCRIPT-NOTES.md, js/core.js).
-  QA.ADDRESS = "https://qriousart.com";
+  QA.ADDRESS = "https://aj.qriousart.com";
   QA.MOVED = { mode: "", to: "" };
   QA.host = function (a) { return String(a || QA.ADDRESS).replace(/^https?:\/\//, ""); };
   // How many things of a person's own this device keeps, in every sketchbook on it. A store that is not there

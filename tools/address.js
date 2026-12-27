@@ -7,12 +7,22 @@
 //   node tools/address.js --print    prints the address (the upload and the tests read it this way).
 //   node tools/address.js --print second
 //                                    prints the SECOND address, "second" in tools/site.json: where a stamped copy of
-//                                    the site is uploaded and tried (leg 2 of newhome; .github/workflows/publish-second.yml).
+//                                    the site was uploaded and tried (leg 2 of newhome; retired/publish-second.yml).
+//   node tools/address.js --plan     prints what the upload must do, three lines (.github/workflows/publish.yml reads them):
+//                                    site=<where the site lives>  old=<the address it moved from, or nothing>
+//                                    old_mode=<paused or moved, or nothing>. See THE MOVE below.
 //   node tools/address.js --write    writes the setting into every place in public/. Run it after changing the setting.
 //   node tools/address.js --stamp <folder> --as <address> [--mode paused|moved --to <address>]
 //                                    writes another address into A COPY of public/ (never the project's own): the
 //                                    copy being tried at a second address, or the old address during and after a move.
 //                                    paused: the server there changes nothing. moved: it forwards to --to.
+//
+// THE MOVE (leg 3 of newhome, 27 Dec 2026). While a move is on, tools/site.json holds three things:
+//   {"address": "https://<the new address>", "old": "https://<the address it moved from>", "old_mode": "paused"}
+// "address" is where the site lives, and the project's own files say it. "old" is the address it moved from: the
+// upload sends THAT address's space a stamped copy that is "paused" (nothing there is changed) or "moved" (it forwards
+// to "address"). TO PUT THE OLD SITE BACK: "address" back to the old address, "old" and "old_mode" taken out, then
+// node tools/address.js --write, and save (docs/ideas/newhome.md, "Putting the old site back", says what else).
 //
 // THE PLACES (each a pattern, so a new page is covered without a new line here):
 //   public/*.html      the address and picture a message app shows (og:url, og:image), and any
@@ -37,6 +47,17 @@ function setting() {
   try { j = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'site.json'), 'utf8')); } catch (e) { die('tools/site.json cannot be read: ' + e.message); }
   if (!j || typeof j.address !== 'string' || !LIVE.test(j.address)) die('tools/site.json must hold {"address": "https://..."}: https, a plain name, no slash at the end.');
   return j.address;
+}
+
+// The move, if one is on: {old, mode}. Both or neither; the old address is never the address the site lives at.
+function move() {
+  const a = setting();
+  let j = {};
+  try { j = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'site.json'), 'utf8')); } catch (e) {}
+  if (j.old === undefined && j.old_mode === undefined) return { old: '', mode: '' };
+  if (typeof j.old !== 'string' || !LIVE.test(j.old) || j.old === a) die('tools/site.json: "old" must be the address the site moved from (https, a plain name, no slash at the end, not the same as "address").');
+  if (j.old_mode !== 'paused' && j.old_mode !== 'moved') die('tools/site.json: "old_mode" must be "paused" or "moved" when "old" is there. To put the old site back, take both out.');
+  return { old: j.old, mode: j.old_mode };
 }
 
 // What each place must say, for an address a and a move m ({mode, to}). Each rule: [pattern, what goes in].
@@ -83,7 +104,7 @@ function walk(dir, a, m, write) {
 
 // The address written anywhere a rule does not cover: every text file of the site, the upload and the tools.
 function strays(a) {
-  const out = [], names = [host(a)];
+  const out = [], names = [host(a)].concat(move().old ? [host(move().old)] : []);
   const R = rules(a, { mode: '', to: '' });
   function look(file, rel, rs) {
     let s = fs.readFileSync(file, 'utf8');
@@ -99,7 +120,7 @@ function strays(a) {
       look(f, 'public/' + r, r.endsWith('.html') && !r.includes('/') ? R.html : R[r]);
     });
   })(PUBLIC, '');
-  ['.github/workflows/publish.yml', '.github/workflows/publish-second.yml', 'tools/check.sh', 'tools/locker-test.sh', 'tools/stamp.sh', 'tools/build-index.js'].forEach(r => {
+  ['.github/workflows/publish.yml', '.github/workflows/publish-second.yml', '.github/scripts/which-space.sh', 'tools/check.sh', 'tools/locker-test.sh', 'tools/stamp.sh', 'tools/build-index.js'].forEach(r => {
     const f = path.join(ROOT, r);
     if (fs.existsSync(f)) look(f, r, null);
   });
@@ -119,6 +140,11 @@ if (args[0] === '--print') {
   console.log(args[1] === 'second' ? second() : setting()); process.exit(0);
 }
 
+if (args[0] === '--plan') {
+  const m = move();
+  console.log('site=' + setting() + '\nold=' + m.old + '\nold_mode=' + m.mode); process.exit(0);
+}
+
 if (args[0] === '--stamp') {
   const dir = path.resolve(args[1] || ''), a = opt('--as'), mode = opt('--mode'), to = opt('--to');
   if (!args[1] || !fs.existsSync(path.join(dir, 'js', 'core.js'))) die('Give a folder that is a copy of public/: node tools/address.js --stamp <folder> --as <address>');
@@ -136,6 +162,7 @@ if (args[0] === '--stamp') {
 }
 
 const a = setting();
+move();   // (a setting that is half there stops everything here, before a check can pass)
 if (args[0] === '--write') {
   const r = walk(PUBLIC, a, { mode: '', to: '' }, true);
   if (r.wrong.length) die('Could not write the address: ' + r.wrong.join('; '));

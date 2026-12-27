@@ -1,4 +1,5 @@
 {
-  "address": "https://qriousart.com",
-  "second": "https://aj.qriousart.com"
+  "address": "https://aj.qriousart.com",
+  "old": "https://qriousart.com",
+  "old_mode": "paused"
 }

@@ -33,3 +33,4 @@ To keep pictures of the screen as a test goes, give a folder: `SHOTS=/some/folde
 | `mk.js` | Makes the made-up drawings. Not a test. |
 
 When the engine changes on purpose (a new kind of step), `engine-was.js` stays as it is: it is the proof that what was drawn before still draws the same.
+| `pause.js` | DRAWING THROUGH THE PAUSE (27 Dec 2026, the run `newhome`, leg 3). Starts its own server, needs nothing else. The site as it was before the move with a made-up AJ signed in; then the very copy the upload makes for the old address, paused, over the same folder: the page left open, a reload, more strokes, the server's folder the same byte for byte; then the copy stamped "moved": every page leads to "Move my things" and the file holds every stroke. Run it after any change to the upload, to the pause or to what a device keeps. |

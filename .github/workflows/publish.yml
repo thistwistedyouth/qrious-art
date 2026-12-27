@@ -6,16 +6,30 @@
 #   public_html/ if left out; ./ if the login already opens in the web folder).
 # Until they are entered, the upload is skipped and says so.
 # Copied on 7 Dec 2026 from qrious-fruity, which is where to look if this one breaks.
+#
+# THE MOVE (the run newhome, leg 3, 27 Dec 2026; docs/ideas/newhome.md). There are two spaces, each with its own login:
+#   FTP_...      the login entered on 7 Dec 2026, for the space of the first address.
+#   AJ_FTP_...   the login entered in leg 2, for the space of the new address.
+# What goes where is decided by ONE setting, tools/site.json (node tools/address.js --plan prints it):
+#   no "old" in the setting      public/, the site itself, goes to the space of "address". Nothing goes anywhere else.
+#   "old" and "old_mode" there   a move is on. public/ goes to the space of "address". The space of "old" gets a
+#                                stamped COPY that says "paused" or "moved" (the old_mode).
+# WHICH LOGIN OPENS WHICH SPACE IS NEVER TAKEN ON TRUST. Before anything is uploaded each login is asked which address
+# its space serves (.github/scripts/which-space.sh: it reads the front page there, and changes nothing). The site
+# goes to the login whose space serves "address", the copy to the one whose space serves "old". If that cannot be
+# told, or both say the same, the run stops and uploads nothing. So putting the old site back is the same recipe
+# with the two addresses changed round in the setting.
+# ONLY A SAVE TO MAIN UPLOADS. A run for any other line is a rehearsal: everything up to the uploads, and no upload.
 
 name: Check and upload
 
 on:
   push:
-    branches: [main]
+    branches: [main, claude/zealous-pasteur-vg3zan]
   workflow_dispatch:
 
 concurrency:
-  group: publish
+  group: publish-${{ github.ref }}
   cancel-in-progress: false
 
 permissions:
@@ -25,7 +39,10 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     env:
+      UPLOAD: ${{ github.ref == 'refs/heads/main' }}
       HAS_LOGIN: ${{ secrets.FTP_SERVER != '' && secrets.FTP_USERNAME != '' && secrets.FTP_PASSWORD != '' }}
+      HAS_NEW: ${{ secrets.AJ_FTP_SERVER != '' && secrets.AJ_FTP_USERNAME != '' && secrets.AJ_FTP_PASSWORD != '' }}
+      SAME_LOGIN: ${{ secrets.AJ_FTP_SERVER == secrets.FTP_SERVER && secrets.AJ_FTP_USERNAME == secrets.FTP_USERNAME && (secrets.AJ_FTP_FOLDER || 'public_html/') == (secrets.FTP_FOLDER || 'public_html/') }}
     steps:
       - name: Get the project
         uses: actions/checkout@v5
@@ -44,55 +61,170 @@ jobs:
       - name: Stamp the pages with this save's number
         run: bash tools/stamp.sh "${GITHUB_SHA}"
 
+      # The one setting, tools/site.json: where the site lives, and whether a move is on.
+      - name: Read the setting
+        id: plan
+        run: |
+          node tools/address.js --plan >> "$GITHUB_OUTPUT"
+          node tools/address.js --plan
+
+      # A move is on: the first address's space gets a COPY that says "paused" or "moved". Only the copy is changed,
+      # never public/. Both are looked at before anything is uploaded.
+      - name: Make the old address's copy (paused or moved)
+        if: steps.plan.outputs.old != ''
+        env:
+          SITE: ${{ steps.plan.outputs.site }}
+          OLD: ${{ steps.plan.outputs.old }}
+          OLD_MODE: ${{ steps.plan.outputs.old_mode }}
+        run: |
+          cp -a public old-site
+          node tools/address.js --stamp old-site --as "$OLD" --mode "$OLD_MODE" --to "$SITE"
+          grep -q "^const SITE = '${OLD}';" old-site/api/aj.php       || { echo "::error::The old address's copy does not say the old address."; exit 1; }
+          grep -q "^const MOVED_MODE = '${OLD_MODE}';" old-site/api/aj.php || { echo "::error::The old address's copy does not say ${OLD_MODE}."; exit 1; }
+          grep -q "^const MOVED_TO = '${SITE}';" old-site/api/aj.php  || { echo "::error::The old address's copy does not say where the site lives now."; exit 1; }
+          grep -qF "QA.MOVED = { mode: \"${OLD_MODE}\", to: \"${SITE}\" };" old-site/js/core.js || { echo "::error::The old address's pages do not say ${OLD_MODE}."; exit 1; }
+          [ -f old-site/move.html ] && [ -f old-site/js/move.js ]     || { echo "::error::The old address's copy has no Move my things page."; exit 1; }
+          grep -q "^const SITE = '${SITE}';" public/api/aj.php && grep -q "^const MOVED_MODE = '';" public/api/aj.php || { echo "::error::The site's own files do not say the address the site lives at, or say paused or moved."; exit 1; }
+          echo "::notice title=The plan::The site lives at ${SITE#https://}. ${OLD#https://} gets a copy that says ${OLD_MODE}."
+
       - name: Upload waiting for the login
         if: env.HAS_LOGIN != 'true'
         run: echo "::notice title=Upload skipped::The server's login is not entered yet, so nothing was uploaded. Enter the four settings (Settings, Secrets and variables, Actions) and run this again."
 
-      # The uploader's own list must be on the server before it starts (.github/scripts/ftp-seed-state.sh says why).
-      - name: Make sure the uploader's list is on the server (a first upload)
+      # A read, before any upload: which address does each login's space serve? The site goes to the space that serves
+      # the address it lives at; the paused or moved copy to the space that serves the old address. Anything else stops.
+      - name: Ask each login which address its space serves (a read, nothing changes)
+        id: spaces
         if: env.HAS_LOGIN == 'true'
         env:
-          FTP_SERVER: ${{ secrets.FTP_SERVER }}
-          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
-          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-          FTP_FOLDER: ${{ secrets.FTP_FOLDER || 'public_html/' }}
+          SITE: ${{ steps.plan.outputs.site }}
+          OLD: ${{ steps.plan.outputs.old }}
+          FIRST_SERVER: ${{ secrets.FTP_SERVER }}
+          FIRST_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FIRST_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+          FIRST_FOLDER: ${{ secrets.FTP_FOLDER || 'public_html/' }}
+          NEW_SERVER: ${{ secrets.AJ_FTP_SERVER }}
+          NEW_USERNAME: ${{ secrets.AJ_FTP_USERNAME }}
+          NEW_PASSWORD: ${{ secrets.AJ_FTP_PASSWORD }}
+          NEW_FOLDER: ${{ secrets.AJ_FTP_FOLDER || 'public_html/' }}
+        run: |
+          stop() { echo "::error title=$1::$2 Nothing was uploaded."; exit 1; }
+          first="$(FTP_SERVER="$FIRST_SERVER" FTP_USERNAME="$FIRST_USERNAME" FTP_PASSWORD="$FIRST_PASSWORD" bash .github/scripts/which-space.sh "${FIRST_FOLDER#./}")" || exit 1
+          new=""
+          if [ "$HAS_NEW" = "true" ]; then
+            [ "$SAME_LOGIN" = "true" ] && stop "One login entered twice" "The two logins in the locked settings (FTP_... and AJ_FTP_...) are the same login and folder."
+            new="$(FTP_SERVER="$NEW_SERVER" FTP_USERNAME="$NEW_USERNAME" FTP_PASSWORD="$NEW_PASSWORD" bash .github/scripts/which-space.sh "${NEW_FOLDER#./}")" || exit 1
+          fi
+          echo "The first login (FTP_...) opens the space of ${first#https://}."
+          if [ -n "$new" ]; then echo "The second login (AJ_FTP_...) opens the space of ${new#https://}."; else echo "The second login (AJ_FTP_...) is not entered."; fi
+          [ -n "$new" ] && [ "$first" = "$new" ] && stop "Two logins, one address" "Both logins open a space that serves ${first#https://}, so it cannot be told which is which."
+          site_login=""; old_login=""
+          [ "$first" = "$SITE" ] && site_login=first
+          [ "$new" = "$SITE" ] && site_login=new
+          [ -z "$site_login" ] && stop "No space for the site" "Neither login opens the space of ${SITE#https://}, where the setting says the site lives."
+          if [ -n "$OLD" ]; then
+            [ "$first" = "$OLD" ] && old_login=first
+            [ "$new" = "$OLD" ] && old_login=new
+            [ -z "$old_login" ] && stop "No space for the old address" "A move is on, and neither login opens the space of ${OLD#https://}, the address the site moved from."
+          fi
+          echo "site_login=$site_login" >> "$GITHUB_OUTPUT"
+          echo "old_login=$old_login" >> "$GITHUB_OUTPUT"
+          if [ -n "$OLD" ]; then echo "::notice title=What goes where::The site goes to the $site_login login's space (${SITE#https://}). The ${{ steps.plan.outputs.old_mode }} copy goes to the $old_login login's space (${OLD#https://})."
+          else echo "::notice title=What goes where::The site goes to the $site_login login's space (${SITE#https://}). No move is on, so nothing goes anywhere else."; fi
+
+      - name: A rehearsal, so nothing is uploaded
+        if: env.UPLOAD != 'true'
+        run: echo "::notice title=A rehearsal::This run is not for main, so nothing was uploaded. Everything before the uploads ran."
+
+      # ---------------- the old address's space, only while a move is on: the paused or moved copy ----------------
+      # It goes first, so that when a pause starts the old address stops taking changes before anything else happens.
+      # The uploader's own list must be on the server before it starts (.github/scripts/ftp-seed-state.sh says why).
+      - name: Make sure the uploader's list is in the old address's space
+        if: env.HAS_LOGIN == 'true' && env.UPLOAD == 'true' && steps.plan.outputs.old != ''
+        env:
+          FTP_SERVER: ${{ steps.spaces.outputs.old_login == 'first' && secrets.FTP_SERVER || secrets.AJ_FTP_SERVER }}
+          FTP_USERNAME: ${{ steps.spaces.outputs.old_login == 'first' && secrets.FTP_USERNAME || secrets.AJ_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ steps.spaces.outputs.old_login == 'first' && secrets.FTP_PASSWORD || secrets.AJ_FTP_PASSWORD }}
+          FTP_FOLDER: ${{ steps.spaces.outputs.old_login == 'first' && (secrets.FTP_FOLDER || 'public_html/') || (secrets.AJ_FTP_FOLDER || 'public_html/') }}
         run: |
           folder="${FTP_FOLDER#./}"
           bash .github/scripts/ftp-seed-state.sh "${folder}.qrious-art-uploaded.json"
 
       # Two tries: a host drops the upload's data connection now and then.
-      - name: Upload the site to the server (FTP with TLS)
-        id: upload1
-        if: env.HAS_LOGIN == 'true'
+      - name: Upload the paused or moved copy to the old address's space (FTP with TLS)
+        id: uploadold
+        if: env.HAS_LOGIN == 'true' && env.UPLOAD == 'true' && steps.plan.outputs.old != ''
         continue-on-error: true
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
+          server: ${{ steps.spaces.outputs.old_login == 'first' && secrets.FTP_SERVER || secrets.AJ_FTP_SERVER }}
+          username: ${{ steps.spaces.outputs.old_login == 'first' && secrets.FTP_USERNAME || secrets.AJ_FTP_USERNAME }}
+          password: ${{ steps.spaces.outputs.old_login == 'first' && secrets.FTP_PASSWORD || secrets.AJ_FTP_PASSWORD }}
           protocol: ftps
           port: 21
-          local-dir: ./public/
-          server-dir: ${{ secrets.FTP_FOLDER || 'public_html/' }}
+          local-dir: ./old-site/
+          server-dir: ${{ steps.spaces.outputs.old_login == 'first' && (secrets.FTP_FOLDER || 'public_html/') || (secrets.AJ_FTP_FOLDER || 'public_html/') }}
           state-name: .qrious-art-uploaded.json
 
-      - name: Upload again if the connection dropped
-        if: env.HAS_LOGIN == 'true' && steps.upload1.outcome == 'failure'
+      - name: Upload the copy again if the connection dropped
+        if: env.HAS_LOGIN == 'true' && env.UPLOAD == 'true' && steps.plan.outputs.old != '' && steps.uploadold.outcome == 'failure'
         uses: SamKirkland/FTP-Deploy-Action@v4.3.5
         with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
+          server: ${{ steps.spaces.outputs.old_login == 'first' && secrets.FTP_SERVER || secrets.AJ_FTP_SERVER }}
+          username: ${{ steps.spaces.outputs.old_login == 'first' && secrets.FTP_USERNAME || secrets.AJ_FTP_USERNAME }}
+          password: ${{ steps.spaces.outputs.old_login == 'first' && secrets.FTP_PASSWORD || secrets.AJ_FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./old-site/
+          server-dir: ${{ steps.spaces.outputs.old_login == 'first' && (secrets.FTP_FOLDER || 'public_html/') || (secrets.AJ_FTP_FOLDER || 'public_html/') }}
+          state-name: .qrious-art-uploaded.json
+
+      # ---------------- the site itself, to the space of the address it lives at ----------------
+      # What the server keeps there (the private folder, shelf/, api/hidden.json) is not in the project and is never
+      # touched by an upload.
+      - name: Make sure the uploader's list is in the site's space
+        if: env.HAS_LOGIN == 'true' && env.UPLOAD == 'true'
+        env:
+          FTP_SERVER: ${{ steps.spaces.outputs.site_login == 'first' && secrets.FTP_SERVER || secrets.AJ_FTP_SERVER }}
+          FTP_USERNAME: ${{ steps.spaces.outputs.site_login == 'first' && secrets.FTP_USERNAME || secrets.AJ_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ steps.spaces.outputs.site_login == 'first' && secrets.FTP_PASSWORD || secrets.AJ_FTP_PASSWORD }}
+          FTP_FOLDER: ${{ steps.spaces.outputs.site_login == 'first' && (secrets.FTP_FOLDER || 'public_html/') || (secrets.AJ_FTP_FOLDER || 'public_html/') }}
+        run: |
+          folder="${FTP_FOLDER#./}"
+          bash .github/scripts/ftp-seed-state.sh "${folder}.qrious-art-uploaded.json"
+
+      - name: Upload the site to its space (FTP with TLS)
+        id: uploadsite
+        if: env.HAS_LOGIN == 'true' && env.UPLOAD == 'true'
+        continue-on-error: true
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ steps.spaces.outputs.site_login == 'first' && secrets.FTP_SERVER || secrets.AJ_FTP_SERVER }}
+          username: ${{ steps.spaces.outputs.site_login == 'first' && secrets.FTP_USERNAME || secrets.AJ_FTP_USERNAME }}
+          password: ${{ steps.spaces.outputs.site_login == 'first' && secrets.FTP_PASSWORD || secrets.AJ_FTP_PASSWORD }}
           protocol: ftps
           port: 21
           local-dir: ./public/
-          server-dir: ${{ secrets.FTP_FOLDER || 'public_html/' }}
+          server-dir: ${{ steps.spaces.outputs.site_login == 'first' && (secrets.FTP_FOLDER || 'public_html/') || (secrets.AJ_FTP_FOLDER || 'public_html/') }}
+          state-name: .qrious-art-uploaded.json
+
+      - name: Upload the site again if the connection dropped
+        if: env.HAS_LOGIN == 'true' && env.UPLOAD == 'true' && steps.uploadsite.outcome == 'failure'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ steps.spaces.outputs.site_login == 'first' && secrets.FTP_SERVER || secrets.AJ_FTP_SERVER }}
+          username: ${{ steps.spaces.outputs.site_login == 'first' && secrets.FTP_USERNAME || secrets.AJ_FTP_USERNAME }}
+          password: ${{ steps.spaces.outputs.site_login == 'first' && secrets.FTP_PASSWORD || secrets.AJ_FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./public/
+          server-dir: ${{ steps.spaces.outputs.site_login == 'first' && (secrets.FTP_FOLDER || 'public_html/') || (secrets.AJ_FTP_FOLDER || 'public_html/') }}
           state-name: .qrious-art-uploaded.json
 
       # A read from GitHub's own computer. It never fails the run: a new name can take hours to be found,
       # and some hosts turn GitHub away. Open the address yourself: that is the look that counts.
       - name: Read the live site
-        if: env.HAS_LOGIN == 'true'
+        if: env.HAS_LOGIN == 'true' && env.UPLOAD == 'true'
         run: |
           site="$(node tools/address.js --print)"   # the one setting, tools/site.json
           for try in 1 2 3; do
@@ -104,6 +236,7 @@ jobs:
               for f in $(echo "$page" | grep -oE '(js|css)/[A-Za-z0-9._-]+\.(js|css)\?v=[0-9a-f]+' | sort -u); do
                 curl -sS -L --max-time 20 "$site/$f" -o /tmp/live-file || true
                 cmp -s /tmp/live-file "public/${f%%\?*}" || old="$old ${f%%\?*}"
+                sleep 1   # (the new space's guard turns away many quick reads from one computer)
               done
               if [ -n "$old" ]; then echo "::warning title=Old files on the live site::The page is new but these are not the ones just uploaded:$old"; exit 0; fi
               echo "::notice title=Live::${site#https://} has this save, and its scripts and styles match."; exit 0
@@ -112,10 +245,33 @@ jobs:
           done
           echo "::notice title=Not seen yet::The upload ran, but GitHub could not read this save at ${site#https://}. A new name can take a few hours to be found. Open the address yourself."
 
+      # The old address, while a move is on: it must carry this save, say paused or moved, and change nothing.
+      # The one question sent is refused before the server looks at anything, in either mode. Never fails the run.
+      - name: Read the old address
+        if: env.HAS_LOGIN == 'true' && env.UPLOAD == 'true' && steps.plan.outputs.old != ''
+        env:
+          SITE: ${{ steps.plan.outputs.site }}
+          OLD: ${{ steps.plan.outputs.old }}
+          OLD_MODE: ${{ steps.plan.outputs.old_mode }}
+        run: |
+          seen=""
+          for try in 1 2 3; do
+            page="$(curl -sS --max-time 20 "$OLD/?$(date +%s)" || true)"
+            if echo "$page" | grep -q "content=\"${GITHUB_SHA}\""; then seen=1; break; fi
+            sleep 10
+          done
+          if [ -z "$seen" ]; then echo "::warning title=The old address is not ${OLD_MODE} yet::GitHub could not read this save at ${OLD#https://}. Open it yourself before going on."; exit 0; fi
+          core="$(curl -sS --max-time 20 "$OLD/js/core.js?v=${GITHUB_SHA:0:8}" || true)"
+          echo "$core" | grep -qF "QA.MOVED = { mode: \"${OLD_MODE}\", to: \"${SITE}\" };" || { echo "::warning title=The old address's pages do not say ${OLD_MODE}::${OLD#https://} has this save, but its first script does not say ${OLD_MODE}. Open it yourself before going on."; exit 0; }
+          answer="$(curl -sS --max-time 20 -X POST -H 'X-QriousArt: 1' -H 'Content-Type: application/json' -d '{}' -w '\n%{http_code}' "$OLD/api/aj.php?a=ping" || true)"
+          if [ "$OLD_MODE" = "paused" ]; then want='"error":"moving"'; else want='"error":"moved"'; fi
+          if echo "$answer" | grep -qF "$want"; then echo "::notice title=The old address::${OLD#https://} has this save, says ${OLD_MODE}, and refuses every change."
+          else echo "::warning title=The old address's refusal was not seen::${OLD#https://} says ${OLD_MODE} on its pages, but GitHub did not get its server's refusal of a change (it answered $(echo "$answer" | tail -1)). The host may have turned GitHub away. Do not go on until a session has read it."; fi
+
       # AJ's sign-in is the one piece of code that runs on the server. If the server ever stopped running it,
       # it would hand out the code as text and the sign-in would stop working. Never fails the run, like the read above.
       - name: Read AJ's sign-in
-        if: env.HAS_LOGIN == 'true'
+        if: env.HAS_LOGIN == 'true' && env.UPLOAD == 'true'
         run: |
           site="$(node tools/address.js --print)"
           answer="$(curl -sS -L --max-time 20 "$site/api/aj.php?a=ping" || true)"
