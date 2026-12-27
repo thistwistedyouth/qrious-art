@@ -136,3 +136,24 @@ ALL THE LEGS ARE DONE AND IT IS LIVE (20 Dec 2026, Clive: "Go live."). The baton
 Paste this into a fresh session, only when the answer is yes:
 
 > QRIOUSART, `shape`: Yes, go live. Read `CLAUDE.md`, `STATUS.md` and `docs/ideas/shape.md` first. Join the side line `claude/wizardly-goldberg-ukwq7i` onto `main` and nothing more (if `main` has moved, join `main` into the side line first and run `node tools/build-index.js` and `bash tools/check.sh`), watch the upload, and write it into `STATUS.md`.
+
+## Run: `newhome` (AJ's site moves from qriousart.com to aj.qriousart.com)
+The plan: `docs/ideas/newhome.md`. Mode: SAFE (it touches the sign-in's two files, and a mistake could put drawings out of reach). The side line: `claude/festive-lovelace-4j2oss`. Clive, 27 Dec 2026: "move AJ's site from qriousart.com to aj.qriousart.com. A copy and a change of address, no new features." It stops after every leg, and each of legs 2 and 3 starts only on his words.
+
+NOTHING IS LIVE. Delete nothing. If something could lose a drawing, stop and ask.
+
+| Leg | What | State |
+|---|---|---|
+| 1 | Build and test on the side line: (a) the "Move my things" file and page (switch `move`), (b) the address through one setting (`tools/site.json`, `tools/address.js`), (c) forwarding of old shared links, replays and invitations, (d) a sign-in at one address never works at the other. Made-up drawings and passwords, the full tests. STOP and show Clive | |
+| 2 | THE COPY, only on Clive's "Yes, copy it". One step at a time: a backup of the server's files, the private folder among them, tested; the copy to the new hosting; where its upload login goes in GitHub's locked settings; the copy checked at the new address while qriousart.com carries on. STOP and show Clive | |
+| 3 | THE SWITCH, only on Clive's "Yes, move it". Pause saving at the old address, copy the last changes, turn on the forwarding, a short list to check with AJ. "Move my things" stays at the old address for three months and the old site stays ready to put back | |
+
+### The baton for leg 2
+Paste this into a fresh session, only when the answer is yes:
+
+> QRIOUSART, `newhome`: Yes, copy it. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/RELAY.md` and `docs/ideas/newhome.md` first. Do leg 2 and nothing more, on the side line `claude/festive-lovelace-4j2oss`: walk me through it one step at a time, and wait for me after each step. A backup of the server's files, the private folder among them, and a test that it opens; the copy to the new hosting; where its upload login goes in GitHub's locked settings; then check the copy at the new address while qriousart.com carries on. Never ask me for a password in the chat. Delete nothing. This repo is public: write nothing in it about prices, companies or plans to sell. STOP and show me.
+
+### The baton for leg 3
+Paste this into a fresh session, only when the answer is yes:
+
+> QRIOUSART, `newhome`: Yes, move it. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/RELAY.md` and `docs/ideas/newhome.md` first. Do leg 3 and nothing more, one step at a time, waiting for me after each: pause saving at the old address, copy the last changes, turn on the forwarding, and give me a short list to check with AJ. Keep the "Move my things" page at the old address for three months and the old site ready to put back. Never ask me for a password in the chat. Delete nothing. If something could lose a drawing, stop and ask.
