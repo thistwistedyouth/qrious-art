@@ -1,0 +1,137 @@
+# The copy at the second address (the run newhome, leg 2; docs/ideas/newhome.md).
+# It makes a COPY of public/, writes the second address into the copy (tools/site.json, "second";
+# node tools/address.js --stamp) and uploads the copy to the second address's own space.
+# It never touches the first address: that is .github/workflows/publish.yml, which this file leaves alone.
+#
+# The second space's login lives only in this project's locked settings
+# (Settings, Secrets and variables, Actions), typed in by its keeper:
+#   AJ_FTP_SERVER, AJ_FTP_USERNAME, AJ_FTP_PASSWORD, and AJ_FTP_FOLDER (ending in a slash;
+#   public_html/ if left out; ./ if the login already opens in the web folder).
+# Until they are entered, the upload is skipped and says so.
+# If they are the same login and folder as the first address's, nothing is uploaded: a copy that says
+# another address must never land on the site itself.
+#
+# What it uploads is the site's own files only. The server's own things (the private folder, shelf/,
+# api/hidden.json) are not in the project: they are copied by hand, once, from the backup.
+
+name: Check and upload the copy (second address)
+
+on:
+  push:
+    branches: [claude/festive-lovelace-4j2oss]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-second
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  publish-second:
+    runs-on: ubuntu-latest
+    env:
+      HAS_LOGIN: ${{ secrets.AJ_FTP_SERVER != '' && secrets.AJ_FTP_USERNAME != '' && secrets.AJ_FTP_PASSWORD != '' }}
+      SAME_LOGIN: ${{ secrets.AJ_FTP_SERVER == secrets.FTP_SERVER && secrets.AJ_FTP_USERNAME == secrets.FTP_USERNAME && (secrets.AJ_FTP_FOLDER || 'public_html/') == (secrets.FTP_FOLDER || 'public_html/') }}
+    steps:
+      - name: Get the project
+        uses: actions/checkout@v5
+
+      - name: List the published pieces
+        run: node tools/build-index.js
+
+      - name: Run the quick round
+        run: bash tools/check.sh
+
+      - name: Stamp the pages with this save's number
+        run: bash tools/stamp.sh "${GITHUB_SHA}"
+
+      # The copy: the same files, saying the second address. Only the copy is changed, never public/.
+      - name: Make the copy and write the second address into it
+        run: |
+          second="$(node tools/address.js --print second)"
+          cp -a public second-site
+          node tools/address.js --stamp second-site --as "$second"
+          grep -q "^const SITE = '${second}';" second-site/api/aj.php || { echo "::error::The copy's server program does not say the second address."; exit 1; }
+          grep -q "^const MOVED_MODE = '';" second-site/api/aj.php || { echo "::error::The copy says paused or moved. It must say neither."; exit 1; }
+
+      - name: Upload waiting for the login
+        if: env.HAS_LOGIN != 'true'
+        run: echo "::notice title=Upload skipped::The second space's login is not entered yet, so nothing was uploaded. Enter AJ_FTP_SERVER, AJ_FTP_USERNAME, AJ_FTP_PASSWORD and AJ_FTP_FOLDER (Settings, Secrets and variables, Actions)."
+
+      - name: Stop if the login is the first address's own
+        if: env.HAS_LOGIN == 'true' && env.SAME_LOGIN == 'true'
+        run: |
+          echo "::error title=Same login as the site itself::The second space's login and folder are the same as the first address's. Nothing was uploaded. Enter the login of the NEW space."
+          exit 1
+
+      - name: Make sure the uploader's list is on the server (a first upload)
+        if: env.HAS_LOGIN == 'true' && env.SAME_LOGIN != 'true'
+        env:
+          FTP_SERVER: ${{ secrets.AJ_FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.AJ_FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.AJ_FTP_PASSWORD }}
+          FTP_FOLDER: ${{ secrets.AJ_FTP_FOLDER || 'public_html/' }}
+        run: |
+          folder="${FTP_FOLDER#./}"
+          bash .github/scripts/ftp-seed-state.sh "${folder}.qrious-art-uploaded.json"
+
+      # Two tries: a host drops the upload's data connection now and then.
+      - name: Upload the copy to the second space (FTP with TLS)
+        id: upload1
+        if: env.HAS_LOGIN == 'true' && env.SAME_LOGIN != 'true'
+        continue-on-error: true
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.AJ_FTP_SERVER }}
+          username: ${{ secrets.AJ_FTP_USERNAME }}
+          password: ${{ secrets.AJ_FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./second-site/
+          server-dir: ${{ secrets.AJ_FTP_FOLDER || 'public_html/' }}
+          state-name: .qrious-art-uploaded.json
+
+      - name: Upload again if the connection dropped
+        if: env.HAS_LOGIN == 'true' && env.SAME_LOGIN != 'true' && steps.upload1.outcome == 'failure'
+        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
+        with:
+          server: ${{ secrets.AJ_FTP_SERVER }}
+          username: ${{ secrets.AJ_FTP_USERNAME }}
+          password: ${{ secrets.AJ_FTP_PASSWORD }}
+          protocol: ftps
+          port: 21
+          local-dir: ./second-site/
+          server-dir: ${{ secrets.AJ_FTP_FOLDER || 'public_html/' }}
+          state-name: .qrious-art-uploaded.json
+
+      # A read from GitHub's own computer. It never fails the run: a new name can take hours to be found.
+      - name: Read the copy at the second address
+        if: env.HAS_LOGIN == 'true' && env.SAME_LOGIN != 'true'
+        run: |
+          site="$(node tools/address.js --print second)"
+          for try in 1 2 3; do
+            page="$(curl -sS -L --max-time 20 "$site/?$(date +%s)" || true)"
+            if echo "$page" | grep -q "content=\"${GITHUB_SHA}\""; then
+              old=""
+              for f in $(echo "$page" | grep -oE '(js|css)/[A-Za-z0-9._-]+\.(js|css)\?v=[0-9a-f]+' | sort -u); do
+                curl -sS -L --max-time 20 "$site/$f" -o /tmp/live-file || true
+                cmp -s /tmp/live-file "second-site/${f%%\?*}" || old="$old ${f%%\?*}"
+              done
+              if [ -n "$old" ]; then echo "::warning title=Old files at the second address::The page is new but these are not the ones just uploaded:$old"; exit 0; fi
+              echo "::notice title=The copy is up::${site#https://} has this save, and its scripts and styles match."; exit 0
+            fi
+            sleep 10
+          done
+          echo "::notice title=Not seen yet::The upload ran, but GitHub could not read this save at ${site#https://}. A new name can take a few hours to be found. Open the address yourself."
+
+      # The copy's server program must answer, and must say it lives at the second address.
+      - name: Read the copy's sign-in
+        if: env.HAS_LOGIN == 'true' && env.SAME_LOGIN != 'true'
+        run: |
+          site="$(node tools/address.js --print second)"
+          answer="$(curl -sS -L --max-time 20 "$site/api/aj.php?a=ping" || true)"
+          if echo "$answer" | grep -q '"app":"qriousart"'; then echo "::notice title=Sign-in::The copy's sign-in answers."
+          elif echo "$answer" | grep -q '<?php'; then echo "::warning title=Sign-in not running::The second space is showing the sign-in's code as text instead of running it. PHP is not switched on there."
+          else echo "::warning title=Sign-in not answering::api/aj.php did not answer as expected at the second address. Open $site/locker.html yourself."; fi

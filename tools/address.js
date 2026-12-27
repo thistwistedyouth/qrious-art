@@ -5,6 +5,9 @@
 //   node tools/address.js            checks: every place that names the address agrees with the setting, and the
 //                                    address is written nowhere else. tools/check.sh runs this. Changes nothing.
 //   node tools/address.js --print    prints the address (the upload and the tests read it this way).
+//   node tools/address.js --print second
+//                                    prints the SECOND address, "second" in tools/site.json: where a stamped copy of
+//                                    the site is uploaded and tried (leg 2 of newhome; .github/workflows/publish-second.yml).
 //   node tools/address.js --write    writes the setting into every place in public/. Run it after changing the setting.
 //   node tools/address.js --stamp <folder> --as <address> [--mode paused|moved --to <address>]
 //                                    writes another address into A COPY of public/ (never the project's own): the
@@ -96,14 +99,25 @@ function strays(a) {
       look(f, 'public/' + r, r.endsWith('.html') && !r.includes('/') ? R.html : R[r]);
     });
   })(PUBLIC, '');
-  ['.github/workflows/publish.yml', 'tools/check.sh', 'tools/locker-test.sh', 'tools/stamp.sh', 'tools/build-index.js'].forEach(r => {
+  ['.github/workflows/publish.yml', '.github/workflows/publish-second.yml', 'tools/check.sh', 'tools/locker-test.sh', 'tools/stamp.sh', 'tools/build-index.js'].forEach(r => {
     const f = path.join(ROOT, r);
     if (fs.existsSync(f)) look(f, r, null);
   });
   return out;
 }
 
-if (args[0] === '--print') { console.log(setting()); process.exit(0); }
+// The second address: a copy of the site, stamped, lives there while it is tried. Never the same as the first.
+function second() {
+  const a = setting();
+  let j = {};
+  try { j = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'site.json'), 'utf8')); } catch (e) {}
+  if (typeof j.second !== 'string' || !LIVE.test(j.second) || j.second === a) die('tools/site.json has no "second" address (https, a plain name, no slash at the end, not the same as "address").');
+  return j.second;
+}
+if (args[0] === '--print') {
+  if (args[1] && args[1] !== 'second') die('--print, or --print second.');
+  console.log(args[1] === 'second' ? second() : setting()); process.exit(0);
+}
 
 if (args[0] === '--stamp') {
   const dir = path.resolve(args[1] || ''), a = opt('--as'), mode = opt('--mode'), to = opt('--to');
