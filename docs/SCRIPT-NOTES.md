@@ -253,3 +253,51 @@ Purpose: what a later session needs to know before touching the steps `merge` an
 - lightbox.js: `open(items, at, {play, onclose})`; an item may have `watch()` giving the drawing (the page fetches it; the lightbox never does). `watch()` plays it on its own canvas with `QA.replayer` (`snaps: 2, patch: true, rest: 1`, about `WATCH_MS`), `pausePlay`, `resumePlay`, `stopPlay` (on close, step and a new watch). The class `pic-full` on the dialog and `pic-open` on the page. The arrow keys listen on the document while it is open.
 - home.js: `GALLERY` (needs `simple`), `PHONEPIC` (touch, screen under 600). `frontItem(piece)` and `openFront(piece, play)`; `nameCard(piece, words)` paints a name on #heroCanvas; `heroHold()` also waits while the lightbox is open.
 - timeline.js: `boxItem` gives a studio drawing `watch` (not one still to come down from the locker); the link is then "Full replay". aj.js `postPublish` answers `noPics: true` when the drawing went up but its pictures did not; timeline.js `postDone` and studio.js say so for 9 s.
+
+
+## js/move.js
+
+Moved here on 27 Dec 2026 (the run `newhome`), word for word, from the top of `public/js/move.js`, to keep the site's own files under their weight.
+
+QriousArt: "Move my things" (27 Dec 2026, the switch `move`; the run newhome, docs/ideas/newhome.md).
+
+A browser keeps what a person makes under the address it was made at. So when the site moves to a new
+address, the same device starts empty there, and its things stay behind under the old one. This page carries
+them: ONE FILE of everything kept only on this device, for every sketchbook on it, signed in or not, and the
+way to open that file again. NOTHING IS SENT ANYWHERE: the file is made in this browser and goes to this
+device's downloads. This script never asks the server anything.
+
+THE FILE is plain text, one thing on each line, so a very big one is read a line at a time:
+  line 1      {app:"qriousart", kind:"move", v:1, made, from, lines}
+  {k:"note", key, value}            a small note from the browser's simple storage, as it was kept
+  {k:"drawing", book, doc, meta}    a studio drawing, whole (the steps written since its last whole copy are
+                                    joined on), and its card. book is "" or "dad". Older versions come too
+  {k:"paper", book, piece, meta}    a paper piece and its card
+  {k:"bin", book, item}             a piece in the recycle bin, as it lies there
+  last line   {k:"end", lines}      so a file cut short on the way is noticed
+A sign-in is never in it, nor the pictures a device keeps only for speed.
+
+OPENING A FILE NEVER REPLACES ANYTHING, AND NEVER CHANGES WHAT IS ALREADY HERE. A thing that is not here is
+added. One that is here and the same is left. One that is here and different stays as it is, and the one
+from the file comes in beside it as "Name (moved)", under a name made from its own, so opening the same file
+twice makes no doubles. A setting already chosen here is kept. The page then says what it did, in numbers.
+
+The stores that hold a person's own work, by name (the second sketchbook's gain -dad): `qriousart` (docs, meta), `qriousart-paper` (pieces, meta), `qriousart-bin` (items). main: the things; card: their cards for lists; key: what tells one from another. `js/core.js` and `js/paper.js` make them the same way.
+
+Left behind on purpose, because each is made again by itself: `qriousart-steps` (joined into each drawing here), `qriousart-bincards`, `qriousart-layers`, `qriousart-pics`.
+
+The small notes, by name without -dad, and how each is opened at the other end. never: not carried (a sign-in, or a number learnt again): `qa-aj-key`, `qa-locker-key`, `qa-unpacked`, `qa-moved-at`. list, ids, map: joined, what is here first: `qa-doodles`, `qa-finished`, `qa-scrap`, `qa-owner`, `qa-autokeep`. Every other `qa-` note is "one": taken if nothing is here; if something different is here, that stays (`qa-settings`, `qa-book`, `qa-who`, `qa-pads`, `qa-trail`, `qa-brush`, `qa-blendset`, `qa-strength`, `qa-rescue`, `qa-backup-at`, `qa-fingers`, `qa-ghost`, `qa-ghost-fade`, `qa-zoomback`, `qa-zoomguide`).
+
+Opening a store: when a file is being opened, a store that is not here yet is made, exactly as the site makes it. Otherwise a store that is not here is left unmade, and the answer is null.
+
+A thing that is here and different: the one here stays. The one from the file comes in beside it, under a name made from its own (its name, then "m", then when it was last changed), so the same file opened again finds it and makes no second one.
+
+Making the file reads one thing at a time, never a whole store at once: a device may keep hundreds of MB. Opening a file hands it over one line at a time (`eachLine`), so even a very big file is never held whole. `thing()` takes one drawing, paper piece or bin piece, and nothing already here is ever changed by it.
+
+## js/core.js (the run `newhome`, 27 Dec 2026)
+
+`QA.ADDRESS` is this copy's own address. `QA.MOVED` is empty where the site lives. At the OLD address it says "paused" (the server changes nothing for a while: a note at the top of every page says so) or "moved" (the site lives at `to`). `tools/address.js` writes both lines from the one setting, `tools/site.json`.
+
+`QA.kept()`: how many things of a person's own this device keeps, in every sketchbook on it: drawings (older versions too), paper pieces, pieces in the bin, doodles, a rescue copy.
+
+At the old address after the move: every page goes to the same page at the new address, with the rest of its address carried along whole and unread (an invitation's word rides in the part that never reaches a server, and still does not: nothing is kept). But a device that keeps things here is sent to "Move my things" first, so nobody is taken past their own drawings. The page itself stops where it is: none of its scripts run.

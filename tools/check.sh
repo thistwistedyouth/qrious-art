@@ -847,13 +847,62 @@ sp="$(sed -n '/^function sharePiece/,/^\/\/ -----/p' public/api/aj.php)"
 echo "$sp" | grep -qF "\$p = postIndex()[\$d] ?? null;" && echo "$sp" | grep -qF "in_array(\$p['file'], hiddenList()['art'], true)" \
   && ! echo "$sp" | grep -qE 'signedIn|locker|friend|COOKIE|HTTP_HOST|writeData|putFile|privateDir' \
   && [ "$(grep -c 'sharePage(' public/api/aj.php)" = "2" ] && [ "$(grep -c 'sharePiece(' public/api/aj.php)" = "2" ] \
-  && grep -q "^const SITE = 'https://qriousart.com';" public/api/aj.php \
+  && grep -q "^const SITE = '$(node tools/address.js --print 2>/dev/null)';" public/api/aj.php \
   && grep -qF 'if (!QA.isOn("share") || !QA.isOn("shelf") || !it || !idOf(it.file)) return [];' public/js/share.js \
   && ! grep -qE 'QA\.store|QA\.aj|method:|XMLHttpRequest|sendBeacon' public/js/share.js && [ "$(grep -c 'fetch(' public/js/share.js)" = "1" ] && grep -qF 'fetch(it.pic)' public/js/share.js \
   && grep -qF 'if (!e.local && e.kind === "studio" && e.file) it.share = ' public/js/timeline.js \
   && grep -q '^    share: true' public/js/core.js && [ -f public/img/share.jpg ] \
   && ok "Only a drawing on show can be shared (switch share): its share page reads the public list, never a sign-in, a locker or a waiting drawing." \
   || say "Sharing changed (sharePiece and sharePage in public/api/aj.php, public/js/share.js, public/js/timeline.js): only a drawing on show may have a share page or a Share button. Ask Clive first, then run bash tools/locker-test.sh."
+
+# A NEW HOME (the run newhome, 27 Dec 2026; docs/ideas/newhome.md; Clive: the site moves to a new address, "a copy
+# and a change of address, no new features ... Delete nothing. If something could lose a drawing, stop and ask.").
+# Four things, each held here and tried by node tools/tests/move.js:
+# (b) THE ADDRESS THROUGH ONE SETTING: tools/site.json. tools/address.js says whether every place agrees and whether
+# the address is typed by hand anywhere. The project's own copy is never "paused" or "moved": only a stamped copy is.
+adr="$(node tools/address.js 2>&1)"
+echo "$adr" | grep -q '^PASS' && grep -q 'node tools/address.js --print' .github/workflows/publish.yml \
+  && grep -q '^  QA.MOVED = { mode: "", to: "" };$' public/js/core.js && grep -q "^const MOVED_MODE = '';$" public/api/aj.php && grep -q "^const MOVED_TO = '';$" public/api/aj.php \
+  && [ "$(grep -c 'QA\.MOVED = ' public/js/*.js | awk -F: '{n+=$2} END{print n}')" = "1" ] && [ "$(grep -c 'QA\.ADDRESS = ' public/js/*.js | awk -F: '{n+=$2} END{print n}')" = "1" ] \
+  && ok "The site's address comes from one setting (tools/site.json): every page, the server and the upload's live check read it, and it is typed by hand nowhere." \
+  || say "The address changed by hand, or the project's own copy says it has moved: $adr Change tools/site.json, then run node tools/address.js --write. Only a stamped copy (node tools/address.js --stamp) may be paused or moved."
+# (d) A SIGN-IN AT ONE ADDRESS NEVER WORKS AT THE OTHER. The cookie names no shared address; each sign-in's note says
+# the address it was made at, and counts only there; a note from before that was made at the first address.
+sc="$(sed -n '/^function sendCookie/,/^}/p' public/api/aj.php)"
+[ "$(grep -c 'setcookie(' public/api/aj.php)" = "1" ] && ! echo "$sc" | grep -qi 'domain' && echo "$sc" | grep -q "'path' => '/api/'" \
+  && [ "$(grep -c "madeHere(\$s)" public/api/aj.php)" = "2" ] && [ "$(grep -c "'at' => SITE" public/api/aj.php)" = "2" ] \
+  && grep -q "^function madeHere(array \$s): bool { return (\$s\['at'\] ?? FIRST_SITE) === SITE; }$" public/api/aj.php \
+  && grep -q "^const FIRST_SITE = 'https://" public/api/aj.php \
+  && ok "A sign-in at one address never works at the other: the cookie goes back only to the address that set it, and each sign-in counts only at the address it was made at." \
+  || say "Sign-ins are no longer kept to their own address (sendCookie, madeHere, signins, lockerSignins, startSignin and lockerStart in public/api/aj.php). Ask Clive first, then run node tools/tests/move.js."
+# (c) THE OLD ADDRESS, PAUSED AND MOVED. Paused: the server refuses every change before it looks at anything. Moved: a
+# share link is forwarded (a forward a browser does not keep for ever), every other question changes nothing, and a
+# page goes to the same page at the new address, or to Move my things if the device keeps anything.
+mv="$(sed -n "/^if (MOVED_MODE === 'moved') {/,/^if (\$method === 'GET'/p" public/api/aj.php)"
+echo "$mv" | grep -q "header('Location: ' . \$to, true, 302);" && echo "$mv" | grep -q "out(410, \['error' => 'moved', 'to' => MOVED_TO\]);" \
+  && echo "$mv" | grep -q "^if (MOVED_MODE === 'paused' && \$method !== 'GET' && \$method !== 'HEAD') out(503, \['error' => 'moving', 'to' => MOVED_TO\]);" \
+  && ! echo "$mv" | grep -qE 'writeData|putFile|sendCookie|file_put_contents|signedIn\(|lockerOwner\(' \
+  && [ "$(grep -n "^if (MOVED_MODE === 'moved') {" public/api/aj.php | cut -d: -f1)" -lt "$(grep -n "^if (\$method === 'GET' || \$method === 'HEAD') {" public/api/aj.php | cut -d: -f1)" ] \
+  && grep -qF 'var on = M.to + location.href.slice(location.origin.length);' public/js/core.js \
+  && grep -qF 'QA.movedGo = QA.kept().then(function (n) { location.replace(n && QA.isOn("move") ? "move.html" : on); },' public/js/core.js \
+  && grep -qF 'rq.onupgradeneeded = function () { try { rq.transaction.abort(); } catch (e) {} };' public/js/core.js \
+  && ok "A paused address changes nothing, and a moved one forwards share links and pages, sending a device that keeps things to Move my things first." \
+  || say "The move changed (the block that starts if (MOVED_MODE === 'moved') in public/api/aj.php, and QA.kept and the forward in public/js/core.js). It must come before every question, write nothing, and never send a device past its own drawings. Ask Clive first, then run node tools/tests/move.js."
+first=""
+for page in public/*.html; do [ "$(grep -oE '<script src="[^"]+"' "$page" | head -1)" = '<script src="js/core.js"' ] || first="$first $page"; done
+[ -z "$first" ] && ok "Every page runs js/core.js first, so a moved address forwards before anything else on the page runs." || say "These pages do not run js/core.js first, so a moved address would run them before forwarding:$first"
+# (a) MOVE MY THINGS (switch move). The page sends nothing and never carries a sign-in. And it must know every store
+# and every small note a device keeps: a new one fails here until someone has said whether it travels.
+stores="$(grep -ohE 'indexedDB\.open\((window\.)?(QA\.bookKey\()?"[a-z-]+"' public/js/*.js | grep -oE '"[a-z-]+"' | sort -u | tr -d '"' | tr '\n' ' ')"
+notes="$(grep -ohE "[\"']qa-[a-z0-9-]+[\"']" public/js/*.js public/*.html | tr -d "\"'" | sort -u | tr '\n' ' ')"
+known="qa-aj-key qa-autokeep qa-backup-at qa-blendset qa-book qa-brush qa-copied qa-doodles qa-elsewhere qa-fingers qa-finished qa-ghost qa-ghost-fade qa-host qa-locker-key qa-moved-at qa-moving qa-owner qa-pads qa-rescue qa-scrap qa-settings qa-slimmed qa-strength qa-toast qa-trail qa-unpacked qa-who qa-zoomback qa-zoomguide "
+[ "$stores" = "qriousart qriousart-bin qriousart-bincards qriousart-layers qriousart-paper qriousart-pics qriousart-steps " ] && [ "$notes" = "$known" ] \
+  && ! grep -qE 'fetch\(|XMLHttpRequest|sendBeacon|WebSocket|QA\.aj\b|api/' public/js/move.js && ! grep -q 'aj\.js' public/move.html \
+  && grep -qF '"qa-aj-key": "never", "qa-locker-key": "never"' public/js/move.js && grep -q '^    move: true' public/js/core.js \
+  && grep -qF 'if (!make) { try { rq.transaction.abort(); } catch (e) {} return; }' public/js/move.js \
+  && ! grep -qE '\.(delete|clear)\(|deleteDatabase|removeItem' public/js/move.js && [ -f tools/tests/move.js ] \
+  && ok "Move my things (switch move) sends nothing, never carries a sign-in, never removes anything, and knows every store and note a device keeps." \
+  || say "Move my things changed, or a device keeps something new (stores: $stores notes: $notes). Say in public/js/move.js and docs/SCRIPT-NOTES.md whether the new thing travels, add its name here, and run node tools/tests/move.js. The page may send nothing and remove nothing."
 
 # ---------------------------------------------------------------- 4. the weight
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep

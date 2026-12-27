@@ -77,14 +77,37 @@ After leg 1, after leg 2, and at each step of leg 3 that cannot be taken back in
 4. Forwarding is done by the pages and by the server's program, not by the host's own forwarding rules. So nothing on the old site has to be removed or risked, a device that still keeps drawings is caught before it is sent on, and it can all be tried on this computer.
 5. The forward is a temporary one (302), so the old site can be put back. It can be made permanent after the three months.
 6. A sign-in made before this change counts as made at qriousart.com.
-7. "Move my things" is linked from My timeline's backup box and the header's menu. It is not on the front page.
+7. "Move my things" is linked from the header's menu only (the three lines, top right), under Recycle bin. It is not on the front page. (The plan first said My timeline's backup box too; that link was left out, because the site's own files are at their limit, see Open.)
 8. A device with things kept at the old address always lands on "Move my things" there, even after its file is made: one more tap, "Go to the new address". That is on purpose: it never sends someone past their own drawings.
 
 ## Open, for Clive
-- THE SITE'S OWN FILES ARE NEAR THEIR LIMIT (974 KB of 1000 KB before this run). If "Move my things" does not fit, the limit is Clive's number to raise.
+- THE SITE'S OWN FILES ARE AT THEIR LIMIT (974 KB of 1000 KB before this run; after leg 1, under 1 KB is left). "Move my things" fits only because its long notes were moved to `docs/SCRIPT-NOTES.md`. The limit is Clive's number: the next part of any size needs him to raise it, or something to be slimmed first.
 - A HOME-SCREEN ICON ON AN IPAD keeps its own things, apart from Safari's. If AJ draws from an icon on her home screen, her file must be made from that icon. Leg 3's checklist asks.
 - NOT BUILT, an idea only: carrying things across with no file, one tap, straight from the old address to the new one in the same browser. It can work because the two addresses share a name, but the file is also a safe copy, so the file comes first.
 - AFTER THE THREE MONTHS: what the old address should do is not part of this run.
 
 ## As built
 (Each leg writes here what it built and what it tried.)
+
+### Leg 1 (27 Dec 2026, on the side line `claude/festive-lovelace-4j2oss`, NOT live)
+WHAT WAS BUILT
+- (a) `public/move.html` and `public/js/move.js`, behind the switch `move`, and one row in the header's menu ("Move my things", under Recycle bin). The file is called `qriousart-my-things-` and the day, `.json`: plain text, one thing a line, a first line that says what it is and a last line that says how many lines there should be, so a file cut short is known. It holds every drawing with its steps joined on, its older versions and its earlier moments; every paper piece; everything in the bin; and every note the site keeps (settings, the scrapbook, the egg's count, doodles, pads, brushes), for every sketchbook on the device. It never holds the two notes that say "signed in here". The stores that are only speed copies (layer pictures, small pictures, bin cards) are left out: the site makes them again by itself.
+- OPENING IT: a thing that is not there is added; the same thing is left alone; a different one comes in beside it under a name that is always the same for that thing, titled "Name (moved)", so opening a file twice adds nothing twice. A setting already chosen at the new address is kept. A drawing waiting to go to a locker is marked to wait for a sign-in, not sent.
+- (b) `tools/site.json` holds the address. `node tools/address.js` checks every place; `--write` writes the setting into every place; `--print` says it (the upload and the tests ask it); `--stamp <a copy> --as <address>` makes a COPY of the site say another address, and `--mode paused --to <address>` or `--mode moved --to <address>` makes that copy paused or moved. It refuses to stamp the project's own `public/`. The places: `og:url` and `og:image` on 9 pages, `QA.ADDRESS` and `QA.MOVED` in `public/js/core.js`, `SITE`, `MOVED_MODE` and `MOVED_TO` in `public/api/aj.php`, and the sign-in page's hint (`QA.host()` fills it in).
+- (c) A copy stamped "moved": the server forwards a share link to the same drawing at the new address (a temporary forward, 302), answers every other question "moved" and changes nothing; `public/js/core.js`, the first script on every page, hides the page, stops it loading, and sends the browser to the same page at the new address with everything after the address kept (so a replay, a timeline and an invitation's `#join` word all arrive; the word is passed along unread and never reaches a server). A device that still keeps things at the old address is sent to `move.html` there instead, every time, until its things are gone from it.
+- (d) Each sign-in note on the server now says which address it was made at (`at`), and the server counts only those made at its own address (`madeHere()`); a note with no `at` counts as made at qriousart.com (`FIRST_SITE`). The cookies were already kept to the address that set them.
+- PAUSED: a copy stamped "paused" answers every question that would change something with "moving" (503) before it looks at anything, so nothing on the server changes; reading still works; every page shows a line saying drawings made now stay on this device.
+- THE CHECKS: five new ones in `tools/check.sh` (the address from the one setting; sign-ins kept to their address; the paused and moved stops come before anything else; every page runs `core.js` first; "Move my things" sends nothing and names every store and every `qa-` note the site keeps, so a new one cannot be forgotten). `tools/tests/move.js`, 95 checks.
+
+WHAT WAS TRIED (this computer, Chromium, PHP's own server, made-up drawings and passwords; "old" was `localhost`, "new" was `aj.localhost`)
+- `node tools/tests/move.js`: 95 of 95.
+- `bash tools/locker-test.sh`: 552 of 552. The quick round: passed.
+- The other browser tests: see `STATUS.md` for the list and what each read.
+
+NOT TRIED: a real iPad or Safari; a home-screen icon; the live server; the real upload; a real WhatsApp preview following the forward; a real file as big as AJ's device would make (the test's file is small; the page reads a file a megabyte at a time, so size should not matter, but it was not measured).
+
+FOR LEG 2 TO KNOW
+- The code of leg 1 has to be on `main` before the copy, so both addresses run the same program. That puts one new row, "Move my things", in the menu of the live site. It is safe there (it sends nothing and changes nothing until a file is opened), but it is a change AJ will see: ask Clive first.
+- The upload for the new address is the same `public/`, stamped with `node tools/address.js --stamp <copy> --as https://aj.qriousart.com`. The upload job does not do this yet: leg 2 adds it.
+- The private folder sits beside the site's folder, not in it, so a backup of "the website's files" alone misses it. It holds the sign-in, every locker and what is on show.
+- After the private folder is copied, every sign-in note in it belongs to the old address: nobody is signed in at the new one until they sign in there. Passwords and invite words carry over, because they are kept scrambled in the same folder.

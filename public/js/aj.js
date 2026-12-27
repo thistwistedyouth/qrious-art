@@ -766,6 +766,7 @@
         top.appendChild(row("timeline.html?who=mine", "My timeline"));
         top.appendChild(row("timeline.html?who=scrap", "My scrapbook"));
         if (QA.isOn("bin")) top.appendChild(row("timeline.html?who=bin", "Recycle bin"));
+        if (QA.isOn("move")) top.appendChild(row("move.html", "Move my things"));
         if (!inn && QA.isOn("backup")) {
           top.appendChild(row("timeline.html?who=mine&backup=get", "Download all my drawings"));
           top.appendChild(row("timeline.html?who=mine&backup=open", "Open a drawing file"));

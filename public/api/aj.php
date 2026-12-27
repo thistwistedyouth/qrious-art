@@ -226,7 +226,18 @@ const MAX_TRIES = 5;    // wrong passwords before the pause
 const PAUSE = 900;      // the pause, in seconds (15 minutes)
 const MIN_LEN = 8;      // the shortest password
 const MAX_LEN = 200;
-const SITE = 'https://qriousart.com';   // the site's own address, for the share page: never taken from the question
+// THE SITE'S ADDRESS, AND A MOVE TO A NEW ONE (the run newhome, 27 Dec 2026; docs/ideas/newhome.md).
+// tools/address.js writes the next three lines from the one setting, tools/site.json: never by hand.
+// SITE is this copy's own address: never taken from the question. MOVED_MODE is '' where the site lives.
+// At the OLD address it is 'paused' (nothing here is changed for a while) or 'moved' (the site lives at MOVED_TO).
+const SITE = 'https://qriousart.com';
+const MOVED_MODE = '';
+const MOVED_TO = '';
+// A SIGN-IN AT ONE ADDRESS NEVER WORKS AT THE OTHER. Each sign-in's note says the address it was made at (at),
+// and it counts only there. So when the private folder is copied to the new address, no sign-in comes with it:
+// everybody signs in once more, with the same name and password. A note from before notes said so was made here:
+const FIRST_SITE = 'https://qriousart.com';
+function madeHere(array $s): bool { return ($s['at'] ?? FIRST_SITE) === SITE; }
 const KINDS = ['art', 'paper'];
 const MAX_HIDDEN = 1000;
 
@@ -318,7 +329,7 @@ function signins(): array
     $all = readData('signins', []);
     $now = time();
     return array_values(array_filter(is_array($all) ? $all : [], function ($s) use ($now) {
-        return is_array($s) && isset($s['h'], $s['until']) && is_string($s['h']) && (int) $s['until'] > $now;
+        return is_array($s) && isset($s['h'], $s['until']) && is_string($s['h']) && (int) $s['until'] > $now && madeHere($s);
     }));
 }
 
@@ -342,7 +353,7 @@ function startSignin(): void
     $t = bin2hex(random_bytes(32));
     $until = time() + DAYS * 86400;
     $all = signins();
-    $all[] = ['h' => hash('sha256', $t), 'until' => $until];
+    $all[] = ['h' => hash('sha256', $t), 'until' => $until, 'at' => SITE];
     writeData('signins', array_slice($all, -5));   // at most five devices at once
     sendCookie($t, $until);
 }
@@ -516,7 +527,7 @@ function lockerSignins(): array
     $known = lockers();
     return array_values(array_filter(is_array($all) ? $all : [], function ($s) use ($now, $known) {
         return is_array($s) && isset($s['h'], $s['until'], $s['k']) && is_string($s['h']) && is_string($s['k'])
-            && (int) $s['until'] > $now && isset($known[$s['k']]);
+            && (int) $s['until'] > $now && isset($known[$s['k']]) && madeHere($s);
     }));
 }
 
@@ -553,7 +564,7 @@ function lockerStart(string $k): void
     foreach (lockerSignins() as $s) {
         if ($s['k'] === $k) $mine[] = $s; else $others[] = $s;
     }
-    $mine[] = ['h' => hash('sha256', $t), 'until' => $until, 'k' => $k];
+    $mine[] = ['h' => hash('sha256', $t), 'until' => $until, 'k' => $k, 'at' => SITE];
     writeData('locker-signins', array_merge($others, array_slice($mine, -5)));   // at most five devices for one sketchbook
     sendCookie($t, $until, LOCKER_COOKIE);
 }
@@ -1309,6 +1320,24 @@ function sharePage($d): void
 // ---------------------------------------------------------------- the questions
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
+
+// THE MOVE (the run newhome). 'moved': the site lives at MOVED_TO. A share link is forwarded to the same link
+// there, so a message app's preview still works (a forward a browser does not keep for ever: the old site can be
+// put back). Every other question gets one answer and changes nothing: nothing is saved at the old address.
+// 'paused': the last copy is being made, so nothing here may change: reading goes on, every change is refused.
+if (MOVED_MODE === 'moved') {
+    if (($method === 'GET' || $method === 'HEAD') && $a === 'share') {
+        $d = $_GET['d'] ?? null;
+        $to = MOVED_TO . (is_string($d) && preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/D', $d) ? '/api/aj.php?a=share&d=' . $d : '/');
+        header('Content-Type: text/html; charset=utf-8');
+        header('Location: ' . $to, true, 302);
+        echo '<!DOCTYPE html><title>QriousArt has moved</title><p><a href="', htmlspecialchars($to, ENT_QUOTES, 'UTF-8'), '">QriousArt has moved. This drawing is here now.</a></p>';
+        exit;
+    }
+    if (($method === 'GET' || $method === 'HEAD') && $a === 'ping') out(200, ['ok' => true, 'app' => 'qriousart', 'moved' => MOVED_TO]);
+    out(410, ['error' => 'moved', 'to' => MOVED_TO]);
+}
+if (MOVED_MODE === 'paused' && $method !== 'GET' && $method !== 'HEAD') out(503, ['error' => 'moving', 'to' => MOVED_TO]);
 
 if ($method === 'GET' || $method === 'HEAD') {
     if ($a === 'ping') out(200, ['ok' => true, 'app' => 'qriousart']);

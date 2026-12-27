@@ -140,11 +140,11 @@ Paste this into a fresh session, only when the answer is yes:
 ## Run: `newhome` (AJ's site moves from qriousart.com to aj.qriousart.com)
 The plan: `docs/ideas/newhome.md`. Mode: SAFE (it touches the sign-in's two files, and a mistake could put drawings out of reach). The side line: `claude/festive-lovelace-4j2oss`. Clive, 27 Dec 2026: "move AJ's site from qriousart.com to aj.qriousart.com. A copy and a change of address, no new features." It stops after every leg, and each of legs 2 and 3 starts only on his words.
 
-NOTHING IS LIVE. Delete nothing. If something could lose a drawing, stop and ask.
+NOTHING IS LIVE. Delete nothing. If something could lose a drawing, stop and ask. What leg 1 built and tried is in the plan, under "As built".
 
 | Leg | What | State |
 |---|---|---|
-| 1 | Build and test on the side line: (a) the "Move my things" file and page (switch `move`), (b) the address through one setting (`tools/site.json`, `tools/address.js`), (c) forwarding of old shared links, replays and invitations, (d) a sign-in at one address never works at the other. Made-up drawings and passwords, the full tests. STOP and show Clive | |
+| 1 | Build and test on the side line: (a) the "Move my things" file and page (switch `move`), (b) the address through one setting (`tools/site.json`, `tools/address.js`), (c) forwarding of old shared links, replays and invitations, (d) a sign-in at one address never works at the other. Made-up drawings and passwords, the full tests. STOP and show Clive | DONE, 27 Dec 2026, on the side line, NOT live. Waiting for Clive |
 | 2 | THE COPY, only on Clive's "Yes, copy it". One step at a time: a backup of the server's files, the private folder among them, tested; the copy to the new hosting; where its upload login goes in GitHub's locked settings; the copy checked at the new address while qriousart.com carries on. STOP and show Clive | |
 | 3 | THE SWITCH, only on Clive's "Yes, move it". Pause saving at the old address, copy the last changes, turn on the forwarding, a short list to check with AJ. "Move my things" stays at the old address for three months and the old site stays ready to put back | |
 

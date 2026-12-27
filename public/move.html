@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Move my things · QriousArt</title>
+<meta name="description" content="One file of everything kept on this device, to carry your drawings to another address or another device.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="css/site.css">
+<script src="js/core.js"></script>
+</head>
+<body>
+
+<header class="site-head">
+  <div class="wrap">
+    <a class="wordmark" href="index.html">Qrious<span>Art</span></a>
+    <span class="byline">by AJ</span>
+    <span class="spacer"></span>
+    <details class="settings">
+      <summary class="btn">Settings</summary>
+      <div class="pop" id="settingsBox"></div>
+    </details>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="desk-head">
+    <h1>Move my things</h1>
+    <p class="lead" id="mvLead">A browser keeps your drawings under the address they were made at, on this device only. This page puts everything kept here into one file, and opens such a file again. Use it to carry your things to a new address or another device. Nothing is sent anywhere.</p>
+  </section>
+
+  <section class="tl-backup mv-box">
+    <h2>1. Save my things to a file</h2>
+    <p id="mvHave" aria-live="polite">Looking at what this device keeps.</p>
+    <p class="soft">The file holds everything kept on this device, for every sketchbook that has been used on it: drawings and their older versions, paper pieces, doodles, the pad stage, the scrapbook, the recycle bin and your settings. It never holds a sign-in. If two people draw on this device, it holds both people's things.</p>
+    <p><button class="btn primary" id="mvMake" type="button" disabled>Save my things to a file</button></p>
+    <p class="mv-did" id="mvMade" role="status" hidden></p>
+    <p class="soft" id="mvLast"></p>
+  </section>
+
+  <section class="tl-backup mv-box" id="mvStep2">
+    <h2>2. Open my file here</h2>
+    <p class="soft">Opening a file only ever adds. Nothing already here is changed or replaced: if a drawing is here already and different, the one from the file comes in beside it with "(moved)" after its name.</p>
+    <p><button class="btn primary" id="mvOpen" type="button">Open my file</button>
+      <input id="mvPick" type="file" accept=".json,application/json" hidden></p>
+    <p class="mv-did" id="mvDid" role="status" hidden></p>
+    <p id="mvAfter" hidden><a class="btn" href="timeline.html?who=mine">See My timeline</a></p>
+  </section>
+
+  <section class="tl-backup mv-box" id="mvNew" hidden>
+    <h2>2. Open it at the new address</h2>
+    <p class="soft">On this same device, in this same browser. Your things stay here too until you clear them, so nothing is lost if you want to try again.</p>
+    <p><a class="btn primary" id="mvGo" href="index.html">Open the new address</a></p>
+    <p class="soft"><a id="mvSkip" href="index.html">Go to the new address without a file</a></p>
+  </section>
+</main>
+
+<script src="js/move.js"></script>
+</body>
+</html>

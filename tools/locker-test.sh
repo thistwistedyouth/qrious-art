@@ -852,9 +852,10 @@ shno() { shr "$1"; want "$2" 404 'This drawing is no longer on show'; check "  a
 SHQ='Fox "<script>x</script>" & owl'
 post "$(doc dshare 'Secret old name' 5)" "timeline" "$JA"; want "AJ puts a drawing on show to share" 200 '"id":"dshare"'
 shr '&d=dshare';                                          want "Anyone may open its share page, with no sign-in" 200 'og:title" content="Secret old name, by AJ"'
-check "Before it has a picture, the site's own picture stands in" 'echo "$RES" | grep -qF "https://qriousart.com/img/share.jpg"'
+SITE_AT="$(node tools/address.js --print)"   # the one setting, tools/site.json
+check "Before it has a picture, the site's own picture stands in" 'echo "$RES" | grep -qF "$SITE_AT/img/share.jpg"'
 pic dshare big "$HERE/big.jpg" "$JA";                     want "Its picture goes up" 200 '"ok":true'
-shr '&d=dshare';                                          want "The share page then names the drawing's own picture" 200 'og:image" content="https://qriousart.com/shelf/art/shelf_dshare_'
+shr '&d=dshare';                                          want "The share page then names the drawing's own picture" 200 "og:image\" content=\"$SITE_AT/shelf/art/shelf_dshare_"
 check "  with its true size" 'echo "$RES" | grep -qF "image:width\" content=\"800\"" && echo "$RES" | grep -qF "image:height\" content=\"600\""'
 check "  and goes on to the replay" 'echo "$RES" | grep -qF "href=\"/replay.html?art=shelf_dshare.json&amp;quick=1\""'
 check "  as a page, and it sets no cookie" 'curl -sSD - -o /dev/null "$B?a=share&d=dshare" | tee "$HERE/shr.txt" | grep -qi "^content-type: text/html" && ! grep -qi "^set-cookie" "$HERE/shr.txt"'

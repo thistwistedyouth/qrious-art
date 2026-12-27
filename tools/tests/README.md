@@ -1,6 +1,6 @@
 # The browser tests
 
-Purpose: the walks that try the studio and the engine in a real browser, kept in the project since 21 Dec 2026 so that a later session can run them again | Read when: before changing `public/js/engine.js`, `public/js/studio.js` or `public/js/area.js`
+Purpose: the walks that try the studio and the engine in a real browser, kept in the project since 21 Dec 2026 so that a later session can run them again | Read when: before changing `public/js/engine.js`, `public/js/studio.js` or `public/js/area.js`, or what a device keeps
 
 They are not part of the quick round (`tools/check.sh`) and GitHub does not run them: they need a browser. A session runs them on its own computer.
 
@@ -28,6 +28,7 @@ To keep pictures of the screen as a test goes, give a folder: `SHOTS=/some/folde
 | `fade2.js` | A FADE BETWEEN TWO COLOURS (24 Dec 2026, the switch `fade2`), in the real studio by pretend mouse: From is the brush's colour, a tap on To and then a colour sets the other and the brush keeps its own; one `fill` with `g` and `c2`; the picture red at one end and blue at the other; To nothing, Swap, round, the rubber, the switch off. |
 | `suggest.js` | A FRIEND SUGGESTS A TIMELINE (24 Dec 2026, the switch `suggest`). Needs PHP's own server (`php -d memory_limit=1024M -S 127.0.0.1:8791 -t public`) and EMPTIES `qriousart-private/` and this computer's test shelf by itself. A made-up AJ, friend and visitor: the friend joins by the invitation's link, asks AJ and suggests a new timeline, AJ corrects the name and makes it, everyone sees "suggested by" at its top, the friend is told, AJ takes the note off, the switch off. The server's doors and refusals for it are in `tools/locker-test.sh`. |
 | `share.js` | SHARING (26 Dec 2026, the switch `share`). Needs PHP's own server and EMPTIES `qriousart-private/` and this computer's test shelf. A pretend phone, a computer with no share menu, a slow share menu, the link followed, the switch off. |
+| `move.js` | A NEW HOME (27 Dec 2026, the run `newhome`, the switch `move`). Needs PHP's own server on 8791 and EMPTIES `qriousart-private/`. It stamps three copies of `public/` with `tools/address.js` and starts a server for each itself (ports 8792 to 8794): the new address, the old one moved, the old one paused. A made-up device with drawings, an older version, steps not yet in a whole copy, a paper piece, doodles, a binned drawing and two sketchbooks: the file, opening it at the new address, opening it twice, a drawing changed at the new address, a file cut short, a file that is something else, the real pages afterwards; the address through one setting; forwarding of replays, timelines, share links and invitations; a device that keeps things stopped at Move my things; pausing; a sign-in made at one address refused at the other, by the server and in the browser. Run it after ANY change to what a device keeps. |
 | `shapes.js` | Neat lines and shapes and Perspective (21 Dec 2026). |
 | `mk.js` | Makes the made-up drawings. Not a test. |
 

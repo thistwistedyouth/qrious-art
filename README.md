@@ -24,6 +24,8 @@ It is a plain website: no build step, and no sign-up for visitors. One small pro
 | `public/paper-replay.html` + `js/paper-replay.js` | Watching a paper piece |
 | `public/timeline.html` + `js/timeline.js` | The timeline: every piece in date order, studio and paper together |
 | `public/js/share.js` | Share this replay and Share this image, for drawings on show only (switch `share`); the page WhatsApp reads is `?a=share` in `api/aj.php` |
+| `public/move.html`, `public/js/move.js` | "Move my things": one file of everything kept on a device, and opening it again (switch `move`; the run `newhome`) |
+| `tools/site.json`, `tools/address.js` | The site's address, as one setting, and the tool that writes it into every place, checks it, and stamps a copy for another address |
 | `public/img/share.jpg` | The picture a message app shows for the site's own pages |
 | `js/slim.js` | Near the 10 MB limit: the pop-up with a slider that makes a smaller copy of a drawing (switch `slim`) |
 | `public/js/paper.js` | What a paper piece is, its player, and saving paper pieces on the device |

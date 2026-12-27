@@ -77,7 +77,7 @@
         $("inPw").select();
         if (r.error === "wrong") say("inMsg", "That name and password don't go together. " + tries(r.left) + " before a short pause.");
         else if (r.error === "paused") say("inMsg", "Lots of tries, so the login is having a rest. Try again in " + minutes(r.wait || 900) + ".");
-        else if (r.error === "not-ready") say("inMsg", "AJ's password hasn't been chosen yet. That is done once, on AJ's own page: qriousart.com/signin.html");
+        else if (r.error === "not-ready") say("inMsg", "AJ's password hasn't been chosen yet. That is done once, on AJ's own page: " + QA.host() + "/signin.html");
         else say("inMsg", trouble(r));
       });
       return;

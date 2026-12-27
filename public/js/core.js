@@ -132,6 +132,7 @@
     standing: true, // a drawing drawn again whole (the studio's long way, and every small picture made from strokes) draws only the steps left standing, not the undone ones (20 Dec 2026). Off, every step is done in turn
     merge: true, // the studio: Merge down in Layers, the step "merge" (20 Dec 2026, docs/ideas/shape.md). Off, the button is gone (a drawing that has merges still draws)
     shape: true, // the studio: Move or resize in Layers (move, resize, turn, flip), the step "shape" with m (20 Dec 2026). Off, the button is gone
+    move: true,  // "Move my things": one file of everything kept on this device, for every sketchbook on it, and opening it again (27 Dec 2026, move.html, js/move.js; the run newhome). Off, the page and its links are gone; a moved site still forwards
     share: true, // Share this replay and Share this image, for drawings on show only (26 Dec 2026, js/share.js; the page WhatsApp reads is ?a=share in api/aj.php). Off, the buttons are gone
     warp: true // the studio: Warp in Layers and on the Move bar, the step "shape" with box and w (20 Dec 2026). Off, the button is gone
   };
@@ -149,6 +150,57 @@
   };
   // The name a thing is kept under in this browser: its old name in the first sketchbook, name-dad in the second.
   QA.bookKey = function (name) { var b = QA.book(); return b ? name + "-" + b : name; };
+  // ---------- the site's address, and a move to a new one (the run newhome, 27 Dec 2026; docs/ideas/newhome.md) ----------
+  // tools/address.js writes the next two lines from the one setting, tools/site.json: never by hand.
+  // QA.MOVED is empty where the site lives; at the OLD address it says "paused" or "moved" (docs/SCRIPT-NOTES.md, js/core.js).
+  QA.ADDRESS = "https://qriousart.com";
+  QA.MOVED = { mode: "", to: "" };
+  QA.host = function (a) { return String(a || QA.ADDRESS).replace(/^https?:\/\//, ""); };
+  // How many things of a person's own this device keeps, in every sketchbook on it. A store that is not there
+  // is never made by looking. If the device will not say, the answer is -1, which counts as "something".
+  QA.kept = function () {
+    function count(name, store) {
+      return new Promise(function (res) {
+        var rq;
+        try { rq = indexedDB.open(name); } catch (e) { res(-1); return; }
+        rq.onupgradeneeded = function () { try { rq.transaction.abort(); } catch (e) {} };   // not there: leave it so
+        rq.onerror = function (ev) { if (ev && ev.preventDefault) ev.preventDefault(); res(rq.error && rq.error.name === "AbortError" ? 0 : -1); };
+        rq.onsuccess = function () {
+          var db = rq.result, c;
+          try { c = db.transaction(store, "readonly").objectStore(store).count(); } catch (e) { db.close(); res(0); return; }
+          c.onsuccess = function () { db.close(); res(c.result || 0); };
+          c.onerror = function () { db.close(); res(-1); };
+        };
+      });
+    }
+    var jobs = [], n = 0;
+    QA.BOOKS.forEach(function (b) {
+      var s = b[0] ? "-" + b[0] : "";
+      jobs.push(count("qriousart" + s, "meta"), count("qriousart-paper" + s, "meta"), count("qriousart-bin" + s, "items"));
+      try {
+        if ((JSON.parse(localStorage.getItem("qa-doodles" + s) || "[]") || []).length) n++;
+        if (localStorage.getItem("qa-rescue" + s)) n++;
+      } catch (e) { n++; }
+    });
+    var all = Promise.all(jobs).then(function (r) { return r.some(function (x) { return x < 0; }) ? -1 : r.reduce(function (a, x) { return a + x; }, n); });
+    return Promise.race([all, new Promise(function (res) { setTimeout(function () { res(-1); }, 4000); })]);
+  };
+  // AT THE OLD ADDRESS AFTER THE MOVE: every page goes to the same page at the new address, the rest of its
+  // address carried along whole and unread. A device that keeps things here goes to "Move my things" first.
+  (function () {
+    var M = QA.MOVED;
+    if (M.mode !== "moved" || !/^https?:\/\/[a-z0-9.:-]+$/.test(M.to) || /(^|\/)move\.html$/.test(location.pathname)) return;
+    document.documentElement.style.visibility = "hidden";
+    try { window.stop(); } catch (e) {}
+    var on = M.to + location.href.slice(location.origin.length);
+    QA.movedGo = QA.kept().then(function (n) { location.replace(n && QA.isOn("move") ? "move.html" : on); },
+      function () { location.replace(QA.isOn("move") ? "move.html" : on); });
+  })();
+  document.addEventListener("DOMContentLoaded", function () {
+    if (QA.MOVED.mode !== "paused" || document.getElementById("qa-moving")) return;
+    document.body.insertBefore(QA.el("p", { id: "qa-moving", role: "status",
+      text: "QriousArt is moving to a new address today. Your drawings are still saved on this device. Signing in, and saving to a sketchbook, are resting for a little while." }), document.body.firstChild);
+  });
   document.addEventListener("DOMContentLoaded", function () {
     Array.prototype.forEach.call(document.querySelectorAll("[data-switch]"), function (e) {
       if (!QA.isOn(e.getAttribute("data-switch"))) e.hidden = true;
