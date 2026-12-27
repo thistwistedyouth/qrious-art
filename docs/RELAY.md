@@ -162,3 +162,6 @@ Paste this into a fresh session, only when the answer is yes:
 Paste this into a fresh session if the one doing leg 3 has ended part way:
 
 > QRIOUSART, `newhome`: carry on leg 3 from the first step not marked DONE. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/RELAY.md` and `docs/ideas/newhome.md` ("Leg 3") first. One step at a time, waiting for me after each. The side line is `claude/zealous-pasteur-vg3zan`. Never ask me for a password in the chat. Delete nothing. If something could lose a drawing, stop and ask.
+
+## Run: `mainsite` (what qriousart.com becomes now that AJ's site lives at aj.qriousart.com)
+The plan: `docs/ideas/mainsite.md`. PLANNED 27 Dec 2026, NOT STARTED: Clive has three choices to pick from first (a front door, an open studio, a home for many artists). No leg runs until he picks. Whatever is picked: read `docs/ideas/newhome.md`, "Leg 3", before touching `tools/site.json`, the upload or `main`.
