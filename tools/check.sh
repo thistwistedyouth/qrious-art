@@ -908,11 +908,13 @@ known="qa-aj-key qa-autokeep qa-backup-at qa-blendset qa-book qa-brush qa-copied
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
 # efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the
 # server wrote on this computer during a test (public/shelf/art/). Windows line ends are not counted either, so
-# this computer and GitHub get the same number. Since 21 Dec 2026 the limit is 1000 KB (Clive: "Please increase my
+# this computer and GitHub get the same number. Since 27 Dec 2026 the limit is 1500 KB (Clive: "can we
+# increase the size limit to 1500 MB so that you have a bit more room to work with"; taken as 1500 KB, see DECISIONS.md).
+# From 21 Dec 2026 it was 1000 KB (Clive: "Please increase my
 # KB limit to 1000 KB"); from 16 Dec 2026 it was 800 KB (Clive: "raise weight to 800kb"); before that 500 KB.
 bytes="$(find public -type f ! -path 'public/art/*' ! -path 'public/paper/*' ! -path 'public/doodles/*' ! -path 'public/api/*' ! -path 'public/shelf/art/*' ! -path 'public/shelf/retired/*' ! -name index.json -exec cat {} + | tr -d '\r' | wc -c | tr -d ' ')"
 kb=$(( (bytes + 1023) / 1024 ))
-[ "$bytes" -le 1024000 ] && ok "The site's own files are ${kb} KB (the limit is 1000, not counting public/art/, public/paper/ and the server's program in public/api/)." || say "The site's own files are ${kb} KB. The limit is 1000 KB, not counting public/art/, public/paper/ and public/api/."
+[ "$bytes" -le 1536000 ] && ok "The site's own files are ${kb} KB (the limit is 1500, not counting public/art/, public/paper/ and the server's program in public/api/)." || say "The site's own files are ${kb} KB. The limit is 1500 KB, not counting public/art/, public/paper/ and public/api/."
 big="$(find public/art public/paper -type f -size +12M 2>/dev/null | tr '\n' ' ')"
 [ -z "$big" ] && ok "No published piece is over 12 MB." || say "Over 12 MB: $big"
 

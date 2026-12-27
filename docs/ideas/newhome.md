@@ -81,7 +81,7 @@ After leg 1, after leg 2, and at each step of leg 3 that cannot be taken back in
 8. A device with things kept at the old address always lands on "Move my things" there, even after its file is made: one more tap, "Go to the new address". That is on purpose: it never sends someone past their own drawings.
 
 ## Open, for Clive
-- THE SITE'S OWN FILES ARE AT THEIR LIMIT (974 KB of 1000 KB before this run; after leg 1, under 1 KB is left). "Move my things" fits only because its long notes were moved to `docs/SCRIPT-NOTES.md`. The limit is Clive's number: the next part of any size needs him to raise it, or something to be slimmed first.
+- THE SITE'S OWN FILES ARE AT THEIR LIMIT (974 KB of 1000 KB before this run; after leg 1, under 1 KB is left). "Move my things" fits only because its long notes were moved to `docs/SCRIPT-NOTES.md`. SETTLED the same day: Clive raised the limit to 1500 KB.
 - A HOME-SCREEN ICON ON AN IPAD keeps its own things, apart from Safari's. If AJ draws from an icon on her home screen, her file must be made from that icon. Leg 3's checklist asks.
 - NOT BUILT, an idea only: carrying things across with no file, one tap, straight from the old address to the new one in the same browser. It can work because the two addresses share a name, but the file is also a safe copy, so the file comes first.
 - AFTER THE THREE MONTHS: what the old address should do is not part of this run.
