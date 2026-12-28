@@ -255,9 +255,9 @@ const ACCT_SENT_ALL = 60;      // codes sent across the whole site in an hour
 const ACCT_FROM_ONE = 20;      // sign-ups from one internet address in a day (kept as a scrambled fingerprint)
 const ACCT_ALL_TRIES = 300;    // wrong passwords and codes across all addresses in 15 minutes before every sign-in rests
 const ACCT_DEVICES = 5;        // devices signed in to one account at once
-// The date of the small print an account agrees to (main/smallprint.html). Set on the day accounts go live, with the
-// page's own date: tools/check.sh will not let the switch `accounts` be on while either still says DATE-TO-SET.
-const ACCT_PRINT = 'DATE-TO-SET';
+// The date of the small print an account agrees to (main/smallprint.html). It is the page's own date, and it changes
+// with the page: tools/check.sh fails if the two differ, or if the switch `accounts` is on while either has no date.
+const ACCT_PRINT = '2026-12-28';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
