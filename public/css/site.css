@@ -584,6 +584,9 @@ body.rerunning #guides, body.rerunning #cursor { display: none; }
 .tl-pic .thumb { cursor: pointer; }
 .tl-tools { position: absolute; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 4px; padding: 22px 6px 6px; background: linear-gradient(rgba(14, 17, 32, 0), rgba(14, 17, 32, .78)); pointer-events: none; }
 .tl-tools .btn { pointer-events: auto; padding: 4px 9px; font-size: 14px; border-radius: 8px; }
+/* Beside the picture, not on it (28 Dec 2026, the switch `toolside`): the same buttons, with the title */
+.tl-tools.tl-side { position: static; padding: 0; margin-top: 10px; gap: 6px; background: none; pointer-events: auto; }
+.tl-tools.tl-side + .tl-acts { margin-top: 6px; }
 
 /* Carry on drawing: the ribbon of the latest drawings on the front page (8 Dec 2026, the switch `ribbon`) */
 .ribbon { padding: 18px 0 0; }

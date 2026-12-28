@@ -119,6 +119,7 @@
     layerdrag: true, // the studio: a layer is moved up or down the list by dragging its small picture, the step "order" (24 Dec 2026). Off, the handle and the two buttons are gone (a drawing that has the step still draws)
     layernames: true, // the studio: a layer can be given a name, kept in the drawing as names:{id: text} (19 Dec 2026)
     calm: true, // My timeline stays still: the list is no longer rebuilt every 5 seconds while a copy waits, its buttons say what they are doing and never stay stuck, and a dropped device store is opened afresh (19 Dec 2026)
+    toolside: true, // My timeline: the picture's buttons (Edit, Replay, See the picture, Save, Delete) sit beside the picture with its title, or under it on a phone, and the picture is left clear (28 Dec 2026, Clive: "can we move all the pic options to the right of the pic"). Off: they sit on the picture, as since 8 Dec 2026 (the switch `tools`)
     editcopy: true, // My timeline: "Edit picture" opens a piece as it is, with no older version kept first, and "Edit as a new copy" opens a copy and leaves the piece alone (20 Dec 2026)
     brushes: true, // the studio: a Brushes tile with a tray of eight more brushes, the dry set (charcoal, chalk, crayon, marker) and the paint set (airbrush, dry brush, splatter, glow pen) (20 Dec 2026). Off, the tile is gone; drawings made with them still replay
     blendset: true, // the studio: the Blender and Smudge have Strength, Hardness and Keep edges on the strip, kept in each stroke as bs, bh, bk (20 Dec 2026). Off, they blend as they always did

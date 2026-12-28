@@ -312,6 +312,65 @@
     });
   });
 
+  // ---------- the small print, in a box over the page (28 Dec 2026, Clive: "can we have read the small print open
+  // in a pop up box and be ticked at the bottom when they scroll down") ----------
+  // The form's tick cannot be given on the form: it is given by the tick at the END of the small print, in the box,
+  // which is reached only by scrolling past the words, and which a person ticks themselves. Taking the tick away
+  // works in either place. The words are the small print page's own, copied in from that page of this site when
+  // the box first opens; nothing is sent, and the server is asked nothing.
+  var sp = $("spBox"), terms = $("jnTerms"), agree = $("spAgree"), spFull = false;
+  function spFill() {
+    if (spFull) return;
+    spFull = true;
+    var f = document.createElement("iframe");
+    f.hidden = true; f.tabIndex = -1; f.setAttribute("aria-hidden", "true"); f.src = "smallprint.html";
+    f.addEventListener("load", function () {
+      var from = null, to = $("spText");
+      try { from = f.contentDocument.querySelector("main"); } catch (e) { from = null; }
+      if (!from || !from.querySelector("h2")) {      // it did not come: say so, with the way to read it, and try again next time
+        spFull = false;
+        var p = document.createElement("p"), a = document.createElement("a");
+        a.href = "smallprint.html"; a.target = "_blank"; a.rel = "noopener"; a.textContent = "Open the small print in a new tab";
+        p.appendChild(document.createTextNode("The small print could not be opened here. ")); p.appendChild(a); p.appendChild(document.createTextNode(", then come back and tick the box."));
+        to.textContent = ""; to.appendChild(p);
+      } else {
+        var copy = document.importNode(from, true);
+        Array.prototype.forEach.call(copy.querySelectorAll("nav, script, style, iframe, form, input, button"), function (e) { e.remove(); });
+        Array.prototype.forEach.call(copy.querySelectorAll("[data-acct]"), function (e) { e.hidden = e.getAttribute("data-acct") !== "on"; });
+        Array.prototype.forEach.call(copy.querySelectorAll("[id]"), function (e) { e.id = "sp-" + e.id; });
+        Array.prototype.forEach.call(copy.querySelectorAll("a[href]"), function (a) {
+          var h = a.getAttribute("href");
+          if (h.charAt(0) === "#") a.setAttribute("href", "#sp-" + h.slice(1));
+          else if (!/^mailto:/.test(h)) { a.target = "_blank"; a.rel = "noopener"; }
+        });
+        to.textContent = "";
+        while (copy.firstChild) to.appendChild(copy.firstChild);
+      }
+      f.remove();
+    });
+    document.body.appendChild(f);
+  }
+  function spShow(given) {
+    if (!sp.showModal) { window.open("smallprint.html", "_blank", "noopener"); return false; }   // a very old browser: the page itself, and the tick on the form
+    spFill();
+    agree.checked = !!given;      // (the form's tick as it stood before this tap)
+    sp.showModal();
+    $("spScroll").scrollTop = 0;
+    return true;
+  }
+  $("spOpen").addEventListener("click", function () { spShow(terms.checked); });
+  $("spShut").addEventListener("click", function () { sp.close(); });
+  terms.addEventListener("click", function (ev) { if (terms.checked && spShow(false)) ev.preventDefault(); });
+  agree.addEventListener("change", function () {
+    terms.checked = agree.checked;
+    if (agree.checked) setTimeout(function () { if (sp.open) sp.close(); }, 450);
+  });
+  $("spText").addEventListener("click", function (ev) {      // a link to another part of the small print moves inside the box
+    var a = ev.target.closest ? ev.target.closest('a[href^="#sp-"]') : null, at = a ? document.getElementById(a.getAttribute("href").slice(1)) : null;
+    if (a) ev.preventDefault();
+    if (at) at.scrollIntoView({ block: "start" });
+  });
+
   // ---------- which view first ----------
   A.state(true).then(function (s) {
     open = !!s.open;

@@ -550,8 +550,14 @@
       var ak = LK && LK.autoOn() && who === "mine" && e.local && !e.snap && e.kind === "studio" ? LK.autoState(e.local) : null;
       if (ak && !ak.ok && !(kept && kept.updated >= e.updated)) body.appendChild(QA.el("p", { class: "soft facts", role: "status", text: AUTO_WHY[ak.err] || AUTO_WHY[""] }));
       if (ak && !ak.ok && ak.err === "big" && SLIM) body.appendChild(slimBtn(e));
+      var shot = choose ? tickPic(e) : onPic(e) ? picFor(e) : TLBOX && !e.local ? boxPic(e) : bringFirst(thumbFor(e), e);
+      if (shot.sideTools) {   // the picture's buttons, beside it: straight after the title and what it is, then the row that was there
+        var after = body.querySelector("dl") || body.querySelector(".facts");
+        body.insertBefore(shot.sideTools, after.nextSibling);
+        if (acts) body.insertBefore(acts, shot.sideTools.nextSibling);
+      }
       var art = QA.el("article", { class: "tl-item" + (e.hidden ? " is-hidden" : "") + (e.snap ? " is-old" : "") + (onPic(e) ? " has-tools" : "") },
-        [choose ? tickPic(e) : onPic(e) ? picFor(e) : TLBOX && !e.local ? boxPic(e) : bringFirst(thumbFor(e), e), body]);
+        [shot, body]);
       if (choose) {
         var tick = QA.el("input", { type: "checkbox", "aria-label": "Tick " + e.title });
         tick.addEventListener("change", function () { setTick(e, tick.checked); });
@@ -1246,6 +1252,7 @@
 
   // ---------- the tools on the picture (My timeline) ----------
   function onPic(e) { return who === "mine" && !!e.local && QA.isOn("tools"); }
+  var SIDE = QA.isOn("toolside");
   // Saving is a download to this device, as in the studio's More menu. Nothing is sent anywhere.
   function savePicture(e) { return pictureBlob(e).then(function (o) { QA.download(o.name, o.blob); }); }
   // The finished picture of a piece on this device, as a PNG: {name, blob}.
@@ -1352,6 +1359,9 @@
     if (canRoll) tools.appendChild(rollBtn(e));
     tools.appendChild(saveBtn("Save file", function () { return saveFile(e); }));
     if (e.del) tools.appendChild(e.del);
+    // Beside the picture, not on it (28 Dec 2026, the switch `toolside`): the picture is left clear, and the same
+    // buttons sit with the title at its right, or under it on a phone. `render` puts them there.
+    if (SIDE) { tools.classList.add("tl-side"); var pic = QA.el("div", { class: "tl-pic" }, [a]); pic.sideTools = tools; return pic; }
     return QA.el("div", { class: "tl-pic" }, [a, tools]);
   }
 

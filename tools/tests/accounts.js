@@ -130,13 +130,24 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
     await pg.click('#fIn button[type=submit]');
     return until(() => pg.locator('#vMe:not([hidden])').count(), 8000);
   }
+  // The small print's tick, as a person gives it: a tap on the form's tick opens the box, the words are scrolled to
+  // their end, and the tick there is given. True if the form's tick is then given and the box has closed.
+  async function agree(pg, touch) {
+    if (touch) await pg.tap('#jnTerms'); else await pg.click('#jnTerms');
+    await pg.waitForSelector('#spBox[open]');
+    await pg.waitForSelector('#spText h2');
+    await pg.evaluate(() => { const b = document.getElementById('spScroll'); b.scrollTop = b.scrollHeight; });
+    if (touch) await pg.tap('#spAgree'); else await pg.click('#spAgree');
+    await until(() => pg.evaluate(() => !document.getElementById('spBox').open), 4000);
+    return pg.evaluate(() => document.getElementById('jnTerms').checked && !document.getElementById('spBox').open);
+  }
   // Makes an account by the page, all the way. True if it ends signed in.
   async function join(pg, who, opts) {
     await pg.goto(BASE + 'account.html?new=1');
     await pg.waitForSelector('#vJoin:not([hidden])');
     await pg.fill('#jnMail', who.mail); await pg.fill('#jnPass', who.pw);
     if (opts && opts.name) await pg.fill('#jnName', opts.name);
-    await pg.check('#jnAdult'); await pg.check('#jnTerms');
+    await pg.check('#jnAdult'); await agree(pg);
     if (opts && opts.tell) await pg.check('#jnTell');
     await pg.click('#fJoin button[type=submit]');
     if (!await until(() => pg.locator('#vCode:not([hidden])').count(), 8000)) return false;
@@ -183,7 +194,27 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
   const askedBefore = d.seen.server.length;
   await pg.click('#fJoin button[type=submit]');
   ok('Without the two ticks nothing is sent.', /Both boxes need a tick/.test(await says(pg)) && d.seen.server.length === askedBefore);
-  await pg.check('#jnAdult'); await pg.check('#jnTerms');
+  // The small print opens in a box over the page, and its tick is at the end of it (28 Dec 2026).
+  await pg.check('#jnAdult');
+  await pg.click('#jnTerms');
+  ok('A tap on the small print\'s tick does not give it: it opens the small print in a box over the page.', !!await until(() => pg.locator('#spBox[open]').count(), 4000) && !await pg.evaluate(() => document.getElementById('jnTerms').checked || document.getElementById('spAgree').checked));
+  ok('The box holds the small print\'s own words, with what it says about accounts and its date.', !!await until(() => pg.locator('#spText h2').count(), 6000) && await pg.evaluate(() => { const t = document.getElementById('spText'), seen = e => e.offsetParent !== null;
+    return t.querySelector('h1').textContent === 'The small print' && /Last changed: 28 December 2026/.test(t.innerText) && t.querySelectorAll('h2').length >= 4 && !t.querySelector('nav, script, form, input, button, iframe')
+      && Array.from(t.querySelectorAll('[data-acct="on"]')).length > 3 && Array.from(t.querySelectorAll('[data-acct="on"]')).every(seen) && !Array.from(t.querySelectorAll('[data-acct="off"]')).some(seen) && !document.querySelector('iframe'); }));
+  ok('Its tick is at the very end, out of sight until the words are scrolled past.', await pg.evaluate(() => { const b = document.getElementById('spScroll').getBoundingClientRect(), a = document.getElementById('spAgree').getBoundingClientRect(), t = document.getElementById('spText').getBoundingClientRect();
+    return a.top > b.bottom + 500 && a.top >= t.bottom; }));
+  await pg.click('#spShut');
+  ok('Closing the box without the tick leaves the form unticked, and "Send me a code" still sends nothing.', await pg.evaluate(() => !document.getElementById('spBox').open && !document.getElementById('jnTerms').checked) && (await pg.click('#fJoin button[type=submit]'), /Both boxes need a tick/.test(await says(pg))) && d.seen.server.length === askedBefore);
+  await pg.click('#spOpen');
+  ok('"Read the small print" opens the same box, at its top.', !!await until(() => pg.locator('#spBox[open]').count(), 4000) && await pg.evaluate(() => document.getElementById('spScroll').scrollTop === 0));
+  ok('The address to write to is filled in inside the box, and the form behind it is as it was left.', await pg.evaluate(() => { const a = document.querySelector('#spText a[data-mail]'); return !!a && /^mailto:info@/.test(a.getAttribute('href')) && a.textContent.indexOf('info@') === 0; }) && (await pg.inputValue('#jnMail')) === pat.mail);
+  await pg.evaluate(() => { const b = document.getElementById('spScroll'); b.scrollTop = b.scrollHeight; });
+  await shot(pg, 'smallprint-end');
+  await pg.click('#spAgree');
+  ok('The tick at the end, given by the person, ticks the form and closes the box.', !!await until(() => pg.evaluate(() => !document.getElementById('spBox').open), 4000) && await pg.evaluate(() => document.getElementById('jnTerms').checked));
+  await pg.click('#jnTerms');
+  ok('The tick can be taken away on the form, and given again only at the end of the box.', await pg.evaluate(() => !document.getElementById('jnTerms').checked && !document.getElementById('spBox').open) && await agree(pg));
+  ok('The box asked the server nothing, and brought nothing from another site.', d.seen.server.length === askedBefore && d.seen.away.length === 0 && d.seen.faults.length === 0, JSON.stringify(d.seen.server.slice(askedBefore)));
   await pg.fill('#jnName', 'Amber Otter');
   await shot(pg, 'join');
   await pg.click('#fJoin button[type=submit]');
@@ -392,7 +423,7 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
   await pg.goto(BASE + 'account.html?new=1');
   await pg.waitForSelector('#vJoin:not([hidden])');
   await pg.fill('#jnMail', bot.mail); await pg.fill('#jnPass', bot.pw);
-  await pg.check('#jnAdult'); await pg.check('#jnTerms');
+  await pg.check('#jnAdult'); await agree(pg);
   await pg.evaluate(() => { document.getElementById('jnWeb').value = 'http://spam.example'; });
   await pg.click('#fJoin button[type=submit]');
   ok('A sign-up with the hidden box filled gets the same page as anyone, and no letter is made.', !!await until(() => pg.locator('#vCode:not([hidden])').count(), 8000) && letters(bot.mail).length === 0);
@@ -412,6 +443,11 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
   await shot(ph.pg, 'phone-join');
   await ph.pg.fill('#jnMail', kit.mail); await ph.pg.fill('#jnPass', kit.pw);
   await ph.pg.tap('#jnAdult'); await ph.pg.tap('#jnTerms');
+  ok('On a phone the small print opens in its box, which fits the screen.', !!await until(() => ph.pg.locator('#spBox[open]').count(), 4000) && !!await until(() => ph.pg.locator('#spText h2').count(), 6000) && await ph.pg.evaluate(() => { const r = document.getElementById('spBox').getBoundingClientRect(), t = document.getElementById('spText');
+    return r.left >= 0 && r.right <= window.innerWidth && r.top >= 0 && r.bottom <= window.innerHeight && t.scrollWidth <= t.clientWidth + 1 && document.getElementById('spShut').getBoundingClientRect().height >= 32; }));
+  await shot(ph.pg, 'phone-smallprint');
+  await ph.pg.tap('#spShut');
+  ok('By touch: the small print read to its end, and its tick given there.', await agree(ph.pg, true));
   await ph.pg.tap('#fJoin button[type=submit]');
   ok('By touch: the ticks, "Send me a code", and the page asks for the code.', !!await until(() => ph.pg.locator('#vCode:not([hidden])').count(), 8000));
   await shot(ph.pg, 'phone-code');

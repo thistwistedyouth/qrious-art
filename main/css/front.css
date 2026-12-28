@@ -187,3 +187,19 @@ figcaption { display: grid; gap: .5rem; padding-top: .7rem; font-size: .95rem; }
 .acct .choose img { width: 72px; height: 54px; object-fit: contain; background: #fff; border-radius: 6px; flex: none; }
 .acct .choose input { width: 1.25rem; height: 1.25rem; accent-color: var(--go); }
 .acct h1:focus { outline: none; }
+/* The small print in a box over the sign-up form (28 Dec 2026): the words scroll, and the tick is at their end */
+dialog.sp { width: min(48rem, calc(100vw - 1.2rem)); max-width: none; height: min(46rem, calc(100vh - 1.2rem)); height: min(46rem, calc(100dvh - 1.2rem)); max-height: none;
+  padding: 0; border: 2px solid var(--ink); border-radius: 16px; background: var(--bg); color: var(--ink); overflow: hidden; }
+dialog.sp[open] { display: flex; flex-direction: column; }
+dialog.sp::backdrop { background: rgba(20, 18, 30, .6); }
+.sp-bar { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .6rem 1rem; border-bottom: 1px solid var(--rule); flex: none; }
+.sp-bar .btn { padding: .35rem .9rem; font-size: 1rem; }
+.sp-scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 0 1.2rem; flex: 1 1 auto; min-height: 0; }
+.sp-scroll:focus-visible { outline: 3px solid var(--go); outline-offset: -3px; }
+.sp-scroll .print { padding: 1rem 0 1.4rem; }
+.sp-scroll .print h1 { font-size: clamp(1.7rem, 5vw, 2.3rem); margin-top: .3rem; }
+.sp-end { border-top: 2px solid var(--ink); padding: 1.1rem 0 1.6rem; }
+.sp-end .tick { font-weight: 650; font-size: 1.08rem; }
+.acct div.tick label { display: inline; font-weight: 400; }
+.acct div.tick .hint { display: block; margin-top: .15rem; }
+

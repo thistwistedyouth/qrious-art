@@ -1159,6 +1159,17 @@ if [ -f main/account.html ]; then
   ! grep -qE 'console\.|history\.|location\.(hash|search|href) *=|setItem|\.name *=|postMessage|navigator\.(clipboard|sendBeacon)|\.textContent = [^;]*(pw|Pass)' main/js/account.js \
     && grep -qF 'if (view !== "code") held = null;' main/js/account.js && grep -qF 'function clear() { Array.prototype.forEach.call(arguments, function (id) { $(id).value = ""; }); }' main/js/account.js \
     || ac_bad="$ac_bad the account page's script may put a password in the question that needs it and nowhere else: not in the address bar, a note on the device, the page's words or anywhere it could be read later;"
+  # The small print in a box over the sign-up form (28 Dec 2026): the form's tick is given only by the tick at the END
+  # of the small print's words, by the person's own tap (never by scrolling alone, never ticked in the page); the words
+  # are this site's own small print page and nothing else.
+  [ "$(grep -c 'terms\.checked *=' main/js/account.js)" = "1" ] && grep -qF 'terms.checked = agree.checked;' main/js/account.js \
+    && [ "$(grep -c 'agree\.checked *=' main/js/account.js)" = "1" ] && grep -qF 'agree.checked = !!given;' main/js/account.js && ! grep -qE '\.checked *= *true' main/js/account.js \
+    && grep -qF 'terms.addEventListener("click", function (ev) { if (terms.checked && spShow(false)) ev.preventDefault(); });' main/js/account.js \
+    && grep -qF 'agree.addEventListener("change", function () {' main/js/account.js && ! grep -qE 'addEventListener\("scroll"|onscroll|IntersectionObserver' main/js/account.js \
+    && [ "$(grep -c 'createElement("iframe")' main/js/account.js)" = "1" ] && [ "$(grep -cE '\.src *=' main/js/account.js)" = "1" ] && grep -qF 'f.src = "smallprint.html";' main/js/account.js \
+    && ! grep -qiE '<input[^>]*checked' main/account.html && [ "$(grep -c 'id="spAgree"' main/account.html)" = "1" ] \
+    && [ "$(tr '\n' ' ' < main/account.html | grep -oE '<dialog class="sp" id="spBox".*id="spText".*id="spAgree".*</dialog>' | wc -l | tr -d ' ')" = "1" ] \
+    || ac_bad="$ac_bad the small print's tick must be given only at the end of the small print in its box, by the person, and the box may show only this site's own small print page;"
   # (Seven things on the front door are for when accounts are open: the two buttons, a line on the Free card and four
   # sentences. Each is hidden in the page itself. The four sentences have their wording of today beside them, marked "off".)
   [ "$(grep -o 'data-join hidden' main/index.html | wc -l | tr -d ' ')" = "7" ] && [ "$(grep -o 'data-join="off"' main/index.html | wc -l | tr -d ' ')" = "4" ] \

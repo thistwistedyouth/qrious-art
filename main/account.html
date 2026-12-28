@@ -64,7 +64,7 @@
     <p><button class="linkish" type="button" id="jnAnother">Suggest another name</button></p>
     <div class="hp" aria-hidden="true"><label>Website <input type="text" id="jnWeb" tabindex="-1" autocomplete="off"></label></div>
     <label class="tick"><input type="checkbox" id="jnAdult"> <span>I am 18 or over.</span></label>
-    <label class="tick"><input type="checkbox" id="jnTerms"> <span>I have read <a class="plain" href="smallprint.html" target="_blank" rel="noopener">the small print</a> and agree to it.</span></label>
+    <div class="tick"><input type="checkbox" id="jnTerms" aria-describedby="jnTermsHint"> <span><label for="jnTerms">I have read the small print and agree to it.</label> <span class="hint" id="jnTermsHint"><button class="linkish" type="button" id="spOpen">Read the small print</button>: it opens here, and its tick is at the end of it.</span></span></div>
     <label class="tick"><input type="checkbox" id="jnTell"> <span>Tell me when memberships open. <span class="hint">One letter, when they do. You can untick this at any time.</span></span></label>
     <p><button class="btn go" type="submit">Send me a code</button></p>
   </form>
@@ -161,6 +161,19 @@
 </section>
 
 </main>
+
+<!-- The small print, in a box over the page (28 Dec 2026). Its words are the small print page's own, brought in when
+     the box first opens. The tick is at the very end, so it is reached only by scrolling past the words, and a
+     person ticks it themselves. -->
+<dialog class="sp" id="spBox" aria-labelledby="spHead">
+  <div class="sp-bar"><strong id="spHead">The small print</strong><button class="btn line" type="button" id="spShut">Close</button></div>
+  <div class="sp-scroll" id="spScroll" tabindex="0" role="region" aria-label="The small print, to read">
+    <div class="print" id="spText"><p id="spWait">Opening the small print.</p></div>
+    <div class="sp-end acct">
+      <label class="tick"><input type="checkbox" id="spAgree"> <span>I have read the small print and agree to it.</span></label>
+    </div>
+  </div>
+</dialog>
 
 <footer class="foot">
   <div class="wrap foot-in">
