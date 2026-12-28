@@ -185,7 +185,7 @@ async function shot(pg, name) { if (SHOTS) await pg.screenshot({ path: path.join
 
   // ---------- 5. every other page still goes on to AJ's address ----------
   // (this device keeps three drawings: it must not be held up at "Move my things" on the way)
-  for (const [from, to] of [['locker.html#join=made-up-word', '/locker.html#join=made-up-word'], ['paper.html', '/paper.html'], ['pads.html?x=1', '/pads.html?x=1'], ['signin.html', '/signin.html'], ['smallprint.html', '/smallprint.html'], ['doodles.html', '/doodles.html'], ['paper-replay.html?p=a.json', '/paper-replay.html?p=a.json']]) {
+  for (const [from, to] of [['locker.html#join=made-up-word', '/locker.html#join=made-up-word'], ['paper.html', '/paper.html'], ['pads.html?x=1', '/pads.html?x=1'], ['signin.html', '/signin.html'], ['doodles.html', '/doodles.html'], ['paper-replay.html?p=a.json', '/paper-replay.html?p=a.json']]) {
     await pg.goto(BASE + from).catch(() => {});
     await pg.waitForURL(u => String(u).indexOf(AJ) === 0, { timeout: 8000 }).catch(() => {});
     ok(from.split(/[?#]/)[0] + ' goes on to the same place at AJ\'s address.', pg.url() === AJ + to, pg.url());
@@ -208,6 +208,11 @@ async function shot(pg, name) { if (SHOTS) await pg.screenshot({ path: path.join
     await pg.goto(BASE);
     await pg.waitForTimeout(500);
     if (!on) ok('With the small print\'s switch off, the front door does not point at it.', await pg.locator('[data-small]').count() === 2 && await pg.locator('[data-small]:visible').count() === 0);
+    if (!on) {
+      await pg.goto(BASE + 'smallprint.html').catch(() => {});
+      await pg.waitForURL(u => String(u).indexOf(AJ) === 0, { timeout: 8000 }).catch(() => {});
+      ok('And the page itself goes on to AJ\'s address, like any page that is not the main site\'s.', pg.url() === AJ + '/smallprint.html', pg.url());
+    }
     await ctx.close();
     fs.writeFileSync(coreF, before.replace(/^    smallprint: (true|false),/m, '    smallprint: true,'));
     ({ ctx, pg, seen } = await fresh());
