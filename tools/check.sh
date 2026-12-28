@@ -1159,9 +1159,12 @@ if [ -f main/account.html ]; then
   ! grep -qE 'console\.|history\.|location\.(hash|search|href) *=|setItem|\.name *=|postMessage|navigator\.(clipboard|sendBeacon)|\.textContent = [^;]*(pw|Pass)' main/js/account.js \
     && grep -qF 'if (view !== "code") held = null;' main/js/account.js && grep -qF 'function clear() { Array.prototype.forEach.call(arguments, function (id) { $(id).value = ""; }); }' main/js/account.js \
     || ac_bad="$ac_bad the account page's script may put a password in the question that needs it and nowhere else: not in the address bar, a note on the device, the page's words or anywhere it could be read later;"
-  [ "$(grep -c 'data-join hidden' main/index.html)" = "3" ] && [ "$(grep -c 'data-join' main/index.html)" = "3" ] && [ "$(grep -c 'account\.html' main/index.html)" = "2" ] \
-    && grep -qF 'function (e) { e.hidden = !(QA.isOn("accounts") && QA.isOn("joinopen")); });' main/js/front.js \
-    || ac_bad="$ac_bad the front door's two buttons must be hidden in the page, shown only with both switches on, and lead only to the account page;"
+  # (Seven things on the front door are for when accounts are open: the two buttons, a line on the Free card and four
+  # sentences. Each is hidden in the page itself. The four sentences have their wording of today beside them, marked "off".)
+  [ "$(grep -o 'data-join hidden' main/index.html | wc -l | tr -d ' ')" = "7" ] && [ "$(grep -o 'data-join="off"' main/index.html | wc -l | tr -d ' ')" = "4" ] \
+    && [ "$(grep -o 'data-join' main/index.html | wc -l | tr -d ' ')" = "11" ] && [ "$(grep -c 'account\.html' main/index.html)" = "2" ] \
+    && grep -qF 'function (e) { e.hidden = (e.getAttribute("data-join") === "off") === (QA.isOn("accounts") && QA.isOn("joinopen")); });' main/js/front.js \
+    || ac_bad="$ac_bad the front door's two buttons and its words about accounts must be hidden in the page, shown only with both switches on, and the buttons lead only to the account page;"
   grep -qF 'var AJ = QA.aj && QA.isOn("signin") && !QA.FRONT ? QA.aj : null;' public/js/timeline.js \
     && grep -qF 'var PO = QA.aj && !second && !QA.FRONT && QA.isOn("signin") && QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;' public/js/timeline.js \
     && grep -qF 'var FR = QA.aj && !second && !QA.FRONT && QA.isOn("friends") && QA.isOn("locker") ? QA.aj.friend : null;' public/js/timeline.js \

@@ -185,8 +185,9 @@
       box.hidden = !fresh.length;
       if (!fresh.length) return;
       $("chooseWords").textContent = room.room
-        ? (fresh.length === 1 ? "One drawing on this device is" : fresh.length + " drawings on this device are") + " not in your account. Tick the " +
-          (room.room === 1 ? "one" : "ones, up to " + room.room + ",") + " you want it to keep."
+        ? (fresh.length === 1 ? "One drawing on this device is not in your account. Tick it if you want your account to keep it too."
+          : fresh.length + " drawings on this device are not in your account. Tick the ones you want your account to keep too" +
+            (fresh.length > room.room ? ": it has room for " + (room.room === 1 ? "one more." : room.room + " more.") : "."))
         : "Your account is keeping as many drawings as a free account keeps. To keep a different one, move one to the recycle bin on My drawings first. These are on this device only:";
       list.textContent = "";
       var ticks = [];

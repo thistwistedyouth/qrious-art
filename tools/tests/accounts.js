@@ -149,7 +149,7 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
   let d = await device();
   let pg = d.pg;
   await pg.goto(BASE);
-  ok('ON: the front door shows no button for an account.', await pg.evaluate(() => Array.from(document.querySelectorAll('[data-join]')).length === 3 && Array.from(document.querySelectorAll('[data-join]')).every(e => e.hidden)));
+  ok('ON: the front door shows no button for an account, and its words are today\'s.', await pg.evaluate(() => { const on = Array.from(document.querySelectorAll('[data-join]:not([data-join="off"])')), off = Array.from(document.querySelectorAll('[data-join="off"]')); return on.length === 7 && on.every(e => e.hidden) && off.length === 4 && off.every(e => !e.hidden) && /Accounts, when they open/.test(document.body.innerText); }));
   ok('ON: the front door still asks the server nothing.', d.seen.server.length === 0, d.seen.server);
   await pg.goto(BASE + 'timeline.html?who=mine');
   await pg.waitForTimeout(600);
@@ -397,27 +397,98 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
   await pg.click('#fJoin button[type=submit]');
   ok('A sign-up with the hidden box filled gets the same page as anyone, and no letter is made.', !!await until(() => pg.locator('#vCode:not([hidden])').count(), 8000) && letters(bot.mail).length === 0);
 
-  // ---------- 10. as a phone ----------
+  // ---------- 10. as a phone: a whole sign-up by touch, with a drawing kept on it ----------
   const ph = await device({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true });
-  await ph.pg.goto(BASE + 'account.html?new=1');
+  const phoneDrawing = await draw(ph.pg, 2);
+  ok('On a pretend phone a visitor draws a drawing, kept on the phone.', !!phoneDrawing && (await onDevice(ph.pg)).length === 1);
+  const kit = person('kit');
+  await ph.pg.goto(BASE + 'account.html');
+  await ph.pg.waitForSelector('#vIn:not([hidden])');
+  await ph.pg.tap('#toJoin');
   await ph.pg.waitForSelector('#vJoin:not([hidden])');
   ok('On a phone the sign-up form fits the screen, with nothing off its side.', await ph.pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   ok('Its boxes are big enough for a thumb, and big enough not to zoom the page.', await ph.pg.evaluate(() => Array.from(document.querySelectorAll('#fJoin input[type=email], #fJoin input[type=password], #fJoin input[type=text]:not(#jnWeb)')).every(i => i.getBoundingClientRect().height >= 40 && parseFloat(getComputedStyle(i).fontSize) >= 16)));
+  ok('The ticks and the buttons are big enough to tap.', await ph.pg.evaluate(() => Array.from(document.querySelectorAll('#fJoin .tick')).every(l => l.getBoundingClientRect().height >= 24) && document.querySelector('#fJoin button[type=submit]').getBoundingClientRect().height >= 40));
   await shot(ph.pg, 'phone-join');
-  await ph.pg.goto(BASE + 'account.html');
-  await ph.pg.waitForSelector('#vIn:not([hidden])');
-  await ph.pg.fill('#inMail', sam.mail); await ph.pg.fill('#inPass', sam.pw);
-  await ph.pg.tap('#fIn button[type=submit]');
-  ok('Signing in works by touch.', !!await until(() => ph.pg.locator('#vMe:not([hidden])').count(), 8000));
-  ok('Signed in, the page still fits.', await ph.pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  await ph.pg.fill('#jnMail', kit.mail); await ph.pg.fill('#jnPass', kit.pw);
+  await ph.pg.tap('#jnAdult'); await ph.pg.tap('#jnTerms');
+  await ph.pg.tap('#fJoin button[type=submit]');
+  ok('By touch: the ticks, "Send me a code", and the page asks for the code.', !!await until(() => ph.pg.locator('#vCode:not([hidden])').count(), 8000));
+  await shot(ph.pg, 'phone-code');
+  await ph.pg.fill('#cdCode', codeOf(kit.mail));
+  await ph.pg.tap('#fCode button[type=submit]');
+  ok('The code makes the account on the phone.', !!await until(() => ph.pg.locator('#vMe:not([hidden])').count(), 8000));
+  await ph.pg.waitForSelector('#chooseBox:not([hidden])');
+  ok('The phone\'s drawing is offered, not ticked.', await ph.pg.locator('#chooseList input[type=checkbox]').count() === 1 && await ph.pg.locator('#chooseList input:checked').count() === 0);
+  await ph.pg.tap('#chooseList label');
+  ok('A tap on its row ticks it.', await ph.pg.locator('#chooseList input:checked').count() === 1);
+  await shot(ph.pg, 'phone-choose');
+  await ph.pg.tap('#chooseGo');
+  ok('"Save the chosen drawings" saves it to the account.', !!await until(async () => /^Saved\./.test(await says(ph.pg)), 30000) && JSON.stringify((await box(ph.pg)).map(it => it.id)) === JSON.stringify([phoneDrawing]), await says(ph.pg));
+  ok('Signed in, the page still fits the phone.', await ph.pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
   await shot(ph.pg, 'phone-account');
   await ph.pg.goto(BASE + 'timeline.html');
-  await ph.pg.waitForTimeout(800);
+  await ph.pg.waitForSelector('#lockerNote:not([hidden])', { timeout: 10000 }).catch(() => {});
+  ok('My timeline on the phone says what the account keeps, and fits.', /keeping 1 of 3/.test(await ph.pg.locator('#lockerNote').textContent()) && await ph.pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+  await shot(ph.pg, 'phone-timeline');
   await ph.pg.locator('details.settings > summary').tap().catch(() => {});
   await ph.pg.waitForTimeout(300);
   const menu = await ph.pg.evaluate(() => { const m = document.querySelector('details.settings'); return { sum: m.querySelector('summary').textContent, rows: Array.from(m.querySelectorAll('.menu-item')).map(a => (a.getAttribute('href') || 'button') + ' ' + a.textContent) }; });
   ok('The menu says who is signed in, has a row for the account, and no row leads off the main site\'s own pages.', /^Hi /.test(menu.sum) && menu.rows.indexOf('account.html My account') !== -1 && menu.rows.every(r => /^(button|account\.html|timeline\.html|move\.html|index\.html|studio\.html)/.test(r)), menu);
   await shot(ph.pg, 'phone-menu');
+  await ph.pg.locator('details.settings .menu-item', { hasText: 'Sign out' }).tap();
+  const atDoor = !!await until(async () => /\/index\.html$/.test(ph.pg.url()), 8000);
+  await ph.pg.goto(BASE + 'account.html');
+  await ph.pg.waitForSelector('#vIn:not([hidden]), #vMe:not([hidden])');
+  ok('Sign out on the menu goes to the front door, signed out.', atDoor && await ph.pg.locator('#vIn').isVisible() && await ph.pg.evaluate(() => QA.aj.acct.state(true).then(st => st.ok && !st.signedIn)));
+
+  // ---------- 10b. the limits, as the page says them ----------
+  const lim = await device();
+  await lim.pg.goto(BASE + 'account.html');
+  await lim.pg.waitForSelector('#vIn:not([hidden])');
+  let lastWords = '';
+  for (let n = 1; n <= 5; n++) {
+    await lim.pg.fill('#inMail', kit.mail); await lim.pg.fill('#inPass', 't-' + rnd(9));
+    await lim.pg.click('#fIn button[type=submit]');
+    await until(async () => !(await lim.pg.locator('#fIn button[type=submit]').isDisabled()), 8000);
+    lastWords = await says(lim.pg);
+    if (n === 1) ok('A wrong password says how many tries are left.', /do not match/.test(lastWords) && /4 more tries/.test(lastWords), lastWords);
+  }
+  ok('The fifth wrong password in a row rests that address, and the page says for about how long.', /Too many wrong tries\. Wait about 1[45] minutes/.test(lastWords), lastWords);
+  await lim.pg.fill('#inMail', kit.mail); await lim.pg.fill('#inPass', kit.pw);
+  await lim.pg.click('#fIn button[type=submit]');
+  await until(async () => !(await lim.pg.locator('#fIn button[type=submit]').isDisabled()), 8000);
+  ok('While it rests even the right password waits, and nobody is signed in.', /Too many wrong tries/.test(await says(lim.pg)) && (await lim.ctx.cookies()).length === 0, await says(lim.pg));
+  ok('Another address is not held up by it.', !!await signIn(d2.pg, sam));
+  fs.rmSync(path.join(priv, 'acct-tries.php'), { force: true });   // (the test's own doing: the rest ends)
+  // codes: three to one address in an hour
+  let codeWords = '';
+  for (let n = 1; n <= 4; n++) {
+    await lim.pg.goto(BASE + 'account.html');
+    await lim.pg.waitForSelector('#vIn:not([hidden])');
+    await lim.pg.click('#toForgot');
+    await lim.pg.fill('#fgMail', kit.mail);
+    await lim.pg.click('#fForgot button[type=submit]');
+    await until(async () => (await lim.pg.locator('#vNew:not([hidden])').count()) || /Too many codes/.test(await says(lim.pg)), 8000);
+    codeWords = await says(lim.pg);
+  }
+  ok('A fourth code for one address within the hour is not sent, and the page says to wait.', /Too many codes have been asked for/.test(codeWords) && await lim.pg.locator('#vForgot').isVisible(), codeWords);
+  fs.rmSync(path.join(priv, 'acct-sent.php'), { force: true });
+
+  // ---------- 10c. the ceiling: every free place taken ----------
+  const acctsFile = path.join(priv, 'accts.php'), keptFile = fs.readFileSync(acctsFile, 'utf8');
+  const guard = keptFile.slice(0, keptFile.indexOf('\n') + 1), all = JSON.parse(keptFile.slice(guard.length));
+  for (let n = Object.keys(all).length; n < 300; n++) all['a' + crypto.createHash('sha256').update('fill' + n).digest('hex').slice(0, 16)] = { mail: 'fill' + n + '@qa-fill.example', hash: 'x', name: 'Fill', made: '2026-12-28', ticks: '2026-12-28', print: 'x', last: '2026-12-28', tell: false };
+  fs.writeFileSync(acctsFile, guard + JSON.stringify(all));
+  const cl = await device();
+  await cl.pg.goto(BASE + 'account.html?new=1');
+  await cl.pg.waitForSelector('#vIn:not([hidden])');
+  ok('With 300 accounts made, the page opens on Sign in and says kindly that every free place is taken.', await cl.pg.locator('#joinShut').isVisible() && await cl.pg.locator('#joinOffer').isHidden() && /Every free place is taken for now/.test(await cl.pg.locator('#joinShut').textContent()));
+  await shot(cl.pg, 'full');
+  const late = await cl.pg.evaluate(p => QA.aj.acct.join(p.mail, p.pw, { adult: true, terms: true }).then(r => [r.status, r.error]), person('late'));
+  ok('And the server itself turns a sign-up away, whatever a page does.', late[0] === 403 && late[1] === 'full', late);
+  ok('Someone with an account still signs in.', !!await signIn(cl.pg, kit));
+  fs.writeFileSync(acctsFile, keptFile);
 
   // ---------- 12 (for ON). what was asked, all the way through ----------
   const odd = everAsked.filter(u => !/^\/api\/aj\.php\?a=(acct(-[a-z-]+)?|locker-(list|thumb|put|add|pic|mark|take|get))(&|$)/.test(u));
@@ -431,6 +502,7 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
   const o = await device(null, at('open'));
   await o.pg.goto(at('open') + '/');
   ok('OPEN: the front door shows "Sign in" at the top and "Make a free account" on the free card.', await o.pg.evaluate(() => { const j = Array.from(document.querySelectorAll('a[data-join]')); return j.length === 2 && j.every(a => !a.hidden && a.offsetParent !== null) && j[0].textContent === 'Sign in' && j[1].textContent === 'Make a free account'; }));
+  ok('OPEN: its words say what is true once accounts are open, and no longer "nothing you draw is sent to us" without the rest.', await o.pg.evaluate(() => { const all = Array.from(document.querySelectorAll('details')); all.forEach(d => { d.open = true; }); const t = document.body.innerText; return /An account is held by an adult/.test(t) && !/Accounts, when they open/.test(t) && /unless you make a free account/.test(t) && !/and nowhere else/.test(t) && Array.from(document.querySelectorAll('[data-join="off"]')).every(e => e.hidden); }));
   ok('OPEN: the front door still asks the server nothing, and the prices still say opening soon.', o.seen.server.length === 0 && await o.pg.evaluate(() => document.querySelectorAll('.plan .btn.off').length === 2), o.seen.server);
   await shot(o.pg, 'door-open');
   await o.pg.click('.plan a[data-join]');
@@ -447,7 +519,7 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
 
   const f = await device(null, at('off'));
   await f.pg.goto(at('off') + '/');
-  ok('OFF: the front door shows no button for an account.', await f.pg.evaluate(() => Array.from(document.querySelectorAll('[data-join]')).every(e => e.hidden)));
+  ok('OFF: the front door shows no button for an account, and reads as it does today.', await f.pg.evaluate(() => Array.from(document.querySelectorAll('[data-join]:not([data-join="off"])')).every(e => e.hidden) && Array.from(document.querySelectorAll('[data-join="off"]')).every(e => !e.hidden) && /Accounts, when they open/.test(document.body.innerText)));
   await f.pg.goto(at('off') + '/account.html').catch(() => {});
   await f.pg.waitForTimeout(800);
   ok('OFF: the account page is not one of the main site\'s pages: it goes on to AJ\'s address like any other.', f.pg.url() === AJ + '/account.html', f.pg.url());
