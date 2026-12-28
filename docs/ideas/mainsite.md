@@ -1,12 +1,12 @@
 # The main site: what qriousart.com becomes
 
-Purpose: the plan, in plain words, for what the first address shows now that AJ's site lives at aj.qriousart.com | Read when: before any leg of the `mainsite` run | Written: 27 Dec 2026, from the baton Clive pasted. NOTHING IS BUILT. Clive chose C in a new shape on 27 Dec 2026 (the section just below); questions are with him.
+Purpose: the plan, in plain words, for what the first address shows now that AJ's site lives at aj.qriousart.com | Read when: before any leg of the `mainsite` run | Written: 27 Dec 2026, from the baton Clive pasted. Clive chose C in a new shape on 27 Dec 2026 (the section just below). LEG 1 IS LIVE since 28 Dec 2026 (see "As built"); legs 2 to 5 are not started.
 
 ## What Clive asked (27 Dec 2026)
 "QRIOUSART: the main site. Read CLAUDE.md and STATUS.md first. I want qriousart.com to be [a front door / an open studio / a home for many artists]. Plan it in plain words before building anything, and keep the forwarding and 'Move my things' working."
 The words in the square brackets are three choices and none was picked. So this plan sets out all three, says which a session would pick and why, and stops.
 
-## Clive's choice (27 Dec 2026): C, in a new shape. LEG 1 IS BUILT ON A SIDE LINE (see "As built"), nothing is live
+## Clive's choice (27 Dec 2026): C, in a new shape. LEG 1 IS LIVE since 28 Dec 2026 (see "As built"), nothing else is built
 Clive: "Ideally, I want to go with C." In his words, the main site is for "anyone who wants to sign up to have an account but they should be able to draw a test picture without signing in and then if they want to create an account they can make a free account to save that one picture, but if they want to draw more than three pictures, they need to subscribe", with founding members first. On ages: "initially ... accounts are for people over the age of 16? ... if a child wants an account it would have to be under the adult sign up for it. I guess I'm not quite sure how we do this please advise." On the move: "The move has been successful ... shared links haven't really been given out so it's fine if they don't go to the right place but redirect would be good", and "Don't worry about redirecting to save or move things because that isn't needed now." Clive says AJ "is fine with all of this", is fine with the Apple and the Dog being used as demo sketches, and is "happy for her work to appear on the main timeline". "AJ" in the code can stay. (The yearly price is Clive's to set and is not written in this public project until it is on the site.)
 
 THIS IS NOT THE "C" WRITTEN BELOW. That one gave each artist a room at an address of their own. This one is ONE site at qriousart.com with accounts anyone can make. It is simpler in one way (one site, and an account is the sketchbook login that already exists) and harder in another (strangers, money, and the law about both).
@@ -84,10 +84,11 @@ A, laid out as a row of doors (so C can grow from it), with "Draw something now"
 2. LIVE, only on Clive's word: one save to `main`; then both addresses read signed out, an old share link, an old replay link, an old invitation, a device with things kept and a device with none.
 
 ## As built
-### Leg 1 (28 Dec 2026): the front door and a test studio. BUILT ON A SIDE LINE, NOT LIVE
+### Leg 1 (28 Dec 2026): the front door and a test studio. LIVE since 28 Dec 2026
+WENT LIVE 28 Dec 2026, 04:04 UTC, save `6384999` on `main` (Clive: "Yes, go live with leg 1, as a one shot relay ... The info@ mailbox exists."). The one word in `tools/site.json` is "front", and AJ's studio is "AJ and her friends only" from the same save. What the upload and a session read at both addresses is in `STATUS.md`: every line as the relay wrote it, AJ's public list 9 pieces before and after, nothing put right afterwards. Not tried: a real phone, Safari, a letter to info@.
 Clive's go: "Ok" to starting on a side line; the look "Looking its own. Maybe switchable Themes."; "Go live and say coming soon."
 
-WHAT A VISITOR GETS at the first address, once it is live:
+WHAT A VISITOR GETS at the first address:
 - THE FRONT DOOR (`main/index.html`, `main/css/front.css`, `main/js/front.js`): what the site is, AJ's Dog drawing itself in about half a minute (on a phone only after a tap, so a phone that did not ask fetches nothing heavy), "Draw something now", "Draw along with the Apple", what makes it different, the prices marked "Opening soon", a list for parents and carers, a door to AJ's gallery, five honest answers, and an address for questions. Three looks: Paper, Ink, Pop.
 - A TEST STUDIO: the studio, the replay, step cards and My timeline, the very same files AJ's site uses. Three drawings are kept on the device (`QA.FRONT_KEEP`); a fourth is not started, and the notice shows the way to the three.
 - THE TWO DEMO PIECES, AJ's, put in the project as files: `main/art/dawg.qriousart.json` and `main/art/apple.qriousart.json`, with their pictures in `main/img/`. They are also the Main timeline there.
@@ -109,6 +110,6 @@ AJ'S STUDIO FOR AJ AND HER FRIENDS ONLY (the switch `friendsonly`; Clive: "Yes",
 - The notice has no direct link to the sign-in page (the quick round's rule on where that page is linked; changing it is Clive's call).
 - Holds: quick round rule 3c, `node tools/tests/friendsonly.js` (21 checks; `--main` on `tools/address.js --stamp` makes its test copy).
 
-TO GO LIVE (Clive's word only): the one shot relay in `docs/RELAY.md`, "Going live with leg 1" (legs G0 to G4, and the baton). In short: the one word in `tools/site.json`, `node tools/address.js --write`, both rounds and the tests, one save to `main`, then both addresses read. TO TAKE IT BACK: the word back to "moved", `--write`, and a save to `main`.
+TO GO LIVE (Clive's word only; DONE 28 Dec 2026): the one shot relay in `docs/RELAY.md`, "Going live with leg 1" (legs G0 to G4, and the baton). In short: the one word in `tools/site.json`, `node tools/address.js --write`, both rounds and the tests, one save to `main`, then both addresses read. TO TAKE IT BACK: the word back to "moved", `--write`, and a save to `main`.
 
 NOT IN LEG 1, each on Clive's word: the seller's name, the terms, the privacy page and the main site's own rules (leg 2); accounts (leg 3); money (leg 4); sharing (leg 5).
