@@ -1,0 +1,89 @@
+# The relay `paying`: memberships at the main site. THE PLAN, 28 Dec 2026. NOT YET AGREED, NOT BUILT
+
+Purpose: the plan in plain words, the contract and the open questions for memberships at the first address (leg 4 of the run `mainsite`, the first of two relays; the second, `together`, is outlined at the end) | Read when: before any leg of the relay `paying` (`docs/RELAY.md`) | Written: 28 Dec 2026, from what Clive settled in the chat that day (`docs/ideas/mainsite.md`, "Settled and proposed in chat, 28 Dec 2026"; `DECISIONS.md`)
+
+This is a session's plan and advice, for Clive to accept or overrule. It obeys THE MAIN SITE'S OWN RULES (`CLAUDE.md`) but for the two it asks to change (rules 1 and 2, below), and AJ's address is not touched by any of it. NO PRICE IS WRITTEN IN THIS PLAN OR IN ANY NOTE: the prices are on the site's own pages, they are Clive's, and the sums themselves are set by him in Stripe.
+
+## What is settled (Clive, 28 Dec 2026)
+- TWO RELAYS, each ending in something live: `paying` (this plan), then `together` (drawing buddies and the rest).
+- STRIPE: a separate account in test mode; Stripe's prebuilt checkout on Stripe's own page, never embedded; the statement name; the key reaches the server BY CLIVE'S OWN HAND, in a small file in the main site's private folder; the webhook secret later, the same way. A key is never in the chat or the project.
+- MONEY HOUSEKEEPING IS ON STRIPE'S SIDE: stopping a renewal and changing a card on Stripe's own page, receipts sent by Stripe, refunds done by Clive in Stripe, and the products made there by him.
+- THE HOST allows the private folder and its backups cover it. How long a backup is kept is not known, so nothing promises one.
+- A FAMILY ACCOUNT: each sketchbook has a password of its own, so that one child cannot spoil another's drawings, and the adult oversees all. THE SHAPE IS A LOCK ON A FAMILY DEVICE (Clive: "Lock on family device"): the adult signs in once on a device and sets it up for the family; that device then shows the family's sketchbook names, and each opens only with its own password. A child's password works nowhere else.
+
+## What a person gets
+1. ON THE ACCOUNT PAGE, signed in: "Become a member", with two kinds: one sketchbook, or a family of four. A button sends the person to Stripe's own page to pay. They come back to a page of ours that says "Thank you" and waits a few seconds for Stripe to tell our server.
+2. A MEMBER'S SKETCHBOOK KEEPS 500 DRAWINGS (rule 6), where a free one keeps three. Everything else about a drawing is as today: it saves by itself, a step at a time, and follows the account to any device.
+3. A FAMILY: four sketchbooks in all, the adult's own counted. Each has a made-up name the page suggests (two plain words), and a password of its own.
+4. THE FAMILY DEVICE. Signed in, the adult taps "Set this device up for our family". From then, on that device, anyone sees the family's sketchbook names and opens one by its password. The adult can take a device out of the family again, on any device they are signed in on.
+5. THE ADULT OVERSEES, always by the adult's own password: sees every sketchbook and can save files from it; sets a new password for a child and never sees the old one; can move a drawing to the bin, which keeps it. The adult drawing on a child's drawing makes a copy in the adult's own sketchbook, so the child's stays as it was.
+6. "MANAGE MY MEMBERSHIP" opens Stripe's own page: stop renewing, change the card, see receipts. A membership that stops renewing runs to the end of the year paid for.
+7. REMINDERS by letter about 30 days and about 7 days before a membership renews (rule 5).
+8. CHANGING THEIR MIND within 14 days: the person writes to the info address; Clive gives the payment back in Stripe; Stripe tells our server and the membership ends.
+9. WHEN A MEMBERSHIP ENDS nothing is removed. Every sketchbook can still be opened, looked at and saved as files, for at least a year, with letters before anything is removed (rule 7). Only adding more needs a membership.
+10. FOUNDING MEMBERS: the server counts paid memberships, and the first 100 carry the mark "Founding member" on their account page.
+11. "MEMBERSHIPS ARE OPEN": one letter, once, to those who ticked the box at sign-up. Sent only on Clive's word, on the day the buttons go on.
+12. THE YEARLY TIDY of free accounts nobody signs in to (rule 7): two letters, then set aside three months, when one sign-in brings it back, then removed. No account can be a year old before 28 Dec 2027, so it is built and tried with made-up dates and does nothing in real life until then.
+
+NOT IN THIS RELAY, all in `together`: drawing buddies, places as gifts, a group's timeline, names from the site's lists, the members' gallery by Submit and approval. Sharing by a private link is left until after launch (Clive agreed).
+
+## How it is kept safe
+- OUR PAGES LOAD NOTHING FROM STRIPE. The browser is sent to Stripe's page, a page of its own, and comes back. Our server talks to Stripe's server directly.
+- ONLY STRIPE'S OWN MESSAGE TURNS A MEMBERSHIP ON. The browser coming back to "Thank you" proves nothing and changes nothing. (The message is Stripe's "webhook": Stripe's server tells ours that a payment happened.)
+- THAT MESSAGE IS CHECKED by its secret before the server looks at anything in it; one that fails is refused with one same answer. The account is found from a reference our own server made when it started the payment, never from an address or a name in the message. The same message twice changes nothing, and an older message never undoes a newer one.
+- THE SITE LEARNS ONLY: paid until which day, which kind, whether it renews, and Stripe's own reference codes for the member and the membership (needed to open "Manage my membership" and to match Stripe's messages). No card, no name, no home address.
+- OUR SERVER DOES NOT HAND THE EMAIL ADDRESS TO STRIPE. The person types an address on Stripe's page themselves, for Stripe's receipt. So rule 3 ("never passed on") stays true as written, at the cost of typing it once more.
+- WITH NO KEY FILE ON THE SERVER, PAYING IS SHUT: the page says memberships are not open yet. A test key makes every paying page say plainly "TEST: no money moves", so a test can never be taken for the real thing.
+- THE KEY FILE holds the key, the webhook secret and Stripe's two product references, all by Clive's hand. The program reads them from that one file and never puts any of them in an answer, a log or a letter. The quick round fails on anything shaped like a Stripe key anywhere in the project.
+- A CHILD'S PASSWORD is kept scrambled, works only on a device the adult set up, and rests after five wrong tries, as every password here does. Signed in to one sketchbook, the server finds that sketchbook from the sign-in and never from the question, and tells or changes nothing of another.
+- THE DAILY WORK (reminders, the tidy) is started by the host's own timer, once a day, and cannot be started by a visitor. Doing it twice in a day sends nothing twice.
+- THE LETTERS are words only, the same words for everyone, as the five that exist: nothing a person typed is in a letter but the address it goes to.
+- THE SMALL PRINT CHANGES FIRST (rule 10): the boxes "When memberships open" become plain fact, in the same save that makes them true, with a new date.
+- TRIED WITH MADE-UP PEOPLE AND A PRETEND STRIPE on a session's computer. A session never holds a key, a real card, a real address or a real password.
+- GOING LIVE IN THREE STEPS, each on Clive's word: (1) live but not pointed at, with the TEST key: Clive pays with Stripe's made-up card and sees the membership turn on, stop renewing and end on a refund; (2) Clive swaps in the live key by hand, pays once for real and gives it back; (3) the buttons go on, and the one letter goes out.
+
+## What it asks to change in the agreed rules (each needs Clive's yes; the small print changes first)
+- RULE 1 ("nothing about a child is asked or kept"): a password a child chooses for their sketchbook is kept, scrambled. Still no real name, age, school, photo or contact.
+- RULE 2 (kept, and no more) gains: for each sketchbook a scrambled password; which devices are set up for the family, scrambled; the kind of membership, paid until which day, whether it renews; Stripe's two reference codes; the founding mark and its number; the days the reminder and tidy letters were sent; and for an account set aside by the tidy, the day.
+- RULE 6 (the numbers) is unchanged: 500, four, 100. The four counts the adult's own sketchbook.
+
+## Asked of Clive (a session's pick in brackets)
+1. Four sketchbooks in all in a family, the adult's own counted. (Yes.)
+2. A child's password: at least four letters or numbers, where the adult's stays at eight. A young child cannot manage eight, and the lock only works on a family device with five tries. (Yes.)
+3. The email address is not handed to Stripe; the person types one on Stripe's page. (Yes: rule 3 stays as written.)
+4. The more things kept, as listed above. (Yes.)
+5. When a family membership ends, every sketchbook stays and opens with its password, to look and save; none can add a drawing while it holds three or more. (Yes.)
+6. The founding mark goes to the first 100 memberships paid for, counted by the server; a number freed by a refund is not given out again. (Yes.)
+7. Going live in the three steps above. (Yes.)
+
+## Only Clive's hands can do (exact clicks are given to him at the end of the build)
+- THE KEY FILE: the test key, later the live key, the webhook secret, and the two product references, pasted into one small file in the main site's private folder with the host's file manager.
+- IN STRIPE: the two products; the address our server listens on for Stripe's messages; the page people manage a membership on; the receipts switched on.
+- AT THE HOST: one daily timer.
+- THE WRITTEN RISK CHECK he keeps off this project gains a part for paying and for children's passwords; a session drafts it as a file in the chat. A session is not a lawyer.
+
+## The contract (what the builder may not change without Clive; small things are the builder's, each listed for him)
+- THE SWITCHES: `paying` (the server's paying questions, the family and the account page's new parts) and `payopen` (the buttons on the front door and the account page that lead to paying). BOTH OFF until going live. With `paying` off every answer the server gives today is unchanged.
+- ONE PROGRAM FOR THE SERVER STILL (`public/api/aj.php`) and one script that asks it anything (`public/js/aj.js`). The new questions all start `pay` or `fam`. They answer only in the state "front", only in the main site's private folder. WHERE THE SITE LIVES (AJ's address) EVERY ONE IS REFUSED and no answer changes: `bash tools/locker-test.sh` keeps its 552. `bash tools/accounts-test.sh` keeps every answer it has but where this contract names a change (the number of drawings for a member; more than one sketchbook).
+- STRIPE'S MESSAGE is the only question that may come from outside a browser. It is refused unless its secret checks, before anything in it is read; it never signs anyone in, never sets a cookie, and can change only one thing: an account's membership.
+- KEPT, AND NO MORE: what free accounts keep today, and the list under rule 2 above. ANYTHING MORE IS A STOP.
+- THE NUMBERS: 500 drawings in a member's sketchbook; four sketchbooks in a family; 100 founding marks; a child's password four letters or numbers at least; five wrong tries rest it 15 minutes; a free account's numbers and the locker's own numbers do not change. The quick round fails if 500, four or 100 changes.
+- NOTHING IS REMOVED WHEN A MEMBERSHIP ENDS. The tidy sets an account aside before it removes anything, and removes only after its letters and its three months.
+- THE KEY FILE is read in one place. Without it paying is shut. No key, secret or product reference is in the project, an answer, a log or a letter.
+- THE POST: the server's own, as today. On PHP's own server a letter is written into a folder and never sent.
+- THE PAGES load nothing from another site. A password is put in the question that needs it and kept nowhere. A new store or note on a device is named in `public/js/move.js`. On a family device one sketchbook's drawings are never shown to or saved into another.
+- THE TESTS, kept: a new round of the server's questions with made-up people and a pretend Stripe (`tools/paying-test.sh`, written first); a walk in a test browser (`tools/tests/paying.js`); and every test that passes today still passing with the switches off AND on.
+
+## Watch out, for the builder
+1. A SESSION'S COMPUTER MAY NOT BE ABLE TO OPEN STRIPE'S PAGES, and a session never holds a key. So everything about Stripe that the build leans on (the names of its messages, how a message is signed, how a payment is started) is written down in "As built", marked "to be proved in test mode", and step one of going live proves each. If something cannot be settled without Stripe's own pages, that is a STOP: Clive can allow a session to read them.
+2. The quick round counts things in `public/api/aj.php`; a count changes only where the new code is the reason, in the same save, listed for Clive.
+3. Stripe's message arrives with no cookie and from Stripe's computers: the checks that refuse a question from another site must let exactly that one through, and nothing else.
+4. A membership paid for an account that is then closed: closing must say plainly that the membership should be stopped on Stripe's page first, and the server must not leave a renewal running for an account that no longer exists.
+5. The host passes pages through computers of its own (found in `accounts`), so a limit for one internet address may be a limit for the whole site.
+6. Read `docs/ideas/newhome.md` "Leg 3" and `docs/ideas/mainsite.md` "As built" before touching the upload or `main`.
+
+## Its size
+BIG, about the size of `accounts`: seven short legs, several sessions, one save a leg on a side line (`docs/RELAY.md`, "Run: `paying`"). Kept smaller by: Stripe's own pages for paying, managing and receipts; the lock on a family device in place of a sign-in of the child's own; gifts and groups left to `together`.
+
+## The second relay, `together`: an outline only, planned once `paying` is live
+Drawing buddies (six counting the buyer, each an adult with an account of their own, by gift codes the buyer passes on); a place given again (once in 30 days; the person goes back to a free account and their drawings stay); the group's private timeline (a drawing goes on it only by its owner's tap; pictures, replays and picked names, no titles, comments or messages; the buyer can take a piece off; a report line to Clive); names picked from the site's lists wherever a name is shown to someone else; the members' gallery by Submit and approval (Clive approves through one-use links; paying members only; Clive or the member can take a piece down); groups for adults only. IT CHANGES RULE 4, so the small print changes first, and it brings the written safety checks the law asks for where people see each other's work: a session drafts them, Clive keeps them off this project, and they are a STOP before it goes live.
