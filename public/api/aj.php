@@ -271,6 +271,10 @@ const FAM_BOOKS = 4;           // sketchbooks in a family, the adult's own count
 const PAY_FOUND = 100;         // founding marks: the first 100 memberships paid for
 const PAY_BIN = 50;            // a member's recycle bin (a free one keeps ACCT_BIN)
 const PAY_HOOK_AGE = 300;      // the payment company's message is refused when it was signed more than five minutes ago
+const FAM_MIN = 4;             // a family sketchbook's own password: at least four letters or numbers
+const FAM_DEVICES = 5;         // devices set up for one family, counted apart from the adult's own five sign-ins
+const FAM_DAYS = 365;          // how long a device stays set up for a family
+const FAM_OPEN = 43200;        // a sketchbook opened on a family's device closes by itself after 12 hours
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -578,7 +582,7 @@ function lockerOwner(): string
 {
     // THE MAIN SITE (the state 'front'): the owner is the signed-in ACCOUNT, by its sketchbook's made-up name. AJ's
     // sign-in and the name-and-password sketchbook login do not exist there, and nothing of theirs is read.
-    if (MOVED_MODE === 'front') return (string) (accts()[acctId()]['name'] ?? '');
+    if (MOVED_MODE === 'front') return famName();   // (the run paying) in a family, the sketchbook open on this device
     // One login (16 Dec 2026): AJ's own sign-in is her sketchbook too. An old sketchbook login called AJ is the same one.
     if (signedIn()) {
         $all = lockers();
@@ -656,8 +660,8 @@ function lockerState(): array
 // or '' if the device is not signed in. Nothing here ever takes a folder or a name from the question itself.
 function lockerBook(): string
 {
-    // THE MAIN SITE: the signed-in account's ONE sketchbook, by a folder named from the account's id.
-    if (MOVED_MODE === 'front') return acctBook(acctId());
+    // THE MAIN SITE: the signed-in account's own sketchbook, or in a family the one open on this device (famBook).
+    if (MOVED_MODE === 'front') return famBook();
     $name = lockerOwner();
     if ($name === '') return '';
     $k = lockerKey($name);
@@ -1438,14 +1442,13 @@ function acctToken(): string
 
 // The account this device is signed in to, by its id, or '' if it is not. Found from the sign-in and from nothing
 // else: never from a question. Anywhere but the main site there are no accounts, and nothing is read to say so.
+// (the run paying) ONLY THE ADULT: a child's sketchbook open on a family's device, and such a device with nobody in,
+// is not the account, and every question that asks "which account?" is told none (famIn).
 function acctId(): string
 {
     if (MOVED_MODE !== 'front') return '';
-    $t = acctToken();
-    if ($t === '') return '';
-    $h = hash('sha256', $t);
-    foreach (acctSignins() as $s) if (hash_equals($s['h'], $h)) return $s['k'];
-    return '';
+    $me = famIn();
+    return $me['who'] === 'a' ? $me['id'] : '';
 }
 
 // The folder of an account's one sketchbook, by a name made here from the account's id.
@@ -1454,16 +1457,25 @@ function acctBook(string $id): string
     return preg_match('/^a[0-9a-f]{16}$/D', $id) ? 'acct-book-' . $id : '';
 }
 
-function acctStart(string $id): void
+// (the run paying) $fam: the device is set up for the account's family. Such a sign-in is marked `fam`, lasts a
+// year, says which sketchbook is open on it (`who`) and until when (`wu`), and is counted apart from the five.
+// ONE DEVICE, ONE SIGN-IN: the device that is asking gives up the sign-in it had when it becomes a family's device,
+// and gives up its family mark when it is signed in afresh.
+function acctStart(string $id, bool $fam = false): void
 {
     $t = bin2hex(random_bytes(32));
-    $until = time() + DAYS * 86400;
+    $until = time() + ($fam ? FAM_DAYS : DAYS) * 86400;
+    $old = acctToken();
+    $oh = $old === '' ? '' : hash('sha256', $old);
     $mine = [];
     $others = [];
     foreach (acctSignins() as $s) {
-        if ($s['k'] === $id) $mine[] = $s; else $others[] = $s;
+        $marked = ($s['fam'] ?? false) === true;
+        if ($oh !== '' && ($fam || $marked) && hash_equals($s['h'], $oh)) continue;
+        if ($s['k'] === $id && !$marked) $mine[] = $s; else $others[] = $s;
     }
-    $mine[] = ['h' => hash('sha256', $t), 'until' => $until, 'k' => $id, 'at' => SITE];
+    $new = ['h' => hash('sha256', $t), 'until' => $until, 'k' => $id, 'at' => SITE];
+    if ($fam) $others[] = $new + ['fam' => true, 'who' => 'a', 'wu' => time() + FAM_OPEN]; else $mine[] = $new;
     writeData('acct-signins', array_merge($others, array_slice($mine, -ACCT_DEVICES)));   // at most five devices for one account
     sendCookie($t, $until, ACCT_COOKIE);
 }
@@ -1484,7 +1496,16 @@ function acctSignOut(string $id, bool $keepThis = false): void
 function acctState(?string $id = null): array
 {
     $all = accts();
-    if ($id === null) $id = acctId();
+    if ($id === null) {
+        // (the run paying) A CHILD'S SKETCHBOOK, open on a family's device, is told its own made-up name and that it
+        // is one: never the address, and nothing else of the account.
+        $me = famIn();
+        if ($me['who'] !== '' && $me['who'] !== 'a') {
+            return ['signedIn' => true, 'open' => count($all) < ACCT_MAX, 'name' => famName(),
+                'who' => substr(hash('sha256', 'who:' . $me['id'] . ':' . $me['who']), 0, 16), 'child' => true];
+        }
+        $id = acctId();
+    }
     $s = ['signedIn' => $id !== '' && isset($all[$id]), 'open' => count($all) < ACCT_MAX];
     if (!$s['signedIn']) return $s;
     $c = $all[$id];
@@ -1659,9 +1680,10 @@ function acctCount(array $index, bool $bin): int
 
 // CLOSING AN ACCOUNT removes its one sketchbook: every drawing, the steps and the small pictures beside them, the
 // folder and its lock. Only ever a folder this program named itself, from the account's id.
-function acctBookGone(string $id): void
+// (the run paying: $k names one of a family's other sketchbooks, by the key the server made for it.)
+function acctBookGone(string $id, string $k = ''): void
 {
-    $mine = acctBook($id);
+    $mine = $k === '' ? acctBook($id) : famDir($id, $k);
     if ($mine === '') return;
     bookLock($mine);
     $dir = privateDir() . '/' . $mine;
@@ -1820,9 +1842,13 @@ function payMember(array $c): bool
 // How many drawings the sketchbook that is asking keeps, or ($bin) how many its recycle bin does: a member's keeps
 // 500 and 50, every other three and three. WHEN A MEMBERSHIP ENDS NOTHING IS REMOVED: this only says whether one
 // more may be added.
+// In a family every sketchbook keeps a member's number while the membership is the family one; with any other
+// membership only the adult's own does.
 function acctKeep(bool $bin = false): int
 {
-    $member = PAYING && payMember(accts()[acctId()] ?? []);
+    $me = famIn();
+    $c = accts()[$me['id']] ?? [];
+    $member = PAYING && payMember($c) && ($me['who'] === 'a' || famIs($c));
     return $bin ? ($member ? PAY_BIN : ACCT_BIN) : ($member ? PAY_KEEP : ACCT_KEEP);
 }
 
@@ -2002,7 +2028,164 @@ function payManage(string $id): void
     out(200, ['ok' => true, 'url' => $url]);
 }
 
+// ------------------------------ THE FAMILY (leg P3)
+// A family membership gives the account up to FOUR SKETCHBOOKS: the adult's own, and three more. Each of the others
+// is kept in the adult's account under a key the server made (b and eight letters and numbers) with two things and
+// no more: a made-up name and its own password, scrambled. No address, no age, nothing about a child.
+function famBooks(array $c): array
+{
+    $out = [];
+    foreach (is_array($c['books'] ?? null) ? $c['books'] : [] as $k => $b) {
+        if (preg_match('/^b[0-9a-f]{8}$/D', (string) $k) && is_array($b) && is_string($b['name'] ?? null) && is_string($b['hash'] ?? null)) $out[(string) $k] = ['name' => $b['name'], 'hash' => $b['hash']];
+    }
+    return $out;
+}
+
+// Is this account's membership a family one, today?
+function famIs(array $c): bool
+{
+    return payMember($c) && (($c['pay']['kind'] ?? '') === 'family');
+}
+
+// The folder of one of a family's other sketchbooks, by a name made here from the account's id and the key.
+function famDir(string $id, string $k): string
+{
+    return preg_match('/^a[0-9a-f]{16}$/D', $id) && preg_match('/^b[0-9a-f]{8}$/D', $k) ? 'fam-book-' . $id . '-' . $k : '';
+}
+
+// WHO IS IN ON THIS DEVICE, found from its sign-in and from nothing else: never from a question.
+//   id   the account, or '' for a visitor
+//   who  'a' the adult (the account's own sign-in); a key (b...) one of the family's other sketchbooks, opened on
+//        a family's device by its own password; '' nobody
+//   fam  is this a device the adult set up for the family
+// A family's device with PAYING false is nobody: it is never taken for the adult.
+function famIn(): array
+{
+    $none = ['id' => '', 'who' => '', 'fam' => false];
+    if (MOVED_MODE !== 'front') return $none;
+    $t = acctToken();
+    if ($t === '') return $none;
+    $h = hash('sha256', $t);
+    foreach (acctSignins() as $s) {
+        if (!hash_equals($s['h'], $h)) continue;
+        if (($s['fam'] ?? false) !== true) return ['id' => $s['k'], 'who' => 'a', 'fam' => false];
+        if (!PAYING) return $none;
+        $who = is_string($s['who'] ?? null) && (int) ($s['wu'] ?? 0) > time() ? $s['who'] : '';
+        if ($who !== 'a' && !isset(famBooks(accts()[$s['k']] ?? [])[$who])) $who = '';
+        return ['id' => $s['k'], 'who' => $who, 'fam' => true];
+    }
+    return $none;
+}
+
+// The folder of the sketchbook this device has open at the main site: the adult's own, or the one a child opened.
+// THE ADULT OVERSEEING is the one other case: $famLook is set in two lines only, further down, each time by
+// famLook, to one of the signed-in adult's own account's other sketchbooks.
+function famBook(): string
+{
+    global $famLook;
+    $me = famIn();
+    if ($me['who'] === 'a') return is_string($famLook ?? null) ? famDir($me['id'], $famLook) : acctBook($me['id']);
+    return $me['who'] === '' ? '' : famDir($me['id'], $me['who']);
+}
+
+// Its made-up name.
+function famName(): string
+{
+    global $famLook;
+    $me = famIn();
+    $c = accts()[$me['id']] ?? [];
+    $k = $me['who'] === 'a' && is_string($famLook ?? null) ? $famLook : $me['who'];
+    if ($k === '') return '';
+    return (string) ($k === 'a' ? ($c['name'] ?? '') : (famBooks($c)[$k]['name'] ?? ''));
+}
+
+// THE ADULT OVERSEES: which of the account's other sketchbooks, for the signed-in adult and nobody else. The key
+// is in the question, and counts only if it is one of that adult's own account's. It never comes back otherwise.
+function famLook($k): string
+{
+    $id = acctId();
+    if ($id === '') out(401, ['error' => 'signed-out']);
+    if (!is_string($k) || !isset(famBooks(accts()[$id])[$k])) out(404, ['error' => 'book']);
+    return $k;
+}
+
+// The names, for a list to choose from: the adult's own first.
+function famList(array $c, bool $mine): array
+{
+    $books = [['k' => 'a', 'name' => (string) ($c['name'] ?? '')] + ($mine ? ['mine' => true] : [])];
+    foreach (famBooks($c) as $k => $b) $books[] = ['k' => (string) $k, 'name' => $b['name']];
+    return $books;
+}
+
+// What the adult is told about the family: is it one, the sketchbooks by name, how many devices are set up, whether
+// this device is one. Never a password.
+function famState(string $id, ?bool $device = null): array
+{
+    $c = accts()[$id] ?? [];
+    $n = 0;
+    foreach (acctSignins() as $s) if ($s['k'] === $id && ($s['fam'] ?? false) === true) $n++;
+    return ['family' => famIs($c), 'max' => FAM_BOOKS, 'books' => famList($c, true), 'devices' => $n,
+        'device' => $device ?? famIn()['fam'], 'me' => 'a'];
+}
+
+// What a family's device is told with a child's sketchbook open, or nobody in: the names and which one is open.
+// No address, no count, no drawing.
+function famShown(string $id, string $who): array
+{
+    return ['device' => true, 'me' => $who, 'books' => famList(accts()[$id] ?? [], false)];
+}
+
+// Which sketchbook is open on the device that is asking ('' closes it). Only ever a family's device.
+function famSet(string $who): void
+{
+    $t = acctToken();
+    $h = $t === '' ? '' : hash('sha256', $t);
+    $all = acctSignins();
+    foreach ($all as $i => $s) {
+        if ($h !== '' && ($s['fam'] ?? false) === true && hash_equals($s['h'], $h)) {
+            $all[$i]['who'] = $who;
+            $all[$i]['wu'] = $who === '' ? 0 : time() + FAM_OPEN;
+        }
+    }
+    writeData('acct-signins', $all);
+}
+
+// One of a family's sketchbooks is closed wherever it is open (its password has just been changed).
+function famShut(string $id, string $k): void
+{
+    $all = acctSignins();
+    foreach ($all as $i => $s) {
+        if ($s['k'] === $id && ($s['fam'] ?? false) === true && ($s['who'] ?? '') === $k) {
+            $all[$i]['who'] = '';
+            $all[$i]['wu'] = 0;
+        }
+    }
+    writeData('acct-signins', $all);
+}
+
+// The family's other sketchbooks are written into the adult's account HERE AND NOWHERE ELSE.
+function famKeep(string $id, array $books): void
+{
+    $all = accts();
+    if (!isset($all[$id])) return;
+    $all[$id]['books'] = $books;
+    writeData('accts', $all);
+}
+
+// THE ADULT'S OWN PASSWORD, asked for again before a device is set up or a child's password is changed. Wrong ones
+// count against the adult's address as at sign-in (five rest it 15 minutes). It never comes back when wrong.
+function famAdult(array $c, array $in): void
+{
+    $tk = lockerTryKey((string) $c['mail']);
+    $tries = acctTries();
+    $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+    if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+    if (!acctPassGood($c, passwordFrom($in))) acctWrong($tries, $tk, 'wrong');
+    acctTriesClear($tries, $tk);
+}
+
 // ---------------------------------------------------------------- the questions
+$famLook = null;
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
 
@@ -2070,6 +2253,20 @@ if ($method === 'GET' || $method === 'HEAD') {
         if (signedIn()) $state['count'] = count(lockers());   // how many logins exist: only AJ's sign-in is told
         out(200, ['ok' => true, 'locker' => $state]);
     }
+    // THE FAMILY. The adult is told the family's state. A family's device is told the names to choose from, and which
+    // is open. Anyone else is told nothing.
+    if ($a === 'fam') {
+        $me = famIn();
+        if ($me['who'] === 'a') out(200, ['ok' => true, 'fam' => famState($me['id'])]);
+        if (!$me['fam']) out(401, ['error' => 'signed-out']);
+        out(200, ['ok' => true, 'fam' => famShown($me['id'], $me['who'])]);
+    }
+    // THE ADULT OVERSEES, to look: fam-list and fam-thumb are the locker's own two questions just below, asked of one
+    // of the account's other sketchbooks in place of the adult's own. famLook says which, or never comes back.
+    if ($a === 'fam-list' || $a === 'fam-thumb') {
+        $famLook = famLook($_GET['k'] ?? null);
+        $a = $a === 'fam-list' ? 'locker-list' : 'locker-thumb';
+    }
     if ($a === 'locker-list') {
         $book = lockerBook();
         if ($book === '') out(401, ['error' => 'signed-out']);
@@ -2136,6 +2333,16 @@ if ($origin !== '') {
 // Every question but two is a few words. The two that carry a drawing (locker-put, post-put) read it themselves, further down.
 $in = in_array($a, ['locker-put', 'locker-pic', 'locker-add', 'post-put', 'post-pic', 'friend-ask'], true) ? [] : json_decode((string) file_get_contents('php://input', false, null, 0, 8192), true);
 if (!is_array($in)) $in = [];
+
+// (the run paying) THE ADULT OVERSEES, to fetch a drawing or to bin one: fam-get is the locker's own locker-get, and
+// fam-bin is its locker-mark with "into the bin" and nothing else, each asked of one of the account's other
+// sketchbooks in place of the adult's own. famLook says which, or never comes back. THERE IS NO WAY TO DRAW ON,
+// REPLACE OR REMOVE A CHILD'S DRAWING: no other locker question is ever asked of another sketchbook.
+if ($a === 'fam-get' || $a === 'fam-bin') {
+    $famLook = famLook($in['k'] ?? null);
+    if ($a === 'fam-bin') $in['where'] = 'bin';
+    $a = $a === 'fam-get' ? 'locker-get' : 'locker-mark';
+}
 
 // One change at a time. (New steps for a drawing, locker-add, wait only for their own sketchbook: bookLock, above.)
 $lock = $a === 'locker-add' ? null : @fopen(privateDir() . '/lock', 'c');
@@ -2944,6 +3151,12 @@ switch ($a) {
         out(200, ['ok' => true, 'acct' => acctState($id)]);
 
     case 'acct-out':
+        // (the run paying) ON A FAMILY'S DEVICE signing out closes whichever sketchbook is open, and the device
+        // stays set up: its mark and its cookie are kept.
+        if (PAYING && famIn()['fam']) {
+            famSet('');
+            out(200, ['ok' => true, 'acct' => acctState('')]);
+        }
         $t = acctToken();
         if ($t !== '') {
             $h = hash('sha256', $t);
@@ -3124,6 +3337,7 @@ switch ($a) {
             if (!isset($all[$id])) out(401, ['error' => 'signed-out']);
         }
         acctBookGone($id);
+        foreach (famBooks($all[$id]) as $k => $b) acctBookGone($id, (string) $k);   // (the run paying) and the family's others
         unset($all[$id]);
         writeData('accts', $all);
         writeData('acct-signins', acctSignins());   // a sign-in to an account that is gone no longer counts, and is not kept
@@ -3147,5 +3361,121 @@ switch ($a) {
         $id = acctId();
         if ($id === '') out(401, ['error' => 'signed-out']);
         payManage($id);
+
+    // ============================================================ THE FAMILY (the run paying, leg P3)
+    // Every question below starts fam, and gets here only at the main site with PAYING true. The first five are the
+    // ADULT'S: the account is found from its sign-in, never from the question, and a child's open sketchbook is not
+    // the account. The last two are asked on a family's device, by whoever is choosing a sketchbook.
+
+    // ONE MORE SKETCHBOOK: a made-up name (the server suggests one) and a password of its own, four or more.
+    case 'fam-add':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $c = accts()[$id];
+        if (!famIs($c)) out(403, ['error' => 'family']);
+        $pw = passwordFrom($in);
+        if (length($pw) < FAM_MIN || length($pw) > MAX_LEN) out(400, ['error' => 'length', 'min' => FAM_MIN]);
+        $name = isset($in['name']) ? acctName($in['name']) : acctNameIdea();
+        if ($name === '') out(400, ['error' => 'name']);
+        $books = famBooks($c);
+        if (count($books) + 1 >= FAM_BOOKS) out(409, ['error' => 'full', 'max' => FAM_BOOKS]);   // the adult's own is one of the four
+        do { $k = 'b' . bin2hex(random_bytes(4)); } while (isset($books[$k]));
+        $books[$k] = ['name' => $name, 'hash' => password_hash($pw, PASSWORD_DEFAULT)];
+        famKeep($id, $books);
+        out(200, ['ok' => true, 'fam' => famState($id)]);
+
+    // A sketchbook's made-up name is changed.
+    case 'fam-name':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $books = famBooks(accts()[$id]);
+        $k = $in['k'] ?? null;
+        if (!is_string($k) || !isset($books[$k])) out(404, ['error' => 'book']);
+        $name = acctName($in['name'] ?? null);
+        if ($name === '') out(400, ['error' => 'name']);
+        $books[$k]['name'] = $name;
+        famKeep($id, $books);
+        out(200, ['ok' => true, 'fam' => famState($id)]);
+
+    // A NEW PASSWORD FOR A CHILD'S SKETCHBOOK, set by the adult with the adult's own password. The old one is never
+    // told to anyone. That sketchbook is closed wherever it is open.
+    case 'fam-pass':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $c = accts()[$id];
+        $books = famBooks($c);
+        $k = $in['k'] ?? null;
+        if (!is_string($k) || !isset($books[$k])) out(404, ['error' => 'book']);
+        $next = isset($in['next']) && is_string($in['next']) ? $in['next'] : '';
+        if (length($next) < FAM_MIN || length($next) > MAX_LEN) out(400, ['error' => 'length', 'min' => FAM_MIN]);
+        famAdult($c, $in);
+        $books[$k]['hash'] = password_hash($next, PASSWORD_DEFAULT);
+        famKeep($id, $books);
+        famShut($id, $k);
+        out(200, ['ok' => true, 'fam' => famState($id)]);
+
+    // THIS DEVICE IS SET UP FOR THE FAMILY, by the adult, signed in on it, with the adult's own password again. Only
+    // on such a device does a child's password open anything. Five devices at most.
+    case 'fam-device':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $c = accts()[$id];
+        if (!famIs($c)) out(403, ['error' => 'family']);
+        famAdult($c, $in);
+        $h = hash('sha256', acctToken());
+        $n = 0;
+        foreach (acctSignins() as $s) if ($s['k'] === $id && ($s['fam'] ?? false) === true && !hash_equals($s['h'], $h)) $n++;
+        if ($n >= FAM_DEVICES) out(409, ['error' => 'devices', 'max' => FAM_DEVICES]);
+        acctStart($id, true);
+        out(200, ['ok' => true, 'fam' => famState($id, true)]);
+
+    // A DEVICE IS TAKEN OUT OF THE FAMILY: this one, or (all) every one, from any device the adult is signed in on.
+    // Whatever is open on a device taken out is closed with it. This device, if it was one, stays signed in as an
+    // ordinary device.
+    case 'fam-device-out':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $mine = famIn()['fam'];
+        if (($in['all'] ?? false) === true) {
+            $h = hash('sha256', acctToken());
+            writeData('acct-signins', array_values(array_filter(acctSignins(), function ($s) use ($id, $h) {
+                return $s['k'] !== $id || ($s['fam'] ?? false) !== true || hash_equals($s['h'], $h);
+            })));
+        }
+        if ($mine) acctStart($id);
+        out(200, ['ok' => true, 'fam' => famState($id, false)]);
+
+    // A SKETCHBOOK IS OPENED BY ITS OWN PASSWORD, and only on a device the adult set up for the family: anywhere
+    // else a child's password opens nothing. The adult's own ("a") opens with the adult's password, and that is
+    // the adult signed in. A sketchbook that is not there is answered as a wrong password is. Five wrong tries
+    // rest that one sketchbook 15 minutes, and no other.
+    case 'fam-open':
+        $me = famIn();
+        if (!$me['fam']) out(401, ['error' => 'device']);
+        $id = $me['id'];
+        $all = accts();
+        $books = famBooks($all[$id]);
+        $k = is_string($in['k'] ?? null) && preg_match('/^(a|b[0-9a-f]{8})$/D', $in['k']) ? $in['k'] : '';
+        $tk = lockerTryKey($k === 'a' ? (string) $all[$id]['mail'] : 'fam:' . $id . ':' . $k);
+        $tries = acctTries();
+        $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+        if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+        $pw = passwordFrom($in);
+        if ($k === 'a') $good = acctPassGood($all[$id], $pw);
+        elseif (isset($books[$k])) $good = $pw !== '' && length($pw) <= MAX_LEN && password_verify($pw, $books[$k]['hash']);
+        else $good = acctPassGood(null, $pw);   // costs the same time, and is never right
+        if (!$good) acctWrong($tries, $tk, 'wrong');
+        acctTriesClear($tries, $tk);
+        $all[$id]['last'] = acctDay();   // the account is in use: a day, as at any sign-in
+        writeData('accts', $all);
+        famSet($k);
+        out(200, ['ok' => true, 'fam' => famShown($id, $k), 'acct' => acctState()]);
+
+    // The sketchbook open on a family's device is closed. The device stays set up.
+    case 'fam-close':
+        $me = famIn();
+        if (!$me['fam']) out(401, ['error' => 'device']);
+        famSet('');
+        out(200, ['ok' => true, 'fam' => famShown($me['id'], '')]);
 }
 out(404, ['error' => 'unknown']);

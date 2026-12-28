@@ -1092,8 +1092,11 @@ grep -q '^    accounts: true,' public/js/core.js && { grep -rqE 'DATE-TO-SET|DAT
 # questions find the account's one sketchbook the same way; AJ's sign-in never counts at the main site; one cookie
 # more, set only by a sign-in; what is kept for an account is the contract's list; the limits; five letters.
 lo="$(sed -n '/^function lockerOwner/,/^}/p' $A)"; lb="$(sed -n '/^function lockerBook/,/^}/p' $A)"; si="$(sed -n '/^function signedIn/,/^}/p' $A)"
-echo "$lo" | sed -n 5p | grep -qF "    if (MOVED_MODE === 'front') return (string) (accts()[acctId()]['name'] ?? '');" \
-  && echo "$lb" | sed -n 4p | grep -qF "    if (MOVED_MODE === 'front') return acctBook(acctId());" \
+# (28 Dec 2026, the family, leg P3 of the run paying: these two lines now ask famName and famBook, which answer the
+# signed-in account's own sketchbook exactly as before, and in a family the one open on that device. Both are held
+# in rule 3e, with famIn, which finds who is in from the sign-in and from nothing else.)
+echo "$lo" | sed -n 5p | grep -qF "    if (MOVED_MODE === 'front') return famName();" \
+  && echo "$lb" | sed -n 4p | grep -qF "    if (MOVED_MODE === 'front') return famBook();" \
   && echo "$si" | sed -n 3p | grep -qF "    if (MOVED_MODE === 'front') return false;" \
   && sed -n '/^function acctId/,/^}/p' $A | sed -n 3p | grep -qF "    if (MOVED_MODE !== 'front') return '';" \
   && grep -q "^    return preg_match('/^a\[0-9a-f\]{16}\$/D', \$id) ? 'acct-book-' \. \$id : '';$" $A \
@@ -1101,16 +1104,16 @@ echo "$lo" | sed -n 5p | grep -qF "    if (MOVED_MODE === 'front') return (strin
   || ac_bad="$ac_bad at the main site the sketchbook must be the signed-in account's own, found from its sign-in (lockerOwner, lockerBook, signedIn, acctId, acctBook);"
 [ "$(grep -A1 -E "^    case 'acct-(pass|mail|mail-code|name|tell|close)':" $A | grep -c "^        \$id = acctId();")" = "6" ] \
   && [ "$(grep -A2 -E "^    case 'acct-(pass|mail|mail-code|name|tell|close)':" $A | grep -c "^        if (\$id === '') out(401, \['error' => 'signed-out'\]);")" = "6" ] \
-  && [ "$(grep -c "^    case 'acct-" $A)" = "12" ] && [ "$(grep -c "acctId()" $A)" = "14" ] \
+  && [ "$(grep -c "^    case 'acct-" $A)" = "12" ] && [ "$(grep -c "acctId()" $A)" = "17" ] \
   || ac_bad="$ac_bad a question about an account must find the account from its sign-in, first thing (12 questions, six of them signed in);"
 [ "$(grep -c "sendCookie(\$t, \$until, ACCT_COOKIE);" $A)" = "1" ] && sed -n '/^function acctStart/,/^}/p' $A | grep -qF "sendCookie(\$t, \$until, ACCT_COOKIE);" \
-  && [ "$(grep -c "acctStart(" $A)" = "4" ] && [ "$(grep -c "ACCT_COOKIE" $A)" = "5" ] \
+  && [ "$(grep -c "acctStart(" $A)" = "6" ] && [ "$(grep -c "ACCT_COOKIE" $A)" = "5" ] \
   && sed -n '/^function acctSignins/,/^}/p' $A | grep -qF 'madeHere($s)' && sed -n '/^function acctStart/,/^}/p' $A | grep -qF "'at' => SITE" \
   || ac_bad="$ac_bad the account's cookie must be set only by a sign-in (acctStart, after a right code, a right password or a new password), and count only at its own address;"
 grep -qF "\$all[\$id] = ['mail' => (string) \$w['mail'], 'hash' => (string) (\$w['hash'] ?? ''), 'name' => \$name === '' ? acctNameIdea() : \$name," $A \
   && grep -qF "'made' => acctDay(), 'ticks' => acctDay((int) \$w['made']), 'print' => ACCT_PRINT, 'last' => acctDay(), 'tell' => \$tell]" $A \
   && grep -qF "+ (\$tell ? ['told' => acctDay()] : []);" $A && [ "$(grep -c '^        \$all\[\$id\] = \[' $A)" = "1" ] \
-  && [ "$(grep -c "\$all\[\$id\]\['[a-z]*'\] = " $A)" = "10" ] && [ "$(grep -c "^    \$all\[\$id\]\['pay'\] = \$new;$" $A)" = "1" ] && [ "$(grep -cE "\\\$all\[\\\$id\]\['(hash|last|mail|name|tell|told)'\] = " $A)" = "9" ] && [ "$(grep -c "REMOTE_ADDR" $A)" = "1" ] && grep -q "return gmdate('Y-m-d', " $A \
+  && [ "$(grep -c "\$all\[\$id\]\['[a-z]*'\] = " $A)" = "12" ] && [ "$(grep -c "^    \$all\[\$id\]\['pay'\] = \$new;$" $A)" = "1" ] && [ "$(grep -c "^    \$all\[\$id\]\['books'\] = \$books;$" $A)" = "1" ] && [ "$(grep -cE "\\\$all\[\\\$id\]\['(hash|last|mail|name|tell|told)'\] = " $A)" = "10" ] && [ "$(grep -c "REMOTE_ADDR" $A)" = "1" ] && grep -q "return gmdate('Y-m-d', " $A \
   || ac_bad="$ac_bad what is kept for an account changed (the contract's list: the address, the password scrambled, the name, three days, the small print's date, one tick and its day; the internet address only as a scrambled fingerprint). Ask Clive first, and change the small print first;"
 grep -q '^const ACCT_SENT_ONE = 3; ' $A && grep -q '^const ACCT_SENT_ALL = 60; ' $A && grep -q '^const ACCT_FROM_ONE = 20; ' $A && grep -q '^const ACCT_ALL_TRIES = 300; ' $A \
   && grep -q '^const ACCT_DEVICES = 5; ' $A && grep -q '^const ACCT_NAME = 30; ' $A && grep -q '^const ACCT_MAIL = 190; ' $A \
@@ -1308,7 +1311,7 @@ echo "$pa" | grep -qF "\$new = ['kind' => \$kind, 'until' => acctDay(\$end), 're
   && [ "$(echo "$pa" | grep -oE "\\\$new\['[a-z0-9]+'\]" | sort -u | tr '\n' ' ')" = "\$new['found'] \$new['r30'] \$new['r7'] \$new['renews'] \$new['until'] " ] \
   && grep -qF "return PAYING && is_array(\$p) && is_string(\$p['until'] ?? null) && \$p['until'] >= acctDay();" $A && grep -q '^const PAY_BIN = 50; ' $A \
   && sed -n "/^    case 'acct-close':/,/^    case 'pay-start':/p" $A | grep -qF "payStop(\$all[\$id]);" \
-  && [ "$(sed -n "/^    case 'acct-close':/,/^    case 'pay-start':/p" $A | grep -n 'payStop(' | cut -d: -f1)" -lt "$(sed -n "/^    case 'acct-close':/,/^    case 'pay-start':/p" $A | grep -n 'acctBookGone(' | cut -d: -f1)" ] \
+  && [ "$(sed -n "/^    case 'acct-close':/,/^    case 'pay-start':/p" $A | grep -n 'payStop(' | cut -d: -f1)" -lt "$(sed -n "/^    case 'acct-close':/,/^    case 'pay-start':/p" $A | grep -n 'acctBookGone(' | head -1 | cut -d: -f1)" ] \
   && sed -n '/^function payStop/,/^}/p' $A | grep -qF "if (\$code !== 200 && \$code !== 404) out(502, ['error' => 'stripe']);" \
   || pay_bad="$pay_bad what is kept for a membership changed (the kind, paid until which day, whether it renews, Stripe's two codes, the founding number, the days the reminders went), or the founding count, or who counts as a member, or closing an account no longer stops its membership first. Ask Clive first, and change the small print first;"
 [ "$(grep -c "^    case 'pay-" $A)" = "2" ] && [ "$(grep -A2 -E "^    case 'pay-(start|manage)':" $A | grep -c "^        if (\$id === '') out(401, \['error' => 'signed-out'\]);")" = "2" ] \
@@ -1337,6 +1340,75 @@ pay_set off true false false && pay_set on true true false && pay_set open true 
   && [ "$(diff "$pay_tmp/on/api/aj.php" "$pay_tmp/open/api/aj.php" | grep -c '^[<>]')" = "2" ] \
   || pay_bad="$pay_bad the copy for the first address must be told PAYING only with the switches accounts and paying both on (and PAYOPEN only with payopen too), differ from a copy with paying off by those lines and no other, and no other kind of copy may ever be told so (tools/address.js);"
 rm -rf "$pay_tmp"
+# ---- the family (leg P3)
+# WHO IS IN ON A DEVICE is found from its sign-in and from nothing in a question (famIn). Only the adult is the
+# account (acctId). A child's sketchbook, and a family's device with nobody in, is not.
+fi="$(sed -n '/^function famIn/,/^}/p' $A)"; fb2="$(sed -n '/^function famBook(/,/^}/p' $A)"; fn="$(sed -n '/^function famName/,/^}/p' $A)"; fl="$(sed -n '/^function famLook/,/^}/p' $A)"
+grep -q '^const FAM_MIN = 4; ' $A && grep -q '^const FAM_DEVICES = 5; ' $A && grep -q '^const FAM_DAYS = 365; ' $A && grep -q '^const FAM_OPEN = 43200; ' $A \
+  && echo "$fi" | grep -qF "    if (MOVED_MODE !== 'front') return \$none;" \
+  && echo "$fi" | grep -qF "        if ((\$s['fam'] ?? false) !== true) return ['id' => \$s['k'], 'who' => 'a', 'fam' => false];" \
+  && echo "$fi" | grep -qF "        if (!PAYING) return \$none;" \
+  && echo "$fi" | grep -qF "        \$who = is_string(\$s['who'] ?? null) && (int) (\$s['wu'] ?? 0) > time() ? \$s['who'] : '';" \
+  && echo "$fi" | grep -qF "        if (\$who !== 'a' && !isset(famBooks(accts()[\$s['k']] ?? [])[\$who])) \$who = '';" \
+  && echo "$fi" | grep -qF "        if (!hash_equals(\$s['h'], \$h)) continue;" \
+  && ! echo "$fi$fb2$fn" | grep -qE '_GET|_POST|_REQUEST|\$in\b|php://' \
+  && sed -n '/^function acctId/,/^}/p' $A | grep -qF "    return \$me['who'] === 'a' ? \$me['id'] : '';" \
+  && [ "$(sed -n '/^function acctId/,/^}/p' $A | grep -c .)" = "6" ] \
+  || pay_bad="$pay_bad who is in on a device must be found from its sign-in and nothing else, and only the adult may be the account: a child's open sketchbook, and a family's device with nobody in, is not (famIn, acctId);"
+# THE SKETCHBOOK A DEVICE REACHES is its own: the adult's, or the one a child opened there by its password. The one
+# other case is the adult overseeing, by four questions and no more.
+echo "$fb2" | grep -qF "    if (\$me['who'] === 'a') return is_string(\$famLook ?? null) ? famDir(\$me['id'], \$famLook) : acctBook(\$me['id']);" \
+  && echo "$fb2" | grep -qF "    return \$me['who'] === '' ? '' : famDir(\$me['id'], \$me['who']);" \
+  && grep -qF "    return preg_match('/^a[0-9a-f]{16}\$/D', \$id) && preg_match('/^b[0-9a-f]{8}\$/D', \$k) ? 'fam-book-' . \$id . '-' . \$k : '';" $A \
+  && [ "$(grep -c "fam-book-" $A)" = "1" ] \
+  && [ "$(grep -c 'famLook = ' $A)" = "3" ] && [ "$(grep -c '^\$famLook = null;$' $A)" = "1" ] \
+  && grep -q "^        \$famLook = famLook(\$_GET\['k'\] ?? null);$" $A && grep -q "^    \$famLook = famLook(\$in\['k'\] ?? null);$" $A \
+  && echo "$fl" | grep -qF "    \$id = acctId();" && echo "$fl" | grep -qF "    if (\$id === '') out(401, ['error' => 'signed-out']);" \
+  && echo "$fl" | grep -qF "    if (!is_string(\$k) || !isset(famBooks(accts()[\$id])[\$k])) out(404, ['error' => 'book']);" \
+  && [ "$(grep -cE '(^|[^$A-Za-z_>])\$a = ' $A)" = "4" ] \
+  && grep -A3 "^    if (\$a === 'fam-list' || \$a === 'fam-thumb') {$" $A | grep -q "^        \$a = \$a === 'fam-list' ? 'locker-list' : 'locker-thumb';$" \
+  && grep -A4 "^if (\$a === 'fam-get' || \$a === 'fam-bin') {$" $A | grep -q "^    \$a = \$a === 'fam-get' ? 'locker-get' : 'locker-mark';$" \
+  && grep -A3 "^if (\$a === 'fam-get' || \$a === 'fam-bin') {$" $A | grep -q "^    if (\$a === 'fam-bin') \$in\['where'\] = 'bin';$" \
+  || pay_bad="$pay_bad at the main site a device must reach its own sketchbook only. The adult overseeing is the one other case: four questions (to list, to see a small picture, to fetch a drawing, to bin one), each for one of the signed-in adult's own account's sketchbooks, and no way to draw on, replace or remove a child's drawing (famBook, famLook);"
+# KEPT FOR A FAMILY'S OTHER SKETCHBOOKS: a made-up name and a scrambled password, written in one place.
+grep -qF "\$out[(string) \$k] = ['name' => \$b['name'], 'hash' => \$b['hash']];" $A \
+  && grep -qF "        \$books[\$k] = ['name' => \$name, 'hash' => password_hash(\$pw, PASSWORD_DEFAULT)];" $A \
+  && [ "$(grep -c "\['books'\] = " $A)" = "1" ] && sed -n '/^function famKeep/,/^}/p' $A | grep -qF "    \$all[\$id]['books'] = \$books;" \
+  && grep -qF "        if (count(\$books) + 1 >= FAM_BOOKS) out(409, ['error' => 'full', 'max' => FAM_BOOKS]);" $A \
+  && grep -qF "        if (length(\$pw) < FAM_MIN || length(\$pw) > MAX_LEN) out(400, ['error' => 'length', 'min' => FAM_MIN]);" $A \
+  && grep -qF "        if (length(\$next) < FAM_MIN || length(\$next) > MAX_LEN) out(400, ['error' => 'length', 'min' => FAM_MIN]);" $A \
+  && ! sed -n '/^function famList/,/^}/p;/^function famState/,/^}/p;/^function famShown/,/^}/p' $A | grep -qE "hash|mail|pay" \
+  && grep -qF "                'who' => substr(hash('sha256', 'who:' . \$me['id'] . ':' . \$me['who']), 0, 16), 'child' => true];" $A \
+  && grep -qF "    \$member = PAYING && payMember(\$c) && (\$me['who'] === 'a' || famIs(\$c));" $A \
+  && grep -qF "        foreach (famBooks(\$all[\$id]) as \$k => \$b) acctBookGone(\$id, (string) \$k);" $A \
+  || pay_bad="$pay_bad what is kept for a family's other sketchbooks changed (a made-up name and a scrambled password, four sketchbooks, a password of four or more), or a child's sketchbook is told more than its name, or closing an account no longer removes them. Ask Clive first, and change the small print first;"
+# THE FAMILY'S QUESTIONS: five are the adult's and find the account from its sign-in, first thing; two are asked on a
+# family's device. A device is set up only with the adult's own password, by the one sign-in function.
+[ "$(grep -c "^    case 'fam-" $A)" = "7" ] \
+  && [ "$(grep -A1 -E "^    case 'fam-(add|name|pass|device|device-out)':" $A | grep -c "^        \$id = acctId();")" = "5" ] \
+  && [ "$(grep -A2 -E "^    case 'fam-(add|name|pass|device|device-out)':" $A | grep -c "^        if (\$id === '') out(401, \['error' => 'signed-out'\]);")" = "5" ] \
+  && [ "$(grep -A2 -E "^    case 'fam-(open|close)':" $A | grep -c "^        if (!\$me\['fam'\]) out(401, \['error' => 'device'\]);")" = "2" ] \
+  && [ "$(grep -A1 -E "^    case 'fam-(open|close)':" $A | grep -c "^        \$me = famIn();")" = "2" ] \
+  && [ "$(grep -c 'acctStart(\$id, true);' $A)" = "1" ] \
+  && fd="$(sed -n "/^    case 'fam-device':/,/^    case 'fam-device-out':/p" $A)" \
+  && [ "$(echo "$fd" | grep -n 'famAdult(\$c, \$in);' | cut -d: -f1)" -lt "$(echo "$fd" | grep -n 'acctStart(\$id, true);' | cut -d: -f1)" ] \
+  && echo "$fd" | grep -qF "        if (!famIs(\$c)) out(403, ['error' => 'family']);" \
+  && echo "$fd" | grep -qF "        if (\$n >= FAM_DEVICES) out(409, ['error' => 'devices', 'max' => FAM_DEVICES]);" \
+  && fp="$(sed -n "/^    case 'fam-pass':/,/^    case 'fam-device':/p" $A)" \
+  && [ "$(echo "$fp" | grep -n 'famAdult(\$c, \$in);' | cut -d: -f1)" -lt "$(echo "$fp" | grep -n "password_hash(\$next, PASSWORD_DEFAULT)" | cut -d: -f1)" ] \
+  && echo "$fp" | grep -qF "        famShut(\$id, \$k);" \
+  && fo="$(sed -n "/^    case 'fam-open':/,/^    case 'fam-close':/p" $A)" \
+  && echo "$fo" | grep -qF "        elseif (isset(\$books[\$k])) \$good = \$pw !== '' && length(\$pw) <= MAX_LEN && password_verify(\$pw, \$books[\$k]['hash']);" \
+  && echo "$fo" | grep -qF "        if (\$k === 'a') \$good = acctPassGood(\$all[\$id], \$pw);" \
+  && echo "$fo" | grep -qF "        \$tk = lockerTryKey(\$k === 'a' ? (string) \$all[\$id]['mail'] : 'fam:' . \$id . ':' . \$k);" \
+  && [ "$(echo "$fo" | grep -n 'if (!\$good) acctWrong(\$tries, \$tk, .wrong.);' | cut -d: -f1)" -lt "$(echo "$fo" | grep -n 'famSet(\$k);' | cut -d: -f1)" ] \
+  && [ "$(echo "$fo" | grep -n 'if (\$wait > 0) out(429' | cut -d: -f1)" -lt "$(echo "$fo" | grep -n 'password_verify' | cut -d: -f1)" ] \
+  && [ "$(grep -c 'famSet(' $A)" = "4" ] && [ "$(grep -c 'famSet(\$k);' $A)" = "1" ] \
+  && sed -n '/^function famAdult/,/^}/p' $A | grep -qF "    if (!acctPassGood(\$c, passwordFrom(\$in))) acctWrong(\$tries, \$tk, 'wrong');" \
+  && sed -n '/^function acctStart/,/^}/p' $A | grep -qF "    if (\$fam) \$others[] = \$new + ['fam' => true, 'who' => 'a', 'wu' => time() + FAM_OPEN]; else \$mine[] = \$new;" \
+  && sed -n '/^function acctStart/,/^}/p' $A | grep -qF "        if (\$oh !== '' && (\$fam || \$marked) && hash_equals(\$s['h'], \$oh)) continue;" \
+  && grep -A3 "^    case 'acct-out':" $A | grep -qF "        if (PAYING && famIn()['fam']) {" \
+  || pay_bad="$pay_bad a family question changed who may ask it: five are the adult's, found from the sign-in first thing; a device is set up for the family, and a child's password changed, only with the adult's own password; a sketchbook opens only on such a device, by its own password, with five wrong tries resting it;"
 [ -x tools/paying-test.sh ] && [ -f tools/tests/pretend-stripe.js ] || pay_bad="$pay_bad tools/paying-test.sh or tools/tests/pretend-stripe.js is missing;"
 [ -z "$pay_bad" ] && ok "Memberships and the family account (switches paying and payopen, the run paying): 500 drawings, four sketchbooks, 100 founding marks; where the site lives every pay and fam question is refused; Stripe's message is the only question from outside a browser; nothing shaped like a Stripe key is in the project; paying cannot be on with the small print's date not set." \
   || say "Memberships and the family account changed:$pay_bad Read docs/ideas/paying.md (THE CONTRACT), ask Clive first, then run bash tools/paying-test.sh."

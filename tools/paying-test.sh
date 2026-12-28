@@ -411,7 +411,9 @@ echo "== a device set up for the family: the lock"
 ask fam-open "{\"k\":\"$K1\",\"password\":\"$KID1\"}" "$JX"; want "A CHILD'S PASSWORD WORKS NOWHERE ELSE: on a device the adult did not set up it opens nothing" 401 '"error":"device"'
 ask fam-device "{\"password\":\"$BAD\"}" "$JF";         want "Setting a device up needs the adult's own password" 401 '"error":"wrong"'
 rest
-cp "$JF" "$JD"   # the family's tablet: the adult is signed in on it
+# Each device has a sign-in of its own: the adult signs in on one more device.
+signin() { ask acct-in "{\"email\":\"$FAY\",\"password\":\"$PW3\"}" "$1"; }
+signin "$JD"   # the family's tablet: the adult is signed in on it
 ask fam-device "{\"password\":\"$PW3\"}" "$JD";         want "With it, this device is set up for the family" 200 '"device":true'
 check "The family's devices are kept scrambled, never as the device holds them" '! grep -qF -- "$(grep qa_acct "$JD" | tr -d "\r" | awk "{print \$NF}")" "$MP/acct-signins.php"'
 check "Still one cookie, the sign-in's own, and no other" '[ "$(grep -c "qa_" "$JD")" = "1" ] && grep -q qa_acct "$JD"'
@@ -488,7 +490,7 @@ get locker-list "$JD";                                  want "And the drawings a
 rest
 
 echo "== a device taken out of the family again"
-cp "$JF" "$JD2"; ask fam-device "{\"password\":\"$PW3\"}" "$JD2"; want "A second device is set up" 200 '"devices":2'
+signin "$JD2"; ask fam-device "{\"password\":\"$PW3\"}" "$JD2"; want "A second device is set up" 200 '"devices":2'
 ask fam-device-out '{}' "$JD2";                         want "The adult takes that device out" 200 '"devices":1,"device":false'
 get acct "$JD2";                                        want "The adult is still signed in on it, as on any device" 200 '"signedIn":true'
 ask acct-out '{}' "$JD2"
@@ -498,10 +500,10 @@ ask fam-device-out '{"all":true}' "$JF";                want "The adult takes ev
 get locker-list "$JD";                                  want "The sketchbook open on the family's tablet is closed" 401 '"error":"signed-out"'
 get fam "$JD";                                          want "And the tablet no longer shows the family's names" 401 '"error":"signed-out"'
 ask fam-open "{\"k\":\"$K1\",\"password\":\"$KIDNEW\"}" "$JD"; want "Nor opens a sketchbook" 401 '"error":"device"'
-cp "$JF" "$JD"; ask fam-device "{\"password\":\"$PW3\"}" "$JD"; ask acct-out '{}' "$JD"
-for i in 2 3 4 5; do cp "$JF" "$W/jar-d$i.txt"; ask fam-device "{\"password\":\"$PW3\"}" "$W/jar-d$i.txt"; done
+signin "$JD"; ask fam-device "{\"password\":\"$PW3\"}" "$JD"; ask acct-out '{}' "$JD"
+for i in 2 3 4 5; do signin "$W/jar-d$i.txt"; ask fam-device "{\"password\":\"$PW3\"}" "$W/jar-d$i.txt"; done
 want "Five devices can be set up" 200 '"devices":5'
-cp "$JF" "$W/jar-d6.txt"; ask fam-device "{\"password\":\"$PW3\"}" "$W/jar-d6.txt"; want "A sixth is refused" 409 '"error":"devices","max":5'
+signin "$W/jar-d6.txt"; ask fam-device "{\"password\":\"$PW3\"}" "$W/jar-d6.txt"; want "A sixth is refused" 409 '"error":"devices","max":5'
 rest
 
 echo "== when a family membership ends"
@@ -525,7 +527,7 @@ echo "== closing an account that has a membership"
 ask pay-start '{"kind":"family"}' "$JF"; CS5="$(echo "$RES" | jv url)"; CS5="${CS5##*/}"
 stripe "{\"do\":\"pay\",\"cs\":\"$CS5\"}"; SUB5="$(echo "$DID" | jv sub)"
 get pay "$JF";                                          want "The family pays again" 200 '"member":true,"kind":"family"'
-BOOKS0="$(ls "$MP" | grep -c '^fam-book-')"
+BOOKS0="$(ls "$MP" | grep -cE '^fam-book-a[0-9a-f]{16}-b[0-9a-f]{8}$')"   # the folders (each has a lock file beside it)
 check "Its three more sketchbooks have folders the server named, from nothing anyone typed" '[ "$BOOKS0" = "3" ] && ! ls "$MP" | grep -qiE "finch|wren|hare|fay|qa-test"'
 stripe '{"do":"down","down":true}'
 ask acct-close "{\"password\":\"$PW3\",\"sure\":\"close\"}" "$JF"; want "If Stripe does not answer, the account is NOT closed: a renewal must not be left running for an account that is gone" 502 '"error":"stripe"'
