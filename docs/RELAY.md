@@ -234,8 +234,8 @@ Paste this into a fresh session, only when the answer is yes:
 
 And for the second step, in the same session or a fresh one: "QRIOUSART, `accounts`: the code arrived [in the inbox / in spam]. Run leg L2." (If it landed in spam, the session stops and talks through the mend first.)
 
-## Run: `paying` (the main site, leg 4: memberships through Stripe, and the family account). NOT STARTED, AND NOT YET AGREED
-The plan and THE CONTRACT: `docs/ideas/paying.md`. Mode: SAFE. The side line: `claude/practical-feynman-aiv0g8`. Clive, 28 Dec 2026: "can we just combine the remaining legs into a one stop relay what are the stop points that we could sort now to go fast and let me check at the end?", then two relays agreed, this one first. IT STOPS ONCE, after leg P6, before anything goes live. A BIG run: most likely more than one session; the same baton picks up at the first leg not marked DONE. THE BATON IS GOOD ONLY ONCE CLIVE HAS ANSWERED THE SEVEN QUESTIONS IN THE PLAN ("Asked of Clive"); his answers are written into the plan first. The run `accounts`, above, is not touched by any of this.
+## Run: `paying` (the main site, leg 4: memberships through Stripe, and the family account). AGREED BY CLIVE 28 Dec 2026, NOT STARTED
+The plan and THE CONTRACT: `docs/ideas/paying.md`. Mode: SAFE. The side line: `claude/practical-feynman-aiv0g8`. Clive, 28 Dec 2026: "can we just combine the remaining legs into a one stop relay what are the stop points that we could sort now to go fast and let me check at the end?", then two relays agreed, this one first. IT STOPS ONCE, after leg P6, before anything goes live. A BIG run: most likely more than one session; the same baton picks up at the first leg not marked DONE. CLIVE ANSWERED THE PLAN'S SEVEN QUESTIONS ON 28 Dec 2026 ("Yes to all seven"), so the baton may be pasted. The run `accounts`, above, is not touched by any of this.
 
 Both switches, `paying` and `payopen`, stay OFF through every leg, and the side line is never joined onto `main` by this baton.
 
@@ -251,7 +251,7 @@ Both switches, `paying` and `payopen`, stay OFF through every leg, and the side 
 
 A LEG STOPS THE RUN ONLY FOR: keeping more than the contract's list; an answer of AJ's address that would have to change (one of the 552); a check that fails twice; another session's half-done work in the same files; needing a key, a password, a real card or a real mailbox; something about Stripe that cannot be settled without Stripe's own pages. Small things are decided by the session and listed for Clive.
 
-### The baton (only once the plan's seven questions are answered)
+### The baton (good to paste since 28 Dec 2026)
 Paste this into a fresh session. If a session ends part way, paste the same words into the next one:
 
 > QRIOUSART, the relay `paying`: the main site, leg 4, memberships through Stripe and the family account. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/RELAY.md`, `docs/ideas/mainsite.md` and `docs/ideas/paying.md` first, and `docs/ideas/newhome.md` "Leg 3". The plan, the contract and the legs are on the side line `claude/practical-feynman-aiv0g8`: fetch it, work on it and save to it; that is my permission to send saves to that line. Run legs P0 to P6 of the run `paying` in `docs/RELAY.md` in order, from the first not marked DONE, one save a leg, marking each DONE, without stopping to ask, but for the STOPs written there. It is a SAFE run. This is my yes to what the contract lists as kept, to the new wording of rules 1 and 2, and to the small print changing for them. Decide small things yourself and list them. Both switches stay off and nothing goes to `main`: after leg P6, stop and ask me for "Yes, go live". Never handle a key, a real card, a real password or a real email address: made-up ones and a pretend Stripe on this computer only.

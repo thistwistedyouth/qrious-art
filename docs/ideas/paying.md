@@ -1,8 +1,8 @@
-# The relay `paying`: memberships at the main site. THE PLAN, 28 Dec 2026. NOT YET AGREED, NOT BUILT
+# The relay `paying`: memberships at the main site. THE PLAN, 28 Dec 2026. AGREED BY CLIVE THE SAME DAY ("Yes to all seven"), NOT BUILT
 
 Purpose: the plan in plain words, the contract and the open questions for memberships at the first address (leg 4 of the run `mainsite`, the first of two relays; the second, `together`, is outlined at the end) | Read when: before any leg of the relay `paying` (`docs/RELAY.md`) | Written: 28 Dec 2026, from what Clive settled in the chat that day (`docs/ideas/mainsite.md`, "Settled and proposed in chat, 28 Dec 2026"; `DECISIONS.md`)
 
-This is a session's plan and advice, for Clive to accept or overrule. It obeys THE MAIN SITE'S OWN RULES (`CLAUDE.md`) but for the two it asks to change (rules 1 and 2, below), and AJ's address is not touched by any of it. NO PRICE IS WRITTEN IN THIS PLAN OR IN ANY NOTE: the prices are on the site's own pages, they are Clive's, and the sums themselves are set by him in Stripe.
+This is a session's plan and advice, for Clive to accept or overrule. HE AGREED IT ON 28 Dec 2026 ("Asked of Clive", below). It obeys THE MAIN SITE'S OWN RULES (`CLAUDE.md`) but for the two it asks to change (rules 1 and 2, below), and AJ's address is not touched by any of it. NO PRICE IS WRITTEN IN THIS PLAN OR IN ANY NOTE: the prices are on the site's own pages, they are Clive's, and the sums themselves are set by him in Stripe.
 
 ## What is settled (Clive, 28 Dec 2026)
 - TWO RELAYS, each ending in something live: `paying` (this plan), then `together` (drawing buddies and the rest).
@@ -55,6 +55,7 @@ NOT IN THIS RELAY, all in `together`: drawing buddies, places as gifts, a group'
 5. When a family membership ends, every sketchbook stays and opens with its password, to look and save; none can add a drawing while it holds three or more. (Yes.)
 6. The founding mark goes to the first 100 memberships paid for, counted by the server; a number freed by a refund is not given out again. (Yes.)
 7. Going live in the three steps above. (Yes.)
+SETTLED BY CLIVE (28 Dec 2026): "Yes to all seven". TAKEN AS yes to each as a session picked it, to the new wording of rules 1 and 2 that they need, and to the small print changing first for them; the new words are still his to read before anything is live. The baton in `docs/RELAY.md` may be pasted.
 
 ## Only Clive's hands can do (exact clicks are given to him at the end of the build)
 - THE KEY FILE: the test key, later the live key, the webhook secret, and the two product references, pasted into one small file in the main site's private folder with the host's file manager.
