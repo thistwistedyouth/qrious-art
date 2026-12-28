@@ -53,6 +53,10 @@
       else if ((v === "on") !== pay) e.hidden = true;
       else if (!e.hasAttribute("data-acct")) e.hidden = false;
     });
+    // What leads to paying (the switch `payopen`, with the two above) is hidden in the page and shown only then.
+    // What is marked "off" is what the page says today.
+    var po = pay && QA.isOn("payopen");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-payopen]"), function (e) { e.hidden = (e.getAttribute("data-payopen") === "off") === po; });
     // The front door's two buttons, "Make a free account" and "Sign in" (the switch `joinopen`, with `accounts`):
     // hidden in the page, and shown only when both are on. They are plain links to the account page. Where the
     // front door's words would say something different once accounts are open, the page holds both wordings: the

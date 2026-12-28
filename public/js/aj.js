@@ -42,7 +42,13 @@
   // show, not friends, names or invite words.
   var ACCT = FRONT && !!QA.isOn && QA.isOn("accounts");
   var QUIET = FRONT && !ACCT;
-  function mayAsk(action) { return !FRONT || (ACCT && /^(acct(-[a-z-]+)?|locker-(list|thumb|put|add|pic|mark|take|get))(&|$)/.test(action)); }
+  // MEMBERSHIPS AND THE FAMILY (the run paying, the switch `paying`, which only counts with `accounts`;
+  // docs/ideas/paying.md, THE CONTRACT). With it OFF the two lines above are all there is. With it ON, the main
+  // site is also asked these, each named here, and no other: what the account is told about its membership, the
+  // two that lead to the payment company's own pages, and the family's. No price or key is ever in this script.
+  var PAY = ACCT && QA.isOn("paying");
+  function mayPay(action) { return PAY && /^(pay(-start|-manage)?|fam(-(add|name|pass|device|device-out|open|close|list|thumb|get|bin))?)(&|$)/.test(action); }
+  function mayAsk(action) { return !FRONT || (ACCT && /^(acct(-[a-z-]+)?|locker-(list|thumb|put|add|pic|mark|take|get))(&|$)/.test(action)) || mayPay(action); }
   function hidden() {
     if (!hiddenP && FRONT) hiddenP = Promise.resolve(norm(null));
     if (!hiddenP) {
@@ -231,6 +237,9 @@
     a = a || {};
     var s = lockerNorm({ signedIn: !!a.signedIn, name: a.name, open: !!a.open, who: a.who });
     s.acct = true; s.email = typeof a.email === "string" ? a.email : ""; s.tell = a.tell === true;
+    // (the run paying) child: a child's sketchbook, open on a family's device: a name, and nothing else.
+    // fam: a family's device with no sketchbook open.
+    s.child = a.child === true; s.fam = a.fam === true;
     return s;
   }
   function lockerState(fresh) {
@@ -352,7 +361,11 @@
   // same address the timeline already shows it from, so it is usually to hand. "" if it will not come.
   function lockerSmall(id, pic) {
     if (!QA.isOn("calm") || !pic || !window.FileReader || !mayAsk("locker-thumb")) return Promise.resolve("");
-    return fetch(API + "?a=locker-thumb&id=" + encodeURIComponent(id) + "&v=" + (Number(pic) || 0), { credentials: "same-origin" }).then(function (r) {
+    return smallOf("locker-thumb&id=" + encodeURIComponent(id) + "&v=" + (Number(pic) || 0));
+  }
+  // A small picture asked of the server and handed back as the card keeps it, or "". Only a JPEG, 200 KB at most.
+  function smallOf(action) {
+    return fetch(API + "?a=" + action, { credentials: "same-origin" }).then(function (r) {
       if (!r.ok || !/^image\/jpeg/.test(r.headers.get("Content-Type") || "")) return "";
       return r.blob().then(function (b) {
         if (!b || !b.size || b.size > 200000) return "";
@@ -364,6 +377,14 @@
         });
       });
     }).catch(function () { return ""; });
+  }
+  // (the run paying) A question that only reads, about a membership or a family: pay, fam, fam-list. Asked only
+  // with the switch `paying` on at the main site (mayPay); anywhere else it answers "offline" without asking.
+  function payGet(action) {
+    if (!mayPay(action)) return Promise.resolve({ ok: false, status: 0, error: "offline" });
+    return fetch(API + "?a=" + action, { credentials: "same-origin", cache: "no-store" }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return j; });
+    }, function () { return { ok: false, status: 0, error: "offline" }; });
   }
   // One login: a drawing comes down from the signed-in sketchbook to this device when it is opened here.
   // pic: when the server's small picture of it was sent, if that picture is as new as the drawing (or 0).
@@ -940,6 +961,32 @@
           return { ok: true, keep: r.box.max.keep, kept: kept, room: Math.max(0, r.box.max.keep - kept), bin: r.box.max.bin, binned: binned, items: r.box.items };
         });
       }
+    },
+    // MEMBERSHIPS (the run paying, the switch `paying`). Only the account page asks these, each by a tap. on: false
+    // everywhere but the main site with the switch on, and then every one answers "offline" without asking.
+    // start and manage are answered with the address of one of the payment company's own pages: nothing is paid here.
+    pay: {
+      on: PAY,
+      state: function () { return payGet("pay"); },   // {ok, pay: {open, test, member, kind, until, renews, founding, keep, manage}}
+      start: function (kind) { return ask("pay-start", { kind: kind }); },
+      manage: function () { return ask("pay-manage"); }
+    },
+    // THE FAMILY (the same switch). k: which sketchbook, "a" for the adult's own. A password is sent once, in the
+    // question that needs it, and kept nowhere on the device. list, small, get and bin are the adult overseeing
+    // one of the account's other sketchbooks: looking, fetching a drawing and moving one to that sketchbook's bin.
+    fam: {
+      state: function () { return payGet("fam"); },   // the adult: {family, max, books, devices, device}; a family's device: {device, me, books}
+      add: function (name, pw) { return ask("fam-add", { name: name, password: pw }); },
+      name: function (k, name) { return ask("fam-name", { k: k, name: name }); },
+      pass: function (k, next, pw) { return ask("fam-pass", { k: k, next: next, password: pw }); },
+      device: function (pw) { return ask("fam-device", { password: pw }); },
+      deviceOut: function (all) { return ask("fam-device-out", { all: all === true }); },
+      open: function (k, pw) { return ask("fam-open", { k: k, password: pw }); },
+      close: function () { return ask("fam-close").then(function (r) { if (r && r.ok) { lockerP = null; whoOut(r); } return r; }); },
+      list: function (k) { return payGet("fam-list&k=" + encodeURIComponent(k)).then(boxNorm); },
+      small: function (k, id, pic) { return pic && window.FileReader && mayPay("fam-thumb") ? smallOf("fam-thumb&k=" + encodeURIComponent(k) + "&id=" + encodeURIComponent(id) + "&v=" + (Number(pic) || 0)) : Promise.resolve(""); },
+      get: function (k, id) { return ask("fam-get", { k: k, id: id }); },
+      bin: function (k, id) { return ask("fam-bin", { k: k, id: id }); }
     },
     sizeOf: sizeOf,    // a drawing measured as the server measures it (js/slim.js, js/studio.js)
     // Her friends (the switch `friends`). ask: a friend's own drawing, by their tap only. The rest are AJ's.

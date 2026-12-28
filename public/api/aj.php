@@ -1511,6 +1511,9 @@ function acctState(?string $id = null): array
             return ['signedIn' => true, 'open' => count($all) < ACCT_MAX, 'name' => famName(),
                 'who' => substr(hash('sha256', 'who:' . $me['id'] . ':' . $me['who']), 0, 16), 'child' => true];
         }
+        // A FAMILY'S DEVICE WITH NO SKETCHBOOK OPEN is told that it is one, and nothing else, so that its page can
+        // ask for the names to choose from (the question fam) without every visitor's page asking it.
+        if ($me['fam'] && $me['who'] === '') return ['signedIn' => false, 'open' => count($all) < ACCT_MAX, 'fam' => true];
         $id = acctId();
     }
     $s = ['signedIn' => $id !== '' && isset($all[$id]), 'open' => count($all) < ACCT_MAX];
@@ -3313,7 +3316,7 @@ switch ($a) {
         // stays set up: its mark and its cookie are kept.
         if (PAYING && famIn()['fam']) {
             famSet('');
-            out(200, ['ok' => true, 'acct' => acctState('')]);
+            out(200, ['ok' => true, 'acct' => acctState('') + ['fam' => true]]);   // (told it is a family's device still: its page shows the names)
         }
         $t = acctToken();
         if ($t !== '') {

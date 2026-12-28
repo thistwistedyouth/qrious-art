@@ -105,6 +105,22 @@
   <p><button class="linkish" type="button" data-to="forgot">Send another code</button></p>
 </section>
 
+<!-- A family's device (the run paying) -->
+<section id="vFam" hidden>
+  <p>This device is set up for a family. Choose your sketchbook, then type its password.</p>
+  <p class="acts" id="whoList"></p>
+  <form id="fOpen" novalidate hidden>
+    <label>The password for <strong id="opName"></strong> <input type="password" id="opWord" autocomplete="off" maxlength="200"></label>
+    <p><button class="btn go" type="submit">Open my sketchbook</button></p>
+  </form>
+</section>
+
+<!-- A child's sketchbook, open on a family's device -->
+<section id="vKid" hidden>
+  <p>This is the sketchbook called <strong id="kidName"></strong>.</p>
+  <p class="acts"><a class="btn go" href="timeline.html?who=mine">My drawings</a> <a class="btn line" href="studio.html">Draw now</a> <button class="btn line" type="button" id="kidOut">Close my sketchbook</button></p>
+</section>
+
 <!-- Signed in -->
 <section id="vMe" hidden>
   <p>Signed in as <strong id="meName"></strong>, with the address <strong id="meMail"></strong>.</p>
@@ -126,9 +142,41 @@
     <p><button class="btn line" type="submit">Change the name</button></p>
   </form>
 
-  <h2>Memberships</h2>
+  <h2 id="member">Memberships</h2>
+  <div id="payOff">
   <p>Paid memberships, which keep many more drawings, are not open yet.</p>
   <label class="tick"><input type="checkbox" id="meTell"> <span>Tell me when memberships open. <span class="hint">One letter, when they do.</span></span></label>
+  </div>
+  <div id="payBox" hidden>
+  <p class="says" id="payTest" hidden>TEST: no money moves.</p>
+  <p id="payWords"></p>
+  <div id="payBuy" hidden>
+  <p>A membership keeps many more drawings. There are two kinds: one sketchbook, or a family of four sketchbooks, each with a password of its own. The prices are on <a href="index.html#join">the front door</a>.</p>
+  <p class="acts"><button class="btn go" type="button" data-kind="one">Become a member: one sketchbook</button> <button class="btn line" type="button" data-kind="family">Become a member: a family</button></p>
+  <p class="soft">You pay on Stripe's own page, then come back here. By paying you agree to <a href="smallprint.html">the small print</a>.</p>
+  </div>
+  <p id="payMan" hidden><button class="btn line" type="button" id="payManage">Manage my membership</button> <span class="hint">On Stripe's own page: stop renewing, change the card, see receipts.</span></p>
+  </div>
+
+  <div id="famBox" hidden>
+  <h2>Your family's sketchbooks</h2>
+  <p>Four sketchbooks at most, yours counted. Each has a made-up name and a password of its own. A child's password works only on a device you set up for your family, and opens that one sketchbook.</p>
+  <ul class="choose" id="famList"></ul>
+  <p class="soft" id="famDevs"></p>
+  <p class="acts" id="famActs"></p>
+  <form id="fFam" novalidate hidden>
+    <p id="fmWords"></p>
+    <label id="fmNameL">A made-up name <span class="hint">Never a real one.</span> <input type="text" id="fmName" autocomplete="off" maxlength="30"></label>
+    <label id="fmNextL">The sketchbook's password <span class="hint">At least 4 letters or numbers.</span> <input type="text" id="fmNext" autocomplete="off" maxlength="200"></label>
+    <label id="fmOwnL">Your own password <input type="password" id="fmOwn" autocomplete="current-password" maxlength="200"></label>
+    <p><button class="btn go" type="submit">Save</button></p>
+  </form>
+  <div id="lookBox" hidden>
+    <h3 id="lookHead"></h3>
+    <p class="soft">Save a drawing as a file, or move it to that sketchbook's recycle bin, which keeps it. Nothing here changes or removes a drawing.</p>
+    <ul class="choose" id="lookList"></ul>
+  </div>
+  </div>
 
   <h2>Change your password</h2>
   <form id="fPass" novalidate>

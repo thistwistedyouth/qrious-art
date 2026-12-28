@@ -1,7 +1,8 @@
 /* The account page of the main site (the run accounts, the switch `accounts`; docs/ideas/mainsite.md, THE CONTRACT).
    Signing in, making a free account (an address, a password, two ticks, then a code from a letter), getting back
    in, and, signed in: choosing up to three of this device's drawings to keep in the account, the sketchbook's
-   made-up name, the tick about memberships, a new password, a new address, closing the account.
+   made-up name, the tick about memberships, a new password, a new address, closing the account. With the switch
+   `paying` on (the run paying): the membership, the family's sketchbooks, and a family's device.
    IT ASKS THE SERVER NOTHING ITSELF: every question goes through the site's one sign-in script (QA.aj.acct), each
    by a tap. A password is held only until the question that needs it has gone, in this page's memory, and is
    written nowhere. Nothing on the device is removed or changed by this page. */
@@ -12,7 +13,7 @@
   if (!A || !A.on) { location.replace("index.html"); return; }
 
   var VIEWS = { "in": ["vIn", "Sign in"], join: ["vJoin", "Make a free account"], code: ["vCode", "Type the code"], forgot: ["vForgot", "Get back in"],
-    fresh: ["vNew", "Choose a new password"], me: ["vMe", "Your account"] };
+    fresh: ["vNew", "Choose a new password"], me: ["vMe", "Your account"], fam: ["vFam", "Whose sketchbook?"], kid: ["vKid", "Your sketchbook"] };
   var open = true;          // is sign-up open (the server says)
   var held = null;          // a sign-up waiting for its code: {email, pw}. In memory only, let go as soon as it is used.
   var backMail = "";        // the address a get-back-in code was asked for
@@ -157,6 +158,7 @@
       show("me");
       if (words) says(words);
       drawings();
+      pay(0);
     });
   }
 
@@ -166,6 +168,7 @@
     A.signOut().then(function (r) {
       b.disabled = false;
       if (!r || !r.ok) { says(why(r), true); return; }
+      if (r.acct && r.acct.fam) { first(); return; }      // a family's device: back to the names
       show("in"); says("You're signed out on this device.");
     });
   });
@@ -312,6 +315,155 @@
     });
   });
 
+  // ---------- memberships and the family (the run paying, the switch `paying`) ----------
+  // NOTHING IS PAID HERE. A button asks the server for the address of one of Stripe's own pages and goes there.
+  // Coming back to "#thanks" changes nothing: the page only looks until the server says Stripe has told it.
+  var P = QA.aj.pay, F = QA.aj.fam, pick = null;
+  function day(d) { var t = new Date(d + "T12:00:00"); return isNaN(t) ? d : t.toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); }
+  function pay(n) {
+    if (!P.on) return;
+    P.state().then(function (r) {
+      var p = r.pay, h = location.hash;
+      if (!r.ok || !p) return;
+      var buy = p.open && !p.member && (QA.isOn("payopen") || h === "#member"), any = buy || p.member || !!p.kind;
+      $("payOff").hidden = any; $("payBox").hidden = !any;
+      $("payTest").hidden = !p.test; $("payBuy").hidden = !buy; $("payMan").hidden = !p.manage;
+      $("payWords").textContent = p.member
+        ? "You have a membership for " + (p.kind === "family" ? "a family" : "one sketchbook") + (p.founding ? ", and you are founding member number " + p.founding : "") + ". " +
+          (p.kind === "family" ? "Each sketchbook" : "It") + " keeps up to " + p.keep + " drawings. " + (p.renews ? "It renews on " : "It will not renew, and runs until ") + day(p.until) + "."
+        : p.kind ? "Your membership ended on " + day(p.until) + ". Nothing is removed: every drawing can still be opened and saved as a file. Adding more needs a membership." : "";
+      if (h === "#thanks") {
+        $("acTitle").textContent = "Thank you";
+        if (p.member) says("Thank you. Your membership has started.");
+        else if (n < 20) { says("Thank you. We are waiting for Stripe to tell us about your payment. It usually takes a few seconds."); setTimeout(function () { pay(n + 1); }, 3000); return; }
+        else says("Stripe has not told us about your payment yet. You can close this page: your membership starts as soon as it does. If nothing has changed in an hour, write to us.", true);
+      } else if (h === "#member") $("member").scrollIntoView();
+      if (n) drawings();
+      fam();
+    });
+  }
+  // To one of Stripe's own pages, at the address the server gave.
+  function away(p, b) {
+    b.disabled = true;
+    p.then(function (r) {
+      b.disabled = false;
+      if (r.ok && r.url) location.assign(r.url);
+      else says(r.error === "shut" ? "Memberships are not open just now." : r.error === "have" ? "You already have a membership." : r.error === "stripe" ? "Stripe's page could not be opened. Try again in a few minutes." : why(r), true);
+    });
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-kind]"), function (b) {
+    b.addEventListener("click", function () { away(P.start(b.getAttribute("data-kind")), b); });
+  });
+  $("payManage").addEventListener("click", function () { away(P.manage(), $("payManage")); });
+
+  // THE FAMILY, for the adult. Each: [the words, a name?, a sketchbook's password?, the adult's own?, said after].
+  var FORMS = { add: ["A new sketchbook: a made-up name, and a password for the child to type.", 1, 1, 0, "The sketchbook is added."],
+    name: ["A new name for ", 1, 0, 0, "The name is changed."],
+    pass: ["A new password for ", 0, 1, 1, "The new password is set. That sketchbook was closed wherever it was open."],
+    dev: ["From now on this device shows your family's sketchbook names to anyone who uses it, and each opens with its own password.", 0, 0, 1,
+      "This device is set up for your family. Sign out, and it shows the names to choose from."] }, B = "btn line";
+  // A button made here: one tap is one question.
+  function tap(to, text, go, cls) {
+    var t = QA.el("button", { type: "button", class: cls || "linkish", text: text });
+    t.addEventListener("click", function () { var p = go(); if (p) { t.disabled = true; p.then(function () { t.disabled = false; }); } });
+    to.appendChild(t); to.appendChild(document.createTextNode(" "));
+  }
+  function fam(r) {
+    (r ? Promise.resolve(r) : F.state()).then(function (r) {
+      var f = r.fam, list = $("famList");
+      $("famBox").hidden = !(r.ok && f && f.family);
+      if (!r.ok || !f || !f.family) return;
+      list.textContent = "";
+      f.books.forEach(function (b) {
+        var li = QA.el("li", { class: "row" }, [QA.el("strong", { text: b.name }), b.mine ? " (yours)" : " "]);
+        if (!b.mine) {
+          tap(li, "Rename", function () { form("name", b); });
+          tap(li, "New password", function () { form("pass", b); });
+          tap(li, "Its drawings", function () { look(b); });
+        }
+        list.appendChild(li);
+      });
+      var acts = $("famActs");
+      acts.textContent = "";
+      if (f.books.length < f.max) tap(acts, "Add a sketchbook", function () { form("add"); }, B);
+      if (!f.device) tap(acts, "Set this device up for our family", function () { form("dev"); }, B);
+      else tap(acts, "Take this device out", function () { return out(false); }, B);
+      if (f.devices) tap(acts, "Take every device out", function () { return out(true); }, B);
+      $("famDevs").textContent = f.devices + (f.devices === 1 ? " device is" : " devices are") + " set up for your family" + (f.device ? ", and this is one of them." : ".");
+    });
+  }
+  function form(what, b) {
+    var f = FORMS[what];
+    pick = { what: what, k: b ? b.k : "" };
+    $("fmWords").textContent = f[0] + (b ? b.name + "." : "");
+    $("fmNameL").hidden = !f[1]; $("fmNextL").hidden = !f[2]; $("fmOwnL").hidden = !f[3];
+    clear("fmName", "fmNext", "fmOwn");
+    if (what === "add") $("fmName").value = idea();
+    $("lookBox").hidden = true; $("fFam").hidden = false;
+    $("fFam").scrollIntoView({ block: "nearest" });
+  }
+  on($("fFam"), function () {
+    var a = pick, n = val("fmName").trim(), next = val("fmNext"), own = val("fmOwn");
+    if (!a || !a.what) return null;
+    return (a.what === "add" ? F.add(n, next) : a.what === "name" ? F.name(a.k, n) : a.what === "pass" ? F.pass(a.k, next, own) : F.device(own)).then(function (r) {
+      clear("fmNext", "fmOwn");
+      if (!r.ok) {
+        says(r.error === "length" ? "A sketchbook's password needs at least " + (r.min || 4) + " letters or numbers." : r.error === "devices" ? "Five devices are set up already. Take one out first." : why(r), true);
+        return;
+      }
+      $("fFam").hidden = true;
+      says(FORMS[a.what][4]); fam(r);
+    });
+  });
+  function out(all) {
+    return F.deviceOut(all).then(function (r) {
+      if (!r.ok) { says(why(r), true); return; }
+      says(all ? "Every device is taken out of your family, and what was open on them is closed." : "This device is taken out of your family."); fam(r);
+    });
+  }
+  // OVERSEEING: the adult looks at another of the family's sketchbooks, saves a drawing as a file, or moves one to
+  // that sketchbook's own bin, which keeps it. Nothing here changes or removes a drawing.
+  function look(b) {
+    var list = $("lookList");
+    $("fFam").hidden = true; $("lookBox").hidden = false;
+    $("lookHead").textContent = "The drawings in " + b.name;
+    list.textContent = "";
+    F.list(b.k).then(function (r) {
+      if (!r.ok || !r.box.items.length) { list.appendChild(QA.el("li", { text: r.ok ? "No drawings yet." : "The list could not be fetched just now." })); return; }
+      r.box.items.forEach(function (it) {
+        var row = QA.el("span", null, [it.title + (it.where === "bin" ? " (in its bin) " : " ")]), li = QA.el("li", { class: "row" }, [row]);
+        F.small(b.k, it.id, it.pic).then(function (u) { if (/^data:image\/jpeg/.test(u)) li.insertBefore(QA.el("img", { src: u, alt: "" }), row); });
+        tap(row, "Save as a file", function () {
+          return F.get(b.k, it.id).then(function (g) {
+            if (g.ok && g.doc) QA.download(QA.slug(it.title) + ".qriousart.json", new Blob([JSON.stringify(g.doc)], { type: "application/json" }));
+            else says(why(g), true);
+          });
+        });
+        if (it.where !== "bin") tap(row, "Move to its bin", function () { return F.bin(b.k, it.id).then(function (g) { if (g.ok) look(b); else says(why(g), true); }); });
+        list.appendChild(li);
+      });
+    });
+  }
+
+  // A FAMILY'S DEVICE: the names, and the one password that opens the one chosen. A child's sketchbook, open.
+  function names(f) {
+    var box = $("whoList");
+    box.textContent = ""; $("fOpen").hidden = true; $("meMail").textContent = "";      // (the adult's address is not left in the page)
+    f.books.forEach(function (b) {
+      tap(box, b.name, function () { pick = b; $("opName").textContent = b.name; clear("opWord"); $("fOpen").hidden = false; $("opWord").focus(); }, B);
+    });
+    show("fam");
+  }
+  on($("fOpen"), function () {
+    var b = pick, w = val("opWord");
+    if (!b || !w) { says("Type the sketchbook's password.", true); return null; }
+    return F.open(b.k, w).then(function (r) {
+      clear("opWord");
+      if (r.ok || r.error === "device") first(); else says(why(r), true);
+    });
+  });
+  $("kidOut").addEventListener("click", function () { F.close().then(function () { first(); }); });
+
   // ---------- the small print, in a box over the page (28 Dec 2026, Clive: "can we have read the small print open
   // in a pop up box and be ticked at the bottom when they scroll down") ----------
   // The form's tick cannot be given on the form: it is given by the tick at the END of the small print, in the box,
@@ -337,6 +489,11 @@
         var copy = document.importNode(from, true);
         Array.prototype.forEach.call(copy.querySelectorAll("nav, script, style, iframe, form, input, button"), function (e) { e.remove(); });
         Array.prototype.forEach.call(copy.querySelectorAll("[data-acct]"), function (e) { e.hidden = e.getAttribute("data-acct") !== "on"; });
+        Array.prototype.forEach.call(copy.querySelectorAll("[data-pay]"), function (e) {      // (the run paying) as js/front.js shows them
+          var v = e.getAttribute("data-pay");
+          if (v === "plan") e.classList.toggle("plan", !P.on);
+          else e.hidden = (v === "on") !== P.on || (e.hasAttribute("data-acct") && e.hidden);
+        });
         Array.prototype.forEach.call(copy.querySelectorAll("[id]"), function (e) { e.id = "sp-" + e.id; });
         Array.prototype.forEach.call(copy.querySelectorAll("a[href]"), function (a) {
           var h = a.getAttribute("href");
@@ -372,10 +529,15 @@
   });
 
   // ---------- which view first ----------
-  A.state(true).then(function (s) {
-    open = !!s.open;
-    if (!s.ok) { show("in"); says("The site can't be reached just now. Check the internet and try again.", true); return; }
-    if (s.signedIn) { me(); return; }
-    show(/[?&]new=1\b/.test(location.search) && open ? "join" : "in");
-  });
+  function first() {
+    A.state(true).then(function (s) {
+      open = !!s.open;
+      if (!s.ok) { show("in"); says("The site can't be reached just now. Check the internet and try again.", true); return; }
+      if (s.child) { $("kidName").textContent = s.name; show("kid"); return; }
+      if (s.signedIn) { me(); return; }
+      if (s.fam) { F.state().then(function (r) { if (r.ok && r.fam && r.fam.device) names(r.fam); else show("in"); }); return; }
+      show(/[?&]new=1\b/.test(location.search) && open ? "join" : "in");
+    });
+  }
+  first();
 })();

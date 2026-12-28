@@ -978,15 +978,20 @@ if [ -f main/index.html ]; then
   # silent there (QUIET), as before. With it on, only the acct questions and the locker's eight drawing questions
   # are ever asked there (mayAsk); everything of AJ's stays silent (FRONT): her state, what is hidden, what is on
   # show, friends, names, invite words. Ten places in the script can ask the server; an eleventh fails here.
+  # (28 Dec 2026, the run paying, leg P5, Clive: "Yes to all seven": the line mayAsk now ends "|| mayPay(action)",
+  # and mayPay is true only with the switch paying on, at the main site, for the questions rule 3e names. And the
+  # places that can ask are ELEVEN: the new one, payGet, reads what an account is told about its membership and
+  # its family, and asks only where mayPay says so. A twelfth fails here.)
   [ "$(grep -c 'if (FRONT) return Promise.resolve' public/js/aj.js)" = "5" ] && grep -qF 'if (!hiddenP && FRONT) hiddenP = Promise.resolve(norm(null));' public/js/aj.js \
     && [ "$(grep -c 'if (FRONT || !QA.isOn' public/js/aj.js)" = "1" ] && [ "$(grep -c 'if (QUIET || !QA.isOn' public/js/aj.js)" = "1" ] \
     && grep -qF 'var ACCT = FRONT && !!QA.isOn && QA.isOn("accounts");' public/js/aj.js && grep -qF 'var QUIET = FRONT && !ACCT;' public/js/aj.js \
-    && grep -qF 'function mayAsk(action) { return !FRONT || (ACCT && /^(acct(-[a-z-]+)?|locker-(list|thumb|put|add|pic|mark|take|get))(&|$)/.test(action)); }' public/js/aj.js \
+    && grep -qF 'function mayAsk(action) { return !FRONT || (ACCT && /^(acct(-[a-z-]+)?|locker-(list|thumb|put|add|pic|mark|take|get))(&|$)/.test(action)) || mayPay(action); }' public/js/aj.js \
+    && grep -qF 'var PAY = ACCT && QA.isOn("paying");' public/js/aj.js \
     && grep -qF 'if (!mayAsk(action)) return Promise.resolve({ status: 0, error: "offline" });' public/js/aj.js \
     && grep -qF 'if (QUIET) return Promise.resolve({ ok: false, signedIn: false, open: false, name: "", count: null });' public/js/aj.js \
     && grep -qF 'if (!mayAsk("locker-list")) return Promise.resolve({ ok: false, status: 0, error: "offline" });' public/js/aj.js \
     && grep -qF '|| !mayAsk("locker-thumb")) return Promise.resolve("");' public/js/aj.js \
-    && [ "$(grep -c 'fetch(' public/js/aj.js)" = "10" ] && [ "$(grep -c 'API + (ACCT ? "?a=acct" : "?a=locker")' public/js/aj.js)" = "1" ] \
+    && [ "$(grep -c 'fetch(' public/js/aj.js)" = "11" ] && [ "$(grep -c 'API + (ACCT ? "?a=acct" : "?a=locker")' public/js/aj.js)" = "1" ] \
     || fr_bad="$fr_bad the sign-in script is no longer silent at the main site (with the switch accounts off it asks nothing there; with it on, only the account's own questions);"
   fr_big="$(find main -type f ! -path 'main/art/*' ! -path 'main/img/*' -exec cat {} + | tr -d '\r' | wc -c | tr -d ' ')"
   [ "$fr_big" -le 102400 ] || fr_bad="$fr_bad the front door's own files are over 100 KB;"
@@ -1196,8 +1201,10 @@ if [ -f main/account.html ]; then
     || ac_bad="$ac_bad the small print's tick must be given only at the end of the small print in its box, by the person, and the box may show only this site's own small print page;"
   # (Seven things on the front door are for when accounts are open: the two buttons, a line on the Free card and four
   # sentences. Each is hidden in the page itself. The four sentences have their wording of today beside them, marked "off".)
+  # (28 Dec 2026, the run paying, leg P5: the front door names the account page on FOUR lines now. The two new ones
+  # are the links "Become a member", hidden in the page and shown only with the switch payopen: rule 3e holds them.)
   [ "$(grep -o 'data-join hidden' main/index.html | wc -l | tr -d ' ')" = "7" ] && [ "$(grep -o 'data-join="off"' main/index.html | wc -l | tr -d ' ')" = "4" ] \
-    && [ "$(grep -o 'data-join' main/index.html | wc -l | tr -d ' ')" = "11" ] && [ "$(grep -c 'account\.html' main/index.html)" = "2" ] \
+    && [ "$(grep -o 'data-join' main/index.html | wc -l | tr -d ' ')" = "11" ] && [ "$(grep -c 'account\.html' main/index.html)" = "4" ] \
     && grep -qF 'function (e) { e.hidden = (e.getAttribute("data-join") === "off") === (QA.isOn("accounts") && QA.isOn("joinopen")); });' main/js/front.js \
     || ac_bad="$ac_bad the front door's two buttons and its words about accounts must be hidden in the page, shown only with both switches on, and the buttons lead only to the account page;"
   grep -qF 'var AJ = QA.aj && QA.isOn("signin") && !QA.FRONT ? QA.aj : null;' public/js/timeline.js \
@@ -1466,7 +1473,52 @@ for sub in 'Your QriousArt membership renews in about a month' 'Your QriousArt m
            'Your QriousArt account has not been used for a year' 'Your QriousArt account will be set aside soon' 'Your QriousArt account has been removed'; do
   echo "$pl" | grep -qF "return acctPost(\$to, '$sub', \"Hello,\\n\\n" || pay_bad="$pay_bad the letter \"$sub\" is missing or no longer starts Hello;"
 done
-[ -x tools/paying-test.sh ] && [ -f tools/tests/pretend-stripe.js ] || pay_bad="$pay_bad tools/paying-test.sh or tools/tests/pretend-stripe.js is missing;"
+# THE PAGES (leg P5). THE SIGN-IN SCRIPT asks about a membership or a family only with the switch paying on, at the
+# main site, and only the sixteen questions one line names (mayPay). Each is asked from one place. The script is
+# sent to every browser, so it never holds the payment company's name, a price or anything shaped like a key.
+pj=public/js/aj.js
+grep -qF 'function mayPay(action) { return PAY && /^(pay(-start|-manage)?|fam(-(add|name|pass|device|device-out|open|close|list|thumb|get|bin))?)(&|$)/.test(action); }' $pj \
+  && grep -qF 'var PAY = ACCT && QA.isOn("paying");' $pj && [ "$(grep -c 'mayPay(' $pj)" = "4" ] && [ "$(grep -c 'payGet(' $pj)" = "4" ] \
+  && grep -A1 '^  function payGet(action) {$' $pj | grep -qF '    if (!mayPay(action)) return Promise.resolve({ ok: false, status: 0, error: "offline" });' \
+  && [ "$(grep -oE '"(pay|fam)(-[a-z-]+)?[&"]' $pj | sort | tr '\n' ' ')" = '"fam" "fam-add" "fam-bin" "fam-close" "fam-device" "fam-device-out" "fam-get" "fam-list& "fam-name" "fam-open" "fam-pass" "fam-thumb" "fam-thumb& "pay" "pay-manage" "pay-start" ' ] \
+  && grep -qF '      on: PAY,' $pj && grep -qF 'mayPay("fam-thumb") ? smallOf("fam-thumb&k="' $pj \
+  && ! grep -qiE '£|&pound;|\bGBP\b|whsec_|(sk|pk|rk)_(test|live)_' $pj \
+  || pay_bad="$pay_bad the sign-in script may ask about a membership or a family only with the switch paying on at the main site, only the questions mayPay names, each from one place, and it holds no price and no key (public/js/aj.js);"
+# THE ACCOUNT PAGE. NOTHING IS PAID ON IT: it goes to another address in one line only, with the address the server
+# gave for one of Stripe's own pages. Every new part is hidden in the page itself and shown only by what the server
+# says. It holds no price. With a test key it says "TEST: no money moves." And overseeing a child's sketchbook has
+# four questions and no more: its list, a small picture, a drawing to save as a file, and into its own bin.
+pa=main/js/account.js; ph=main/account.html
+[ "$(grep -c 'location\.assign(' $pa)" = "1" ] && grep -qF '      if (r.ok && r.url) location.assign(r.url);' $pa \
+  && grep -qF '  var P = QA.aj.pay, F = QA.aj.fam, pick = null;' $pa && grep -A1 '^  function pay(n) {$' $pa | grep -qF '    if (!P.on) return;' \
+  && [ "$(grep -oE '\b[PF]\.[a-zA-Z]+\(' $pa | sort | uniq -c | tr -s ' ' | tr '\n' ';')" = " 1 F.add(; 1 F.bin(; 1 F.close(; 1 F.device(; 1 F.deviceOut(; 1 F.get(; 1 F.list(; 1 F.name(; 1 F.open(; 1 F.pass(; 1 F.small(; 2 F.state(; 1 P.manage(; 1 P.start(; 1 P.state(;" ] \
+  && ! grep -qE '£|&pound;|\bGBP\b' $pa $ph \
+  && [ "$(grep -c 'TEST: no money moves\.' $ph)" = "1" ] && grep -qF '<p class="says" id="payTest" hidden>TEST: no money moves.</p>' $ph \
+  && grep -qF '$("payTest").hidden = !p.test; $("payBuy").hidden = !buy; $("payMan").hidden = !p.manage;' $pa \
+  && grep -qF 'var buy = p.open && !p.member && (QA.isOn("payopen") || h === "#member"), any = buy || p.member || !!p.kind;' $pa \
+  && [ "$(grep -o 'data-kind="' $ph | wc -l | tr -d ' ')" = "2" ] && grep -qF 'By paying you agree to <a href="smallprint.html">the small print</a>.' $ph \
+  && [ "$(sed -n '/^<section id="vKid" hidden>$/,/^<\/section>$/p' $ph | grep -ciE 'mail|address|password')" = "0" ] \
+  && grep -qF 'if (s.child) { $("kidName").textContent = s.name; show("kid"); return; }' $pa \
+  || pay_bad="$pay_bad the account page must pay for nothing itself, go only to the address the server gave, show its membership and family parts only by what the server says, hold no price, say TEST with a test key, and oversee by four questions only;"
+for part in '<section id="vFam" hidden>' '<section id="vKid" hidden>' '<div id="payBox" hidden>' '<div id="payBuy" hidden>' '<p id="payMan" hidden>' '<div id="famBox" hidden>' '<form id="fFam" novalidate hidden>' '<div id="lookBox" hidden>'; do
+  [ "$(grep -cF "$part" $ph)" = "1" ] || pay_bad="$pay_bad the account page's part $part must be hidden in the page itself;"
+done
+# The server tells a family's device that it is one, in two lines, so that no other visitor's page asks about a family.
+grep -qF "        if (\$me['fam'] && \$me['who'] === '') return ['signedIn' => false, 'open' => count(\$all) < ACCT_MAX, 'fam' => true];" $A \
+  && grep -qF "            out(200, ['ok' => true, 'acct' => acctState('') + ['fam' => true]]);" $A && grep -qF '      if (s.fam) { F.state().then(' $pa \
+  || pay_bad="$pay_bad only a family's device with no sketchbook open is told that it is one, and only then does the account page ask for the names;"
+# THE FRONT DOOR. What leads to paying is hidden in the page and shown only with accounts, paying and payopen all
+# on: two links, each to the account page's membership part, and five wordings; eight wordings of today are marked
+# "off". With payopen off the front door reads exactly as it did.
+pi=main/index.html
+[ "$(grep -o 'data-payopen hidden' $pi | wc -l | tr -d ' ')" = "5" ] && [ "$(grep -o 'data-payopen="off"' $pi | wc -l | tr -d ' ')" = "8" ] \
+  && [ "$(grep -o 'data-payopen' $pi | wc -l | tr -d ' ')" = "13" ] && [ "$(grep -o 'account\.html#member' $pi | wc -l | tr -d ' ')" = "2" ] \
+  && [ "$(grep -cF '<a class="btn go" data-payopen hidden href="account.html#member">Become a member</a>' $pi)" = "2" ] \
+  && [ "$(grep -cF '<span class="btn off" aria-disabled="true" data-payopen="off">Opening soon</span>' $pi)" = "2" ] \
+  && grep -qF 'var po = pay && QA.isOn("payopen");' main/js/front.js && grep -qF 'var pay = QA.isOn("accounts") && QA.isOn("paying");' main/js/front.js \
+  && grep -qF 'function (e) { e.hidden = (e.getAttribute("data-payopen") === "off") === po; });' main/js/front.js \
+  || pay_bad="$pay_bad what leads to paying on the front door must be hidden in the page, shown only with accounts, paying and payopen all on, and lead only to the account page's membership part;"
+[ -x tools/paying-test.sh ] && [ -f tools/tests/pretend-stripe.js ] && [ -f tools/tests/paying.js ] || pay_bad="$pay_bad tools/paying-test.sh, tools/tests/pretend-stripe.js or tools/tests/paying.js is missing;"
 [ -z "$pay_bad" ] && ok "Memberships and the family account (switches paying and payopen, the run paying): 500 drawings, four sketchbooks, 100 founding marks; where the site lives every pay and fam question is refused; Stripe's message is the only question from outside a browser; nothing shaped like a Stripe key is in the project; paying cannot be on with the small print's date not set." \
   || say "Memberships and the family account changed:$pay_bad Read docs/ideas/paying.md (THE CONTRACT), ask Clive first, then run bash tools/paying-test.sh."
 

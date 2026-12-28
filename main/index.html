@@ -97,7 +97,8 @@
 
 <section class="price wrap" id="join">
   <h2>What it costs</h2>
-  <p class="soon" role="note">Founding memberships open soon. Today everything on this page is free to use.</p>
+  <p class="soon" role="note" data-payopen="off">Founding memberships open soon. Today everything on this page is free to use.</p>
+  <p class="soon" role="note" data-payopen hidden>Founding memberships are open.</p>
   <div class="plans">
     <div class="plan">
       <h3>Free</h3>
@@ -110,13 +111,15 @@
       <h3>One sketchbook</h3>
       <p class="cost">£12 <span>a year</span></p>
       <ul><li>500 drawings kept safe</li><li>Your sketchbook on every device you sign in on</li><li>Share a replay by a private link</li></ul>
-      <span class="btn off" aria-disabled="true">Opening soon</span>
+      <span class="btn off" aria-disabled="true" data-payopen="off">Opening soon</span>
+      <a class="btn go" data-payopen hidden href="account.html#member">Become a member</a>
     </div>
     <div class="plan">
       <h3>Family</h3>
       <p class="cost">£25 <span>a year</span></p>
       <ul><li>Four sketchbooks in one account</li><li>Held by an adult, with a sketchbook for each child</li><li>Everything in One sketchbook, for each of them</li></ul>
-      <span class="btn off" aria-disabled="true">Opening soon</span>
+      <span class="btn off" aria-disabled="true" data-payopen="off">Opening soon</span>
+      <a class="btn go" data-payopen hidden href="account.html#member">Become a member</a>
     </div>
   </div>
   <p class="soft centre">The first 100 members are founding members, and keep the founding price for as long as they stay.</p>
@@ -149,8 +152,8 @@
   <h2>Honest answers</h2>
   <details><summary>Where are my drawings kept?</summary><p data-join="off">In this browser, on this device, and nowhere else. Nothing you draw is sent to us. Clearing the browser's data removes them, so save a drawing you love as a file: "Save file", on "All my drawings".</p><p data-join hidden>In this browser, on this device. Nothing you draw is sent to us unless you make a free account: then up to three drawings are kept on our server as well, so that they open on any device you sign in on. Without an account, clearing the browser's data removes them, so save a drawing you love as a file: "Save file", on "All my drawings".</p></details>
   <details><summary>Do I need an app, or a special pencil?</summary><p>No. It runs in the browser. A finger or a mouse is enough, and a pencil for a tablet makes it better: it feels how hard you press.</p></details>
-  <details><summary>Is it really free?</summary><p data-join="off">Yes. Every tool is free, and three drawings are kept at a time. A membership, when it opens, keeps many more and lets your sketchbook follow you from one device to another.</p><p data-join hidden>Yes. Every tool is free, and three drawings are kept at a time. A free account lets those three follow you from one device to another. A membership, when it opens, keeps many more.</p></details>
-  <details><summary>What happens to my drawings if I stop paying?</summary><p>They stay yours. The plan is that you can still see them and save them as files, and a membership is only needed to add more. The full terms will be on this site before memberships open.<span data-small hidden> The plan as it stands is in <a href="smallprint.html">the small print</a>.</span></p></details>
+  <details><summary>Is it really free?</summary><p data-join="off">Yes. Every tool is free, and three drawings are kept at a time. A membership<span data-payopen="off">, when it opens,</span> keeps many more and lets your sketchbook follow you from one device to another.</p><p data-join hidden>Yes. Every tool is free, and three drawings are kept at a time. A free account lets those three follow you from one device to another. A membership<span data-payopen="off">, when it opens,</span> keeps many more.</p></details>
+  <details><summary>What happens to my drawings if I stop paying?</summary><p>They stay yours. <span data-payopen="off">The plan is that you</span><span data-payopen hidden>You</span> can still see them and save them as files, and a membership is only needed to add more.<span data-payopen="off"> The full terms will be on this site before memberships open.</span><span data-small hidden> <span data-payopen="off">The plan as it stands is</span><span data-payopen hidden>The terms are</span> in <a href="smallprint.html">the small print</a>.</span></p></details>
   <details><summary>Who can see what I draw?</summary><p>Only you. There is no public gallery of visitors' drawings, and no way for anyone to comment or write to you.</p></details>
 </section>
 

@@ -418,8 +418,12 @@ ask fam-device "{\"password\":\"$PW3\"}" "$JD";         want "With it, this devi
 check "The family's devices are kept scrambled, never as the device holds them" '! grep -qF -- "$(grep qa_acct "$JD" | tr -d "\r" | awk "{print \$NF}")" "$MP/acct-signins.php"'
 check "Still one cookie, the sign-in's own, and no other" '[ "$(grep -c "qa_" "$JD")" = "1" ] && grep -q qa_acct "$JD"'
 get fam "$JF";                                          want "The adult, on another device, sees one device set up" 200 '"devices":1,"device":false'
-ask acct-out '{}' "$JD";                                want "The adult signs out on the family's device" 200 '"signedIn":false'
-get acct "$JD";                                         want "Nobody is signed in there" 200 '"acct":{"signedIn":false,"open":true}'
+ask acct-out '{}' "$JD";                                want "The adult signs out on the family's device, and it is told it is a family's device still" 200 '"acct":{"signedIn":false,"open":true,"fam":true}'
+# (leg P5: a family's device with no sketchbook open is told "fam": true and nothing else, so that its page can ask
+# for the names. No other device is ever told it: the visitor and the ordinary device just below.)
+get acct "$JD";                                         want "Nobody is signed in there, and the device is told only that it is a family's" 200 '"acct":{"signedIn":false,"open":true,"fam":true}'
+get acct "$W/nobody.txt";                               want "A visitor is told nothing of the kind" 200 '"acct":{"signedIn":false,"open":true}}'
+get acct "$JF";                                         check "Nor is the adult's ordinary device" '[ "$CODE" = "200" ] && echo "$RES" | grep -q "\"signedIn\":true" && ! echo "$RES" | grep -q "\"fam\""'
 get fam "$JD";                                          want "But the device still shows the family's sketchbook names, and nothing else" 200 '"fam":{"device":true,"me":"","books":[{"k":"a","name":"Amber Hare"},{"k":"'"$K1"'","name":"Golden Finch"}'
 check "No address, no count of devices, no drawing" '! echo "$RES" | grep -qiE "qa-test|devices|email|items"'
 get pay "$JD";                                          want "It is told nothing about paying" 401 '"error":"signed-out"'

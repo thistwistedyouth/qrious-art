@@ -24,6 +24,9 @@
 //  12. All the way through: only the account's own questions are asked of the server, nothing of AJ's, nothing
 //      from another address, no fault on any page.
 // Run: node tools/tests/accounts.js        (SHOTS=/some/folder keeps pictures of the screen)
+// QA_PAYING=1 node tools/tests/accounts.js: the same walk with the switch `paying` on in the two copies that have
+// accounts (the run paying), and no key file, so paying is shut: everything a free account does must be as it is
+// with the switch off. A signed-in account's page then asks two more things, and only these: pay and fam.
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
@@ -31,6 +34,7 @@ const ROOT = path.join(__dirname, '..', '..');
 const AJ = 'http://aj.localhost:8804';
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-accounts-'));
 const SHOTS = process.env.SHOTS || '';
+const PAYON = process.env.QA_PAYING === '1';
 const COPIES = { on: [8801, true, false], open: [8802, true, true], off: [8803, false, false] };
 const at = name => 'http://localhost:' + COPIES[name][0];
 const HERE = at('on'), BASE = HERE + '/';
@@ -55,7 +59,8 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
     const [port, accounts, joinopen] = COPIES[name], site = path.join(WORK, name, 'public');
     fs.cpSync(path.join(ROOT, 'public'), site, { recursive: true, filter: s => !/[\\/]api[\\/](main-)?private/.test(s) && !/[\\/]shelf[\\/](art|index\.json)/.test(s) });
     const core = path.join(site, 'js', 'core.js');
-    fs.writeFileSync(core, fs.readFileSync(core, 'utf8').replace(/^    accounts: (true|false),/m, '    accounts: ' + accounts + ',').replace(/^    joinopen: (true|false),/m, '    joinopen: ' + joinopen + ','));
+    fs.writeFileSync(core, fs.readFileSync(core, 'utf8').replace(/^    accounts: (true|false),/m, '    accounts: ' + accounts + ',').replace(/^    joinopen: (true|false),/m, '    joinopen: ' + joinopen + ',')
+      .replace(/^    paying: (true|false),/m, '    paying: ' + (PAYON && accounts) + ','));
     execFileSync('node', [path.join(ROOT, 'tools', 'address.js'), '--stamp', site, '--as', at(name), '--mode', 'front', '--to', AJ], { stdio: 'pipe' });
     servers.push(spawn('php', ['-d', 'memory_limit=1024M', '-S', '127.0.0.1:' + port, '-t', site], { stdio: 'ignore' }));
   }
@@ -198,9 +203,9 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
   await pg.check('#jnAdult');
   await pg.click('#jnTerms');
   ok('A tap on the small print\'s tick does not give it: it opens the small print in a box over the page.', !!await until(() => pg.locator('#spBox[open]').count(), 4000) && !await pg.evaluate(() => document.getElementById('jnTerms').checked || document.getElementById('spAgree').checked));
-  ok('The box holds the small print\'s own words, with what it says about accounts and its date.', !!await until(() => pg.locator('#spText h2').count(), 6000) && await pg.evaluate(() => { const t = document.getElementById('spText'), seen = e => e.offsetParent !== null;
+  ok('The box holds the small print\'s own words, with what it says about accounts and its date.', !!await until(() => pg.locator('#spText h2').count(), 6000) && await pg.evaluate(pay => { const t = document.getElementById('spText'), seen = e => e.offsetParent !== null;
     return t.querySelector('h1').textContent === 'The small print' && /Last changed: 28 December 2026/.test(t.innerText) && t.querySelectorAll('h2').length >= 4 && !t.querySelector('nav, script, form, input, button, iframe')
-      && Array.from(t.querySelectorAll('[data-acct="on"]')).length > 3 && Array.from(t.querySelectorAll('[data-acct="on"]')).every(seen) && !Array.from(t.querySelectorAll('[data-acct="off"]')).some(seen) && !document.querySelector('iframe'); }));
+      && Array.from(t.querySelectorAll('[data-acct="on"]')).length > 3 && Array.from(t.querySelectorAll('[data-acct="on"]' + (pay ? ':not([data-pay="off"])' : ''))).every(seen) && !Array.from(t.querySelectorAll('[data-acct="off"]')).some(seen) && !document.querySelector('iframe'); }, PAYON));   // (with memberships on, the one wording of accounts that memberships replace is out of sight)
   ok('Its tick is at the very end, out of sight until the words are scrolled past.', await pg.evaluate(() => { const b = document.getElementById('spScroll').getBoundingClientRect(), a = document.getElementById('spAgree').getBoundingClientRect(), t = document.getElementById('spText').getBoundingClientRect();
     return a.top > b.bottom + 500 && a.top >= t.bottom; }));
   await pg.click('#spShut');
@@ -527,7 +532,7 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
   fs.writeFileSync(acctsFile, keptFile);
 
   // ---------- 12 (for ON). what was asked, all the way through ----------
-  const odd = everAsked.filter(u => !/^\/api\/aj\.php\?a=(acct(-[a-z-]+)?|locker-(list|thumb|put|add|pic|mark|take|get))(&|$)/.test(u));
+  const odd = everAsked.filter(u => !/^\/api\/aj\.php\?a=(acct(-[a-z-]+)?|locker-(list|thumb|put|add|pic|mark|take|get))(&|$)/.test(u) && !(PAYON && /^\/api\/aj\.php\?a=(pay|fam)$/.test(u)));
   ok('All the way through, only the account\'s own questions were asked of the server (' + everAsked.length + ' in all).', everAsked.length > 30 && odd.length === 0, odd.slice(0, 8));
   ok('Nothing of AJ\'s was asked: no sign-in of hers, nothing hidden or on show, no friends, names or invite words.', !everAsked.some(u => /a=(state|signin|signout|locker(&|$)|locker-(in|out|join|names|reset)|post|friend|invite|line|hide|show)|hidden\.json|shelf\//.test(u)));
   ok('Nothing was loaded from another address.', everAway.length === 0, everAway.slice(0, 5));
