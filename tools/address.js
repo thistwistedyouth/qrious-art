@@ -64,7 +64,9 @@ function move() {
 function rules(a, m) {
   // "front" (the main site, docs/ideas/mainsite.md): the pages there are told "front"; the SERVER'S PROGRAM there
   // stays "moved", so it still forwards a share link, answers everything else "moved" and changes nothing.
-  const php = m.mode === 'front' ? 'moved' : m.mode;
+  // ONLY WITH THE SWITCH `accounts` ON in the copy's own js/core.js (the run accounts) is the program there told
+  // "front" too: the state in which the main site's free accounts answer, and everything of AJ's is still refused.
+  const php = m.mode === 'front' ? (m.accounts ? 'front' : 'moved') : m.mode;
   const page = [
     [/(<meta property="og:(?:url|image)" content=")https?:\/\/[^\/"]+/g, '$1' + a],
     [/(<span class="qa-host">)[^<]*(<\/span>)/g, '$1' + host(a) + '$2']
@@ -191,11 +193,13 @@ if (args[0] === '--stamp') {
   const main = opt('--main');
   if (main && (mode || !fine(main, true) || main === a)) die('--main is the main site\'s address, for a copy with no --mode, and not the same address.');
   if (mode === 'front') console.log(layFront(dir));
-  const r = walk(dir, a, { mode, to: mode ? to : '', main: main || '' }, true);
+  // The switch `accounts`, as the copy's own first script says it: only a line that says true counts.
+  const accounts = mode === 'front' && /^    accounts: true,/m.test(fs.readFileSync(path.join(dir, 'js', 'core.js'), 'utf8'));
+  const r = walk(dir, a, { mode, to: mode ? to : '', main: main || '', accounts }, true);
   if (r.wrong.length) die('The copy could not be stamped: ' + r.wrong.join('; '));
-  const again = walk(dir, a, { mode, to: mode ? to : '', main: main || '' }, false);
+  const again = walk(dir, a, { mode, to: mode ? to : '', main: main || '', accounts }, false);
   if (again.wrong.length) die('The copy did not take the address: ' + again.wrong.join('; '));
-  console.log('Stamped ' + dir + ' as ' + a + (mode ? ', ' + mode + ', now at ' + to : '') + ' (' + r.pages + ' pages).');
+  console.log('Stamped ' + dir + ' as ' + a + (mode ? ', ' + mode + ', now at ' + to : '') + ' (' + r.pages + ' pages).' + (mode === 'front' ? ' The server\'s program there says ' + (accounts ? 'front: the switch accounts is on.' : 'moved: the switch accounts is off.') : ''));
   process.exit(0);
 }
 

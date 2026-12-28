@@ -363,6 +363,7 @@ function myToken(): string
 
 function signedIn(): bool
 {
+    if (MOVED_MODE === 'front') return false;   // AJ's sign-in does not exist at the main site: nothing is read to say so
     $t = myToken();
     if ($t === '') return false;
     $h = hash('sha256', $t);
@@ -562,6 +563,9 @@ function lockerToken(): string
 // The name of the sketchbook this device is signed in to, or '' if it is not.
 function lockerOwner(): string
 {
+    // THE MAIN SITE (the state 'front'): the owner is the signed-in ACCOUNT, by its sketchbook's made-up name. AJ's
+    // sign-in and the name-and-password sketchbook login do not exist there, and nothing of theirs is read.
+    if (MOVED_MODE === 'front') return (string) (accts()[acctId()]['name'] ?? '');
     // One login (16 Dec 2026): AJ's own sign-in is her sketchbook too. An old sketchbook login called AJ is the same one.
     if (signedIn()) {
         $all = lockers();
@@ -607,7 +611,7 @@ function lockerTryKey(string $tried): string
 }
 
 // How long this name must wait, in seconds: 0 if it may try now.
-function lockerPause(array $tries, string $tk): int
+function lockerPause(array $tries, string $tk, int $most = ALL_TRIES): int
 {
     $all = [];
     $mine = [];
@@ -616,9 +620,9 @@ function lockerPause(array $tries, string $tk): int
         if ($t['k'] === $tk) $mine[] = $t['t'];
     }
     $everyone = 0;
-    if (count($all) >= ALL_TRIES) {
+    if (count($all) >= $most) {
         sort($all);
-        $everyone = max(1, $all[count($all) - ALL_TRIES] + PAUSE - time());
+        $everyone = max(1, $all[count($all) - $most] + PAUSE - time());
     }
     return max(pausedFor($mine), $everyone);
 }
@@ -639,6 +643,8 @@ function lockerState(): array
 // or '' if the device is not signed in. Nothing here ever takes a folder or a name from the question itself.
 function lockerBook(): string
 {
+    // THE MAIN SITE: the signed-in account's ONE sketchbook, by a folder named from the account's id.
+    if (MOVED_MODE === 'front') return acctBook(acctId());
     $name = lockerOwner();
     if ($name === '') return '';
     $k = lockerKey($name);
@@ -681,7 +687,8 @@ function lockerBox(string $book): array
     }
     usort($items, function ($a, $b) { return $b['sent'] <=> $a['sent']; });
     return ['name' => lockerOwner(), 'items' => $items, 'bytes' => lockerBytes($index),
-        'max' => ['one' => LOCKER_ONE, 'count' => LOCKER_COUNT, 'total' => LOCKER_TOTAL, 'unpacked' => unpackMax()]];
+        'max' => ['one' => LOCKER_ONE, 'count' => LOCKER_COUNT, 'total' => LOCKER_TOTAL]
+            + (MOVED_MODE === 'front' ? ['keep' => ACCT_KEEP, 'bin' => ACCT_BIN] : []) + ['unpacked' => unpackMax()]];
 }
 
 // The first line of a private file: it shows nothing if the file is ever asked for, and stops the server reading on.
@@ -1374,6 +1381,314 @@ function acctPost(string $to, string $subject, string $body): bool
     return @mail($to, $subject, str_replace("\n", "\r\n", $body), implode("\r\n", $head), '-f' . $from);
 }
 
+// ---------------------------------------------------------------- the main site's free accounts (the run accounts)
+// EVERYTHING FROM HERE TO "the questions" IS USED ONLY IN THE STATE 'front'. An account is an email address and a
+// password, held by an adult, with ONE sketchbook under a made-up name. What is kept for it is listed in the
+// contract (docs/ideas/mainsite.md) and in the small print, and no more: the address, the password scrambled, the
+// name, three days (made, the two ticks, the last sign-in), the date of the small print agreed to, and one tick.
+// The id of an account is made here by chance (a and 16 letters and numbers); nothing a person typed names a file.
+function accts(): array
+{
+    $all = readData('accts', []);
+    $out = [];
+    foreach (is_array($all) ? $all : [] as $id => $c) {
+        if (preg_match('/^a[0-9a-f]{16}$/D', (string) $id) && is_array($c) && isset($c['mail'], $c['hash']) && is_string($c['mail']) && is_string($c['hash'])) $out[(string) $id] = $c;
+    }
+    return $out;
+}
+
+// The account that holds this address, by its id, or '' if none does. Capitals do not matter.
+function acctFind(array $all, string $mail): string
+{
+    if ($mail === '') return '';
+    foreach ($all as $id => $c) if (strcasecmp($c['mail'], $mail) === 0) return (string) $id;
+    return '';
+}
+
+function acctSignins(): array
+{
+    $all = readData('acct-signins', []);
+    $now = time();
+    $known = accts();
+    return array_values(array_filter(is_array($all) ? $all : [], function ($s) use ($now, $known) {
+        return is_array($s) && isset($s['h'], $s['until'], $s['k']) && is_string($s['h']) && is_string($s['k'])
+            && (int) $s['until'] > $now && isset($known[$s['k']]) && madeHere($s);
+    }));
+}
+
+function acctToken(): string
+{
+    $t = $_COOKIE[ACCT_COOKIE] ?? '';
+    return is_string($t) && preg_match('/^[a-f0-9]{64}$/', $t) ? $t : '';
+}
+
+// The account this device is signed in to, by its id, or '' if it is not. Found from the sign-in and from nothing
+// else: never from a question. Anywhere but the main site there are no accounts, and nothing is read to say so.
+function acctId(): string
+{
+    if (MOVED_MODE !== 'front') return '';
+    $t = acctToken();
+    if ($t === '') return '';
+    $h = hash('sha256', $t);
+    foreach (acctSignins() as $s) if (hash_equals($s['h'], $h)) return $s['k'];
+    return '';
+}
+
+// The folder of an account's one sketchbook, by a name made here from the account's id.
+function acctBook(string $id): string
+{
+    return preg_match('/^a[0-9a-f]{16}$/D', $id) ? 'acct-book-' . $id : '';
+}
+
+function acctStart(string $id): void
+{
+    $t = bin2hex(random_bytes(32));
+    $until = time() + DAYS * 86400;
+    $mine = [];
+    $others = [];
+    foreach (acctSignins() as $s) {
+        if ($s['k'] === $id) $mine[] = $s; else $others[] = $s;
+    }
+    $mine[] = ['h' => hash('sha256', $t), 'until' => $until, 'k' => $id, 'at' => SITE];
+    writeData('acct-signins', array_merge($others, array_slice($mine, -ACCT_DEVICES)));   // at most five devices for one account
+    sendCookie($t, $until, ACCT_COOKIE);
+}
+
+// Signs an account's devices out: all of them, or all but the one that is asking.
+function acctSignOut(string $id, bool $keepThis = false): void
+{
+    $t = acctToken();
+    $h = $t === '' ? '' : hash('sha256', $t);
+    writeData('acct-signins', array_values(array_filter(acctSignins(), function ($s) use ($id, $keepThis, $h) {
+        return $s['k'] !== $id || ($keepThis && $h !== '' && hash_equals($s['h'], $h));
+    })));
+}
+
+// What a device is told about its sign-in. A visitor is told two things and no more: not signed in, and whether
+// sign-up is open. Signed in, the account is told its own sketchbook's name and its own address back, a short
+// key that tells this account's drawings from another's on a shared device (made here, it names no file), and its tick.
+function acctState(?string $id = null): array
+{
+    $all = accts();
+    if ($id === null) $id = acctId();
+    $s = ['signedIn' => $id !== '' && isset($all[$id]), 'open' => count($all) < ACCT_MAX];
+    if (!$s['signedIn']) return $s;
+    $c = $all[$id];
+    return $s + ['name' => (string) ($c['name'] ?? ''), 'email' => (string) $c['mail'],
+        'who' => substr(hash('sha256', 'who:' . $id), 0, 16), 'tell' => ($c['tell'] ?? false) === true];
+}
+
+// A made-up name for a sketchbook: one line, 2 to 30 characters. '' if it will not do. It is only ever a name:
+// shown back to its owner, it names no file and is never in a letter.
+function acctName($n): string
+{
+    if (!is_string($n)) return '';
+    $n = trim((string) preg_replace('/[\p{C}\s]+/u', ' ', $n));
+    $len = length($n);
+    return $len >= 2 && $len <= ACCT_NAME ? $n : '';
+}
+
+// When no name is sent, the server suggests one: two plain words.
+function acctNameIdea(): string
+{
+    $a = ['Blue', 'Red', 'Green', 'Amber', 'Silver', 'Golden', 'Purple', 'Orange', 'Quiet', 'Bright', 'Misty', 'Sunny'];
+    $b = ['Fox', 'Otter', 'Heron', 'Robin', 'Badger', 'Hare', 'Wren', 'Owl', 'Finch', 'Newt', 'Swift', 'Moth'];
+    return $a[random_int(0, count($a) - 1)] . ' ' . $b[random_int(0, count($b) - 1)];
+}
+
+function acctDay(?int $t = null): string
+{
+    return gmdate('Y-m-d', $t ?? time());   // a day, never a time of day
+}
+
+// A code of six numbers as typed (spaces between do not matter), or '' if it is not one.
+function acctCode($c): string
+{
+    $c = is_string($c) ? (string) preg_replace('/\s+/', '', $c) : '';
+    return preg_match('/^[0-9]{6}$/D', $c) ? $c : '';
+}
+
+// Wrong passwords and wrong codes in the last 15 minutes: each is the time and a fingerprint of the address tried.
+function acctTries(): array
+{
+    $all = readData('acct-tries', []);
+    $since = time() - PAUSE;
+    return array_values(array_filter(is_array($all) ? $all : [], function ($t) use ($since) {
+        return is_array($t) && isset($t['t'], $t['k']) && is_int($t['t']) && is_string($t['k']) && $t['t'] > $since;
+    }));
+}
+
+// Every answer that must not tell a robot anything by how fast it comes takes a second, give or take, counted
+// from when the question arrived. The site's lock is let go first, so nobody's save waits while this one rests.
+function acctRest(): void
+{
+    global $lock;
+    if ($lock) flock($lock, LOCK_UN);
+    $left = 1.0 + random_int(0, 200) / 1000 - (microtime(true) - (float) ($_SERVER['REQUEST_TIME_FLOAT'] ?? microtime(true)));
+    if ($left > 0) usleep((int) ($left * 1000000));
+}
+
+// A wrong password or a wrong code: noted against that address, a second's rest, and the answer. Five in 15
+// minutes rest that address; 300 across all addresses rest every sign-in. This never comes back.
+function acctWrong(array $tries, string $tk, string $what): void
+{
+    $tries[] = ['t' => time(), 'k' => $tk];
+    writeData('acct-tries', array_slice($tries, -400));
+    acctRest();
+    $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+    if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+    $mine = count(array_filter($tries, function ($t) use ($tk) { return $t['k'] === $tk; }));
+    out(401, ['error' => $what, 'left' => MAX_TRIES - $mine]);
+}
+
+function acctTriesClear(array $tries, string $tk): void
+{
+    writeData('acct-tries', array_values(array_filter($tries, function ($t) use ($tk) { return $t['k'] !== $tk; })));
+}
+
+// Does this password open this account? An address with no account costs the same time as a wrong password.
+function acctPassGood(?array $c, string $pw): bool
+{
+    if ($pw === '' || length($pw) > MAX_LEN) return false;
+    if ($c !== null) return password_verify($pw, (string) $c['hash']);
+    password_hash($pw, PASSWORD_DEFAULT);
+    return false;
+}
+
+// Codes sent: the time and a fingerprint of the address, kept an hour. A sign-up also notes a scrambled
+// fingerprint of the internet address it came from, kept a day. Never an address of either kind as it is.
+function acctSent(): array
+{
+    $all = readData('acct-sent', []);
+    $now = time();
+    return array_values(array_filter(is_array($all) ? $all : [], function ($e) use ($now) {
+        return is_array($e) && isset($e['t'], $e['k']) && is_int($e['t']) && is_string($e['k'])
+            && ($e['t'] > $now - 3600 || (isset($e['ip']) && $e['t'] > $now - 86400));
+    }));
+}
+
+// May one more code be sent? Three to one address in an hour, 60 across the site in an hour, and (for a sign-up,
+// which gives $from) 20 sign-ups from one internet address in a day.
+function acctMaySend(array $sent, string $tk, string $from = ''): bool
+{
+    $hour = time() - 3600;
+    $all = 0;
+    $one = 0;
+    $there = 0;
+    foreach ($sent as $e) {
+        if ($e['t'] > $hour) {
+            $all++;
+            if ($e['k'] === $tk) $one++;
+        }
+        if ($from !== '' && ($e['ip'] ?? '') === $from) $there++;
+    }
+    return $all < ACCT_SENT_ALL && $one < ACCT_SENT_ONE && $there < ACCT_FROM_ONE;
+}
+
+// A scrambled fingerprint of the internet address a sign-up came from: 16 letters and numbers, made with a secret
+// kept in the private folder, so the address itself is never kept and cannot be worked back.
+function acctFrom(): string
+{
+    $salt = readData('acct-salt', null);
+    if (!is_string($salt) || strlen($salt) < 32) {
+        $salt = bin2hex(random_bytes(16));
+        writeData('acct-salt', $salt);
+    }
+    return substr(hash('sha256', $salt . '|' . (string) ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 16);
+}
+
+// What is waiting for a code: a sign-up (the address, the password scrambled, a name if one was typed, the tick),
+// getting back in, or a new address for an account. Each with its code SCRAMBLED, for 30 minutes and no longer.
+function acctWaiting(): array
+{
+    $all = readData('acct-waiting', []);
+    $since = time() - ACCT_CODE;
+    return array_values(array_filter(is_array($all) ? $all : [], function ($w) use ($since) {
+        return is_array($w) && isset($w['kind'], $w['key'], $w['code'], $w['made']) && is_string($w['kind']) && is_string($w['key'])
+            && is_string($w['code']) && is_int($w['made']) && $w['made'] > $since;
+    }));
+}
+
+// Where in that list is the one of this kind for this address's fingerprint (or, for a new address, this account)? -1 if none.
+function acctWaitAt(array $waiting, string $kind, string $key): int
+{
+    foreach ($waiting as $i => $w) if ($w['kind'] === $kind && $w['key'] === $key) return $i;
+    return -1;
+}
+
+// One waits at a time for each kind and address: a new one takes the place of the old, with a new code.
+function acctWait(array $waiting, array $one): array
+{
+    $at = acctWaitAt($waiting, $one['kind'], $one['key']);
+    if ($at >= 0) array_splice($waiting, $at, 1);
+    $waiting[] = $one;
+    return $waiting;
+}
+
+// Is this the code that is waiting? A code nobody is waiting on costs the same time as a wrong one.
+function acctCodeGood(array $waiting, int $at, string $code): bool
+{
+    if ($at < 0 || $code === '') {
+        password_hash('0' . $code, PASSWORD_DEFAULT);
+        return false;
+    }
+    return password_verify($code, $waiting[$at]['code']);
+}
+
+// How many of an account's drawings are kept (My timeline and the scrapbook together), or how many are in its bin.
+function acctCount(array $index, bool $bin): int
+{
+    $n = 0;
+    foreach ($index as $c) if ((lockerWhere($c['where'] ?? '') === 'bin') === $bin) $n++;
+    return $n;
+}
+
+// CLOSING AN ACCOUNT removes its one sketchbook: every drawing, the steps and the small pictures beside them, the
+// folder and its lock. Only ever a folder this program named itself, from the account's id.
+function acctBookGone(string $id): void
+{
+    $mine = acctBook($id);
+    if ($mine === '') return;
+    bookLock($mine);
+    $dir = privateDir() . '/' . $mine;
+    foreach (is_dir($dir) ? (array) scandir($dir) : [] as $f) {
+        if (is_string($f) && $f !== '.' && $f !== '..' && is_file($dir . '/' . $f)) @unlink($dir . '/' . $f);
+    }
+    @rmdir($dir);
+    @unlink($dir . '.lock');
+}
+
+// THE FIVE LETTERS, word for word. The same words for everyone: nothing a person typed is in one but the address
+// it goes to. A code stands on a line of its own. The only link is the site's own address.
+function acctLetter(string $kind, string $to, string $code = ''): bool
+{
+    $site = "    " . SITE . "\n";
+    $end = "\nQriousArt\n" . $site . "\nThis letter was sent by itself. To ask anything, answer it and a person will read what you write.\n";
+    switch ($kind) {
+        case 'code':
+            return acctPost($to, 'Your QriousArt code', "Hello,\n\nHere is your code for QriousArt:\n\n    " . $code . "\n\n"
+                . "Type it on the page that asked for it. It works for 30 minutes, and only once.\n\n"
+                . "If you did not ask for a code, you need do nothing. Without the code, nothing happens.\n" . $end);
+        case 'back':
+            return acctPost($to, 'Getting back in to QriousArt', "Hello,\n\nSomeone asked to get back in to the QriousArt account that uses this email address. If that was you, here is your code:\n\n    " . $code . "\n\n"
+                . "Type it on the page that asked for it, and choose a new password. It works for 30 minutes, and only once.\n\n"
+                . "If it was not you, you need do nothing. Your password has not changed.\n" . $end);
+        case 'pass':
+            return acctPost($to, 'Your QriousArt password was changed', "Hello,\n\nThe password for your QriousArt account was changed just now, and your other devices were signed out.\n\n"
+                . "If that was you, there is nothing to do.\n\n"
+                . "If it was not you, go to QriousArt, choose Sign in, then \"I forgot my password\", and choose a new one.\n" . $end);
+        case 'mail':
+            return acctPost($to, 'Your QriousArt email address was changed', "Hello,\n\nThe email address for your QriousArt account was changed just now. Letters from QriousArt go to the new address from now on, and this address no longer signs in.\n\n"
+                . "If that was you, there is nothing to do.\n\n"
+                . "If it was not you, answer this letter and say so.\n" . $end);
+        case 'closed':
+            return acctPost($to, 'Your QriousArt account is closed', "Hello,\n\nYour QriousArt account was closed just now, as you asked. Its drawings, its sketchbook's name and this email address have been removed from the site.\n\n"
+                . "Drawings saved on your own devices are still there.\n\n"
+                . "This is the last letter you will get from QriousArt, unless you make a new account.\n" . $end);
+    }
+    return false;
+}
+
 // ---------------------------------------------------------------- the questions
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
@@ -1422,6 +1737,8 @@ if (MOVED_MODE === 'front') {
 if ($method === 'GET' || $method === 'HEAD') {
     if ($a === 'ping') out(200, ['ok' => true, 'app' => 'qriousart']);
     if ($a === 'share') sharePage($_GET['d'] ?? null);
+    // (Only the main site gets this far with a question that starts acct.)
+    if ($a === 'acct') out(200, ['ok' => true, 'acct' => acctState()]);
     if ($a === 'locker') {
         $state = lockerState();
         if (signedIn()) $state['count'] = count(lockers());   // how many logins exist: only AJ's sign-in is told
@@ -1705,6 +2022,8 @@ switch ($a) {
         $id = $card['id'];
         $was = isset($index[$id]) ? (int) $index[$id]['bytes'] : 0;
         if (!isset($index[$id]) && count($index) >= LOCKER_COUNT) out(409, ['error' => 'full', 'max' => LOCKER_COUNT]);
+        // THE MAIN SITE: a free account keeps three (My timeline and the scrapbook together). A new one would be a fourth.
+        if (MOVED_MODE === 'front' && !isset($index[$id]) && acctCount($index, false) >= ACCT_KEEP) out(409, ['error' => 'full', 'max' => ACCT_KEEP]);
         if (lockerBytes($index) - $was + strlen($raw) > LOCKER_TOTAL) out(409, ['error' => 'space', 'max' => LOCKER_TOTAL]);
         $dir = privateDir() . '/' . $book;
         if (!is_dir($dir) && !@mkdir($dir, 0700, true)) out(500, ['error' => 'store']);
@@ -1797,6 +2116,15 @@ switch ($a) {
         bookLock($book);
         $index = lockerIndex($book);
         if (!isset($index[$id])) out(404, ['error' => 'gone']);
+        // THE MAIN SITE: three kept, three more in the bin, and that is all there is to a move: nothing there is on show.
+        if (MOVED_MODE === 'front') {
+            $binned = lockerWhere($index[$id]['where'] ?? '') === 'bin';
+            if ($where === 'bin' && !$binned && acctCount($index, true) >= ACCT_BIN) out(409, ['error' => 'bin-full', 'max' => ACCT_BIN]);
+            if ($where !== 'bin' && $binned && acctCount($index, false) >= ACCT_KEEP) out(409, ['error' => 'full', 'max' => ACCT_KEEP]);
+            $index[$id]['where'] = $where;
+            writeData($book . '/index', $index);
+            out(200, ['ok' => true, 'box' => lockerBox($book)]);
+        }
         $index[$id]['where'] = $where;
         writeData($book . '/index', $index);
         if ($where !== '') {
@@ -2176,5 +2504,294 @@ switch ($a) {
             writeData('friend-shown', $shown);
         }
         out(200, ['ok' => true, 'mine' => friendMine($book)]);
+
+    // ============================================================ THE MAIN SITE'S FREE ACCOUNTS (the run accounts)
+    // Every question below starts acct, and is refused before it gets here anywhere but the main site (the state
+    // 'front'). An account is found from its sign-in, never from the question. A person who is not signed in is
+    // told the same thing whether or not an address has an account.
+
+    // SIGNING UP, the first half: an address, a password and the two ticks. Nothing is made yet: a code of six
+    // numbers goes to the address, and the sign-up waits 30 minutes for it. An address that HAS an account gets the
+    // very same answer and a letter with a code too; only the person who holds the code is told (acct-code).
+    case 'acct-join':
+        // A box no person sees or fills in. A robot that fills it gets the kind answer, and nothing is kept or sent.
+        if (isset($in['web']) && $in['web'] !== '') { acctRest(); out(200, ['ok' => true, 'sent' => true, 'mins' => intdiv(ACCT_CODE, 60)]); }
+        $mail = acctMail($in['email'] ?? null);
+        if ($mail === '') out(400, ['error' => 'email']);
+        $pw = passwordFrom($in);
+        if (length($pw) < MIN_LEN || length($pw) > MAX_LEN) out(400, ['error' => 'length', 'min' => MIN_LEN]);
+        if (strcasecmp($pw, $mail) === 0) out(400, ['error' => 'same']);
+        // 18 or over, and the small print: two real ticks, or nothing happens.
+        if (($in['adult'] ?? null) !== true || ($in['terms'] ?? null) !== true) out(400, ['error' => 'ticks']);
+        $name = '';
+        if (isset($in['name']) && $in['name'] !== '') {
+            $name = acctName($in['name']);
+            if ($name === '') out(400, ['error' => 'name', 'max' => ACCT_NAME]);
+        }
+        if (count(accts()) >= ACCT_MAX) out(403, ['error' => 'full']);
+        $tk = lockerTryKey($mail);
+        $from = acctFrom();
+        $sent = acctSent();
+        if (!acctMaySend($sent, $tk, $from)) out(429, ['error' => 'slow']);
+        $sent[] = ['t' => time(), 'k' => $tk, 'ip' => $from];
+        writeData('acct-sent', $sent);
+        $code = sprintf('%06d', random_int(0, 999999));
+        // EACH SIGN-UP WAITS BY ITSELF, with its own password and its own code: one asked for by somebody else, for the
+        // same address, never takes the place of this one (acct-code, below, says why). Three an hour at most.
+        $waiting = acctWaiting();
+        $waiting[] = ['kind' => 'join', 'key' => $tk, 'mail' => $mail, 'hash' => password_hash($pw, PASSWORD_DEFAULT),
+            'code' => password_hash($code, PASSWORD_DEFAULT), 'made' => time(), 'name' => $name, 'tell' => ($in['tell'] ?? null) === true];
+        writeData('acct-waiting', $waiting);
+        $went = acctLetter('code', $mail, $code);
+        acctRest();
+        if (!$went) out(502, ['error' => 'post']);
+        out(200, ['ok' => true, 'sent' => true, 'mins' => intdiv(ACCT_CODE, 60)]);
+
+    // SIGNING UP, the second half: the code, WITH THE PASSWORD THAT WAS TYPED WITH THE SIGN-UP. The two together
+    // make the account and sign this device in. Why the password too: a stranger who knows somebody's address
+    // could ask for a sign-up for it with a password of their own, and the owner of the address, typing the newest
+    // code from their letters, would make an account the stranger could open. So a code only ever works with the
+    // password of ITS OWN sign-up, which only the device that asked has.
+    case 'acct-code':
+        $raw = isset($in['email']) && is_string($in['email']) ? $in['email'] : '';
+        $mail = acctMail($raw);
+        $tk = lockerTryKey($mail === '' ? trim($raw) : $mail);
+        $tries = acctTries();
+        $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+        if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+        $waiting = acctWaiting();
+        $pw = passwordFrom($in);
+        $at = -1;
+        foreach ($waiting as $i => $one) {
+            if ($mail !== '' && $one['kind'] === 'join' && $one['key'] === $tk && strcasecmp((string) ($one['mail'] ?? ''), $mail) === 0
+                && $pw !== '' && length($pw) <= MAX_LEN && password_verify($pw, (string) ($one['hash'] ?? ''))) $at = $i;
+        }
+        if (!acctCodeGood($waiting, $at, acctCode($in['code'] ?? null))) {
+            writeData('acct-waiting', $waiting);   // what has waited over 30 minutes is dropped here
+            acctWrong($tries, $tk, 'code');
+        }
+        $w = $waiting[$at];
+        $all = accts();
+        // Only now, to the person who holds the code: this address has an account already. The code is used up.
+        if (acctFind($all, $mail) !== '') {
+            array_splice($waiting, $at, 1);
+            writeData('acct-waiting', $waiting);
+            out(409, ['error' => 'have']);
+        }
+        // If the last place went while the code was on its way, no account is made (the sign-up goes on waiting).
+        if (count($all) >= ACCT_MAX) out(403, ['error' => 'full']);
+        do { $id = 'a' . bin2hex(random_bytes(8)); } while (isset($all[$id]));
+        $name = acctName($w['name'] ?? '');
+        $tell = ($w['tell'] ?? false) === true;
+        $all[$id] = ['mail' => (string) $w['mail'], 'hash' => (string) ($w['hash'] ?? ''), 'name' => $name === '' ? acctNameIdea() : $name,
+            'made' => acctDay(), 'ticks' => acctDay((int) $w['made']), 'print' => ACCT_PRINT, 'last' => acctDay(), 'tell' => $tell]
+            + ($tell ? ['told' => acctDay()] : []);
+        writeData('accts', $all);
+        array_splice($waiting, $at, 1);
+        writeData('acct-waiting', $waiting);
+        acctTriesClear($tries, $tk);
+        acctStart($id);
+        out(200, ['ok' => true, 'acct' => acctState($id)]);
+
+    case 'acct-in':
+        $raw = isset($in['email']) && is_string($in['email']) ? $in['email'] : '';
+        $mail = acctMail($raw);
+        $tk = lockerTryKey($mail === '' ? trim($raw) : $mail);
+        $tries = acctTries();
+        $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+        if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+        $all = accts();
+        $id = acctFind($all, $mail);
+        $pw = passwordFrom($in);
+        if (!acctPassGood($id === '' ? null : $all[$id], $pw)) acctWrong($tries, $tk, 'wrong');
+        if (password_needs_rehash($all[$id]['hash'], PASSWORD_DEFAULT)) $all[$id]['hash'] = password_hash($pw, PASSWORD_DEFAULT);
+        $all[$id]['last'] = acctDay();
+        writeData('accts', $all);
+        acctTriesClear($tries, $tk);
+        acctStart($id);
+        out(200, ['ok' => true, 'acct' => acctState($id)]);
+
+    case 'acct-out':
+        $t = acctToken();
+        if ($t !== '') {
+            $h = hash('sha256', $t);
+            writeData('acct-signins', array_values(array_filter(acctSignins(), function ($s) use ($h) { return !hash_equals($s['h'], $h); })));
+        }
+        // (A visitor, who has no cookie, is not sent one to take away.)
+        if (($_COOKIE[ACCT_COOKIE] ?? '') !== '') sendCookie('', time() - 3600, ACCT_COOKIE);
+        out(200, ['ok' => true, 'acct' => acctState('')]);
+
+    // GETTING BACK IN, the first half: "I forgot my password". The same answer, as slowly, whether or not the
+    // address has an account; a letter goes only to an address that has one.
+    case 'acct-forgot':
+        if (isset($in['web']) && $in['web'] !== '') { acctRest(); out(200, ['ok' => true, 'sent' => true, 'mins' => intdiv(ACCT_CODE, 60)]); }
+        $mail = acctMail($in['email'] ?? null);
+        if ($mail === '') out(400, ['error' => 'email']);
+        $tk = lockerTryKey($mail);
+        $sent = acctSent();
+        if (!acctMaySend($sent, $tk)) out(429, ['error' => 'slow']);
+        $sent[] = ['t' => time(), 'k' => $tk];
+        writeData('acct-sent', $sent);
+        $code = sprintf('%06d', random_int(0, 999999));
+        $one = ['kind' => 'forgot', 'key' => $tk, 'code' => password_hash($code, PASSWORD_DEFAULT), 'made' => time()];
+        $went = true;
+        if (acctFind(accts(), $mail) !== '') {
+            writeData('acct-waiting', acctWait(acctWaiting(), $one));
+            $went = acctLetter('back', $mail, $code);
+        }
+        acctRest();
+        if (!$went) out(502, ['error' => 'post']);
+        out(200, ['ok' => true, 'sent' => true, 'mins' => intdiv(ACCT_CODE, 60)]);
+
+    // GETTING BACK IN, the second half: the code and a new password. Every device is signed out, this one is signed in.
+    case 'acct-new':
+        $raw = isset($in['email']) && is_string($in['email']) ? $in['email'] : '';
+        $mail = acctMail($raw);
+        $tk = lockerTryKey($mail === '' ? trim($raw) : $mail);
+        $tries = acctTries();
+        $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+        if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+        // The new password is looked at first, so a code is not used up on one that will not do.
+        $pw = passwordFrom($in);
+        if (length($pw) < MIN_LEN || length($pw) > MAX_LEN) out(400, ['error' => 'length', 'min' => MIN_LEN]);
+        if ($mail !== '' && strcasecmp($pw, $mail) === 0) out(400, ['error' => 'same']);
+        $waiting = acctWaiting();
+        $all = accts();
+        $id = acctFind($all, $mail);
+        $at = $id === '' ? -1 : acctWaitAt($waiting, 'forgot', $tk);
+        if (!acctCodeGood($waiting, $at, acctCode($in['code'] ?? null))) {
+            writeData('acct-waiting', $waiting);
+            acctWrong($tries, $tk, 'code');
+        }
+        $all[$id]['hash'] = password_hash($pw, PASSWORD_DEFAULT);
+        $all[$id]['last'] = acctDay();
+        writeData('accts', $all);
+        array_splice($waiting, $at, 1);
+        writeData('acct-waiting', $waiting);
+        acctTriesClear($tries, $tk);
+        acctSignOut($id);
+        acctStart($id);
+        acctLetter('pass', (string) $all[$id]['mail']);
+        out(200, ['ok' => true, 'acct' => acctState($id)]);
+
+    // A new password, signed in, with the present one. This device stays signed in; every other is signed out.
+    case 'acct-pass':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $all = accts();
+        $tk = lockerTryKey($all[$id]['mail']);
+        $tries = acctTries();
+        $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+        if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+        if (!acctPassGood($all[$id], passwordFrom($in))) acctWrong($tries, $tk, 'wrong');
+        $next = isset($in['next']) && is_string($in['next']) ? $in['next'] : '';
+        if (length($next) < MIN_LEN || length($next) > MAX_LEN) out(400, ['error' => 'length', 'min' => MIN_LEN]);
+        if (strcasecmp($next, $all[$id]['mail']) === 0) out(400, ['error' => 'same']);
+        $all[$id]['hash'] = password_hash($next, PASSWORD_DEFAULT);
+        writeData('accts', $all);
+        acctTriesClear($tries, $tk);
+        acctSignOut($id, true);
+        acctLetter('pass', (string) $all[$id]['mail']);
+        out(200, ['ok' => true, 'acct' => acctState($id)]);
+
+    // A NEW EMAIL ADDRESS, the first half: signed in, with the password. A code goes to the NEW address; until it
+    // is typed nothing changes. An address another account holds gets the very same answer (and a letter).
+    case 'acct-mail':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $all = accts();
+        $tk = lockerTryKey($all[$id]['mail']);
+        $tries = acctTries();
+        $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+        if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+        if (!acctPassGood($all[$id], passwordFrom($in))) acctWrong($tries, $tk, 'wrong');
+        $mail = acctMail($in['email'] ?? null);
+        if ($mail === '') out(400, ['error' => 'email']);
+        if (strcasecmp($mail, $all[$id]['mail']) === 0) out(400, ['error' => 'same']);
+        $nk = lockerTryKey($mail);
+        $sent = acctSent();
+        if (!acctMaySend($sent, $nk)) out(429, ['error' => 'slow']);
+        $sent[] = ['t' => time(), 'k' => $nk];
+        writeData('acct-sent', $sent);
+        $code = sprintf('%06d', random_int(0, 999999));
+        writeData('acct-waiting', acctWait(acctWaiting(), ['kind' => 'mail', 'key' => $id, 'mail' => $mail, 'code' => password_hash($code, PASSWORD_DEFAULT), 'made' => time()]));
+        $went = acctLetter('code', $mail, $code);
+        acctRest();
+        if (!$went) out(502, ['error' => 'post']);
+        out(200, ['ok' => true, 'sent' => true, 'mins' => intdiv(ACCT_CODE, 60)]);
+
+    // A NEW EMAIL ADDRESS, the second half: the code that went to it. A note goes to the OLD address, which does
+    // not say the new one.
+    case 'acct-mail-code':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $all = accts();
+        $tk = lockerTryKey($all[$id]['mail']);
+        $tries = acctTries();
+        $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+        if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+        $waiting = acctWaiting();
+        $at = acctWaitAt($waiting, 'mail', $id);
+        $mail = $at < 0 ? '' : acctMail($waiting[$at]['mail'] ?? null);
+        if ($mail === '') $at = -1;
+        if (!acctCodeGood($waiting, $at, acctCode($in['code'] ?? null))) {
+            writeData('acct-waiting', $waiting);
+            acctWrong($tries, $tk, 'code');
+        }
+        array_splice($waiting, $at, 1);
+        writeData('acct-waiting', $waiting);
+        if (acctFind($all, $mail) !== '') out(409, ['error' => 'have']);
+        $old = (string) $all[$id]['mail'];
+        $all[$id]['mail'] = $mail;
+        writeData('accts', $all);
+        acctTriesClear($tries, $tk);
+        acctLetter('mail', $old);
+        out(200, ['ok' => true, 'acct' => acctState($id)]);
+
+    case 'acct-name':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $name = acctName($in['name'] ?? null);
+        if ($name === '') out(400, ['error' => 'name', 'max' => ACCT_NAME]);
+        $all = accts();
+        $all[$id]['name'] = $name;
+        writeData('accts', $all);
+        out(200, ['ok' => true, 'acct' => acctState($id)]);
+
+    // "Tell me when memberships open": a tick, and the day it was given. Unticked, the day goes too.
+    case 'acct-tell':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        if (!is_bool($in['tell'] ?? null)) out(400, ['error' => 'tell']);
+        $all = accts();
+        $all[$id]['tell'] = $in['tell'];
+        if ($in['tell']) $all[$id]['told'] = acctDay(); else unset($all[$id]['told']);
+        writeData('accts', $all);
+        out(200, ['ok' => true, 'acct' => acctState($id)]);
+
+    // CLOSING AN ACCOUNT: signed in, with the password, and asked twice (the page asks; the question must say
+    // sure). Everything kept for it is removed: the address, the password, the name, the drawings, the sign-ins.
+    case 'acct-close':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        $all = accts();
+        $mail = (string) $all[$id]['mail'];
+        $tk = lockerTryKey($mail);
+        $tries = acctTries();
+        $wait = lockerPause($tries, $tk, ACCT_ALL_TRIES);
+        if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
+        if (!acctPassGood($all[$id], passwordFrom($in))) acctWrong($tries, $tk, 'wrong');
+        if (($in['sure'] ?? null) !== 'close') out(400, ['error' => 'sure']);
+        acctBookGone($id);
+        unset($all[$id]);
+        writeData('accts', $all);
+        writeData('acct-signins', acctSignins());   // a sign-in to an account that is gone no longer counts, and is not kept
+        writeData('acct-waiting', array_values(array_filter(acctWaiting(), function ($w) use ($id, $tk) {
+            return !(($w['kind'] === 'mail' && $w['key'] === $id) || ($w['kind'] !== 'mail' && $w['key'] === $tk));
+        })));
+        acctTriesClear($tries, $tk);
+        sendCookie('', time() - 3600, ACCT_COOKIE);
+        acctLetter('closed', $mail);
+        out(200, ['ok' => true, 'closed' => true, 'acct' => acctState('')]);
 }
 out(404, ['error' => 'unknown']);

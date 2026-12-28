@@ -89,8 +89,8 @@ add() { # $1 the steps (one line), $2 cookie jar
 
 R="$(openssl rand -hex 4)"
 PAT="pat-$R@qa-test.example"; SAM="Sam.$R+art@Qa-Test.Example"; SAMK="Sam.$R+art@qa-test.example"; LEE="lee-$R@qa-test.example"; NEW="pat-new-$R@qa-test.example"
-PW1="t-$(openssl rand -hex 9)"; PW2="t-$(openssl rand -hex 9)"; PW3="t-$(openssl rand -hex 9)"; PWS="t-$(openssl rand -hex 9)"; BAD="nope-$(openssl rand -hex 5)"
-J1="$W/jar-pat.txt"; J2="$W/jar-pat-second.txt"; JS="$W/jar-sam.txt"; JV="$W/jar-visitor.txt"; JR="$W/jar-robot.txt"; JL="$W/jar-lee.txt"
+PW1="t-$(openssl rand -hex 9)"; PW2="t-$(openssl rand -hex 9)"; PW3="t-$(openssl rand -hex 9)"; PWS="t-$(openssl rand -hex 9)"; BAD="nope-$(openssl rand -hex 5)"; PWX="t-$(openssl rand -hex 9)"
+J1="$W/jar-pat.txt"; J2="$W/jar-pat-second.txt"; JS="$W/jar-sam.txt"; JV="$W/jar-visitor.txt"; JR="$W/jar-robot.txt"; JL="$W/jar-lee.txt"; JX="$W/jar-stranger.txt"
 
 echo "== the three copies"
 get ping "$JV";                                         want "The main site's program says the state front" 200 '"front":true'
@@ -176,22 +176,36 @@ check "One letter was written for that address, into the folder, not sent" '[ "$
 C1="$(code_of "$PAT")"
 check "The letter holds a code of six numbers" 'echo "$C1" | grep -qE "^[0-9]{6}$"'
 check "The letter comes from the info address at the site, made from the site's address" 'grep -qx "From: QriousArt <info@127.0.0.1>" "$(letter "$PAT")" && grep -qx "Reply-To: info@127.0.0.1" "$(letter "$PAT")"'
-check "The letter is plain words (no page, no picture, nothing that follows the reader)" 'grep -qx "Content-Type: text/plain; charset=utf-8" "$(letter "$PAT")" && ! grep -qiE "<[a-z]|img|href|utm_|track" "$(letter "$PAT")"'
+check "The letter is plain words (no page, no picture, nothing that follows the reader)" 'grep -qx "Content-Type: text/plain; charset=utf-8" "$(letter "$PAT")" && ! sed "1,/^\$/d" "$(letter "$PAT")" | grep -qiE "<[a-z]|img|href|utm_|track"'
 check "The waiting sign-up keeps the password and the code scrambled, never as typed" '! grep -rqF -- "$PW1" "$MP" && ! grep -qF -- "$C1" "$MP/acct-waiting.php" && grep -q "\"hash\":\"\\$" "$MP/acct-waiting.php"'
-ask acct-code "{\"email\":\"$PAT\",\"code\":\"$(wrongcode "$C1")\"}" "$J1"; want "A wrong code is refused" 401 '"error":"code","left":4'
+ask acct-code "{\"email\":\"$PAT\",\"code\":\"$(wrongcode "$C1")\",\"password\":\"$PW1\"}" "$J1"; want "A wrong code is refused" 401 '"error":"code","left":4'
 check "A wrong code gives no cookie" '! grep -q qa_ "$J1" 2>/dev/null'
-ask acct-code "{\"email\":\"$LEE\",\"code\":\"$C1\"}" "$J1"; want "The right code for another address is refused the same way" 401 '"error":"code","left":4'
-ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\"}" "$J1"; want "The right code makes the account, and signs in" 200 '"signedIn":true'
+ask acct-code "{\"email\":\"$LEE\",\"code\":\"$C1\",\"password\":\"$PW1\"}" "$J1"; want "The right code for another address is refused the same way" 401 '"error":"code","left":4'
+ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\"}" "$J1"; want "The right code without the sign-up's password is refused like a wrong code" 401 '"error":"code","left":3'
+ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\",\"password\":\"$BAD\"}" "$J1"; want "And with another password" 401 '"error":"code","left":2'
+check "Neither gave a cookie or made an account" '! grep -q qa_ "$J1" 2>/dev/null && { [ "$(held accts)" = "null" ] || [ "$(held accts)" = "[]" ]; }'
+# A STRANGER who knows Pat's address asks for a sign-up for it, with a password of their own, after Pat did.
+join "$PAT" "$PWX" "$JX"; want "A stranger's sign-up for the same address gets the same answer" 200 '{"ok":true,"sent":true,"mins":30}'
+CX="$(code_of "$PAT")"
+check "A second letter went to Pat's address, with another code" '[ "$(letters "$PAT")" = "2" ] && [ "$CX" != "$C1" ]'
+rm -f "$MP/acct-tries.php"
+ask acct-code "{\"email\":\"$PAT\",\"code\":\"$CX\",\"password\":\"$PW1\"}" "$J1"; want "The newest code, typed by Pat with Pat's password, makes nothing: it belongs to the stranger's sign-up" 401 '"error":"code"'
+ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\",\"password\":\"$PWX\"}" "$JX"; want "Pat's code is no use with the stranger's password" 401 '"error":"code"'
+rm -f "$MP/acct-tries.php"
+ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\",\"password\":\"$PW1\"}" "$J1"; want "The right code makes the account, and signs in" 200 '"signedIn":true'
 check "The answer says the sketchbook's made-up name, and the address back to its owner" 'echo "$RES" | grep -qF "\"name\":\"Blue Fox\"" && echo "$RES" | grep -qF "\"email\":\"$PAT\""'
 check "A sign-in sets the one cookie, kept to api/, out of reach of scripts" 'grep -q qa_acct "$J1" && grep qa_acct "$J1" | grep -q "#HttpOnly_" && grep qa_acct "$J1" | grep -q "/api/"'
 check "And no other cookie" '[ "$(grep -c "qa_" "$J1")" = "1" ]'
-ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\"}" "$JV"; want "A code works once" 401 '"error":"code"'
+ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\",\"password\":\"$PW1\"}" "$JV"; want "A code works once" 401 '"error":"code"'
+ask acct-in "{\"email\":\"$PAT\",\"password\":\"$PWX\"}" "$JX"; want "The stranger's password does not open Pat's account" 401 '"error":"wrong"'
+ask acct-code "{\"email\":\"$PAT\",\"code\":\"$CX\",\"password\":\"$PWX\"}" "$JX"; want "The stranger, who cannot read Pat's letters, could only ever be told: that address has an account" 409 '"error":"have"'
+check "The stranger has no cookie" '! grep -q qa_ "$JX" 2>/dev/null'
 rest
 get acct "$J1";                                         want "The device is signed in" 200 '"signedIn":true'
 check "The waiting sign-up is gone once the account is made" '! grep -qF -- "$PAT" "$MP/acct-waiting.php" 2>/dev/null'
 KEYS="$(held accts | php -r '$j=json_decode(stream_get_contents(STDIN),true); $a=array_values($j)[0]; $k=array_keys($a); sort($k); echo implode(",",$k);')"
 check "KEPT, AND NO MORE: the address, the password scrambled, the name, three days, the date of the small print, the tick (got: $KEYS)" '[ "$KEYS" = "hash,last,made,mail,name,print,tell,ticks" ]'
-check "The password is kept scrambled" 'held accts | grep -q "\"hash\":\"\\$2y\\$" && ! grep -rqF -- "$PW1" "$MP"'
+check "The password is kept scrambled" 'held accts | grep -qF "\"hash\":\"\$2y\$" && ! grep -rqF -- "$PW1" "$MP"'
 check "The days are days, not times of day" 'held accts | grep -qE "\"made\":\"[0-9]{4}-[0-9]{2}-[0-9]{2}\"" && held accts | grep -qE "\"ticks\":\"[0-9]{4}-[0-9]{2}-[0-9]{2}\"" && held accts | grep -qE "\"last\":\"[0-9]{4}-[0-9]{2}-[0-9]{2}\""'
 check "The sign-in is kept scrambled, with the address it was made at" 'held acct-signins | grep -q "\"at\":\"http://127.0.0.1:8785\"" && ! grep -qF -- "$(grep qa_acct "$J1" | awk "{print \$NF}")" "$MP/acct-signins.php"'
 check "The internet address a sign-up came from is kept only as a scrambled fingerprint" '! grep -rqF "127.0.0.1" "$MP/acct-sent.php" "$MP/accts.php" "$MP/acct-waiting.php" "$MP/acct-tries.php" 2>/dev/null'
@@ -201,9 +215,9 @@ t0=$(date +%s%N); join "$PAT" "$PW2" "$JV" '"name":"Red Hen"'; t1=$(date +%s%N);
 want "A sign-up for an address that has an account gets the very same answer" 200 '{"ok":true,"sent":true,"mins":30}'
 check "Word for word the same" '[ "$RES" = "$JOIN_NEW" ]'
 check "And about as slow (new: ${MS_NEW} ms, has an account: ${MS_HAVE} ms; both rest a second)" '[ "$MS_NEW" -ge 1000 ] && [ "$MS_HAVE" -ge 1000 ] && [ $(( MS_NEW > MS_HAVE ? MS_NEW - MS_HAVE : MS_HAVE - MS_NEW )) -lt 700 ]'
-check "A letter with a code goes either way" '[ "$(letters "$PAT")" = "2" ]'
+check "A letter with a code goes either way" '[ "$(letters "$PAT")" = "3" ]'
 C2="$(code_of "$PAT")"
-ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C2\"}" "$JV"; want "Only someone who holds the code is told the address has an account already" 409 '"error":"have"'
+ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C2\",\"password\":\"$PW2\"}" "$JV"; want "Only someone who holds the code is told the address has an account already" 409 '"error":"have"'
 check "No second account was made, and no cookie given" '[ "$(held accts | php -r "echo count(json_decode(stream_get_contents(STDIN),true));")" = "1" ] && ! grep -q qa_ "$JV" 2>/dev/null'
 ask acct-in "{\"email\":\"$PAT\",\"password\":\"$PW2\"}" "$JV"; want "The password it tried to set does not open the account" 401 '"error":"wrong","left":4'
 WRONG_HAVE="$RES"
@@ -220,7 +234,7 @@ check "And about as slow (none: ${MS_NONE} ms, has one: ${MS_SOME} ms)" '[ "$MS_
 rest
 
 echo "== getting back in"
-check "A letter of its own kind went to the address that has an account" '[ "$(letters "$PAT")" = "3" ] && [ "$(subject "$PAT")" != "" ]'
+check "A letter of its own kind went to the address that has an account" '[ "$(letters "$PAT")" = "4" ] && [ "$(subject "$PAT")" != "" ]'
 SUB_BACK="$(subject "$PAT")"; C3="$(code_of "$PAT")"
 ask acct-in "{\"email\":\"$PAT\",\"password\":\"$PW1\"}" "$J2"; want "A second device signs in with the password" 200 '"signedIn":true'
 ask acct-new "{\"email\":\"$PAT\",\"code\":\"$C3\",\"password\":\"short\"}" "$JV"; want "A new password under eight letters is refused, and the code is not used up" 400 '"error":"length"'
@@ -235,7 +249,7 @@ ask acct-in "{\"email\":\"$PAT\",\"password\":\"$PW1\"}" "$J1"; want "The old pa
 ask acct-in "{\"email\":\"$PAT\",\"password\":\"$PW2\"}" "$J1"; want "The new one does" 200 '"signedIn":true'
 ask acct-new "{\"email\":\"$PAT\",\"code\":\"$C3\",\"password\":\"$PW3\"}" "$J2"; want "That code works once" 401 '"error":"code"'
 rest
-check "A letter says the password was changed" '[ "$(letters "$PAT")" = "4" ] && subject "$PAT" | grep -qi "password"'
+check "A letter says the password was changed" '[ "$(letters "$PAT")" = "5" ] && subject "$PAT" | grep -qi "password"'
 SUB_PASS="$(subject "$PAT")"
 check "The new password is kept scrambled, the old one gone" '! grep -rqF -- "$PW2" "$MP" && ! grep -rqF -- "$PW1" "$MP"'
 ask acct-out '{}' "$JV";                               want "Signing out on one device" 200 '"signedIn":false'
@@ -253,9 +267,9 @@ ask acct-new "{\"email\":\"$PAT\",\"code\":\"$C4\",\"password\":\"$PW3\"}" "$JV"
 get acct "$J1";                                         want "A device already signed in stays signed in" 200 '"signedIn":true'
 join "$SAM" "$PWS" "$JS";                              want "Another address is not held up" 200 '"sent":true'
 rest
-ask acct-code "{\"email\":\"$SAMK\",\"code\":\"$(code_of "$SAMK")\"}" "$JS"; want "A second made-up person makes an account (capitals after the @ do not matter)" 200 '"signedIn":true'
+ask acct-code "{\"email\":\"$SAMK\",\"code\":\"$(code_of "$SAMK")\",\"password\":\"$PWS\"}" "$JS"; want "A second made-up person makes an account (capitals after the @ do not matter)" 200 '"signedIn":true'
 check "With no name sent, the server suggests a made-up one of two plain words" 'echo "$RES" | grep -qE "\"name\":\"[A-Z][a-z]+ [A-Z][a-z]+\""'
-for i in 1 2 3 4 5; do ask acct-code "{\"email\":\"$LEE\",\"code\":\"123456\"}" "$JL"; done
+for i in 1 2 3 4 5; do ask acct-code "{\"email\":\"$LEE\",\"code\":\"123456\",\"password\":\"$PW1\"}" "$JL"; done
 want "Five wrong codes rest an address too" 429 '"error":"paused"'
 rest
 
@@ -266,7 +280,7 @@ ask acct-pass "{\"password\":\"$PW2\",\"next\":\"short\"}" "$J1"; want "A new pa
 ask acct-pass "{\"password\":\"$PW2\",\"next\":\"$PW3\"}" "$J1"; want "With the present password, it is changed" 200 '"signedIn":true'
 get acct "$J1";                                         want "This device stays signed in" 200 '"signedIn":true'
 get acct "$J2";                                         want "Every other device is signed out" 200 '"signedIn":false'
-check "A letter says so, the same words as before" '[ "$(letters "$PAT")" = "6" ] && [ "$(subject "$PAT")" = "$SUB_PASS" ]'
+check "A letter says so, the same words as before" '[ "$(letters "$PAT")" = "7" ] && [ "$(subject "$PAT")" = "$SUB_PASS" ]'
 rest
 
 echo "== the sketchbook's name, and the tick"
@@ -280,7 +294,7 @@ check "Its day is kept with it" 'held accts | grep -qE "\"told\":\"[0-9]{4}-[0-9
 ask acct-tell '{"tell":false}' "$J1";                  want "And unticked" 200 '"tell":false'
 check "Unticked, its day is gone too" '! held accts | grep -q "\"told\""'
 join "$LEE" "$PW1" "$JL" '"tell":true';                want "A sign-up may come with the box ticked" 200 '"sent":true'
-ask acct-code "{\"email\":\"$LEE\",\"code\":\"$(code_of "$LEE")\"}" "$JL"; want "Then the account starts with it ticked" 200 '"tell":true'
+ask acct-code "{\"email\":\"$LEE\",\"code\":\"$(code_of "$LEE")\",\"password\":\"$PW1\"}" "$JL"; want "Then the account starts with it ticked" 200 '"tell":true'
 rest
 
 echo "== three drawings kept, three more in the bin, in the account's own sketchbook and no other"
@@ -333,14 +347,14 @@ ask acct-mail "{\"password\":\"$PW3\",\"email\":\"new address\"}" "$J1"; want "A
 ask acct-mail "{\"password\":\"$PW3\",\"email\":\"$PAT\"}" "$J1"; want "The address it already has is refused" 400 '"error":"same"'
 rest
 ask acct-mail "{\"password\":\"$PW3\",\"email\":\"$NEW\"}" "$J1"; want "A code goes to the new address" 200 '"sent":true'
-check "The letter went to the new address, not the old" '[ "$(letters "$NEW")" = "1" ] && [ "$(letters "$PAT")" = "6" ]'
+check "The letter went to the new address, not the old" '[ "$(letters "$NEW")" = "1" ] && [ "$(letters "$PAT")" = "7" ]'
 get acct "$J1";                                         want "Until the code is typed, the address is the old one" 200 "\"email\":\"$PAT\""
 CN="$(code_of "$NEW")"
 ask acct-mail-code "{\"code\":\"$(wrongcode "$CN")\"}" "$J1"; want "A wrong code changes nothing" 401 '"error":"code"'
 ask acct-mail-code "{\"code\":\"$CN\"}" "$JS";         want "The code is no use to another account" 401 '"error":"code"'
 rest
 ask acct-mail-code "{\"code\":\"$CN\"}" "$J1";         want "The right code changes the address" 200 "\"email\":\"$NEW\""
-check "A note went to the OLD address" '[ "$(letters "$PAT")" = "7" ] && subject "$PAT" | grep -qi "address"'
+check "A note went to the OLD address" '[ "$(letters "$PAT")" = "8" ] && subject "$PAT" | grep -qi "address"'
 check "The note does not say the new address" '! grep -qF -- "$NEW" "$(letter "$PAT")"'
 ask acct-in "{\"email\":\"$PAT\",\"password\":\"$PW3\"}" "$JV"; want "The old address no longer signs in" 401 '"error":"wrong"'
 ask acct-in "{\"email\":\"$NEW\",\"password\":\"$PW3\"}" "$JV"; want "The new one does" 200 '"signedIn":true'
@@ -371,9 +385,9 @@ rest
 join "cal-$R@qa-test.example" "$PW1" "$JR";            want "A sign-up to try the code's half hour" 200 '"sent":true'
 CC="$(code_of "cal-$R@qa-test.example")"
 php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); foreach($v as &$w){$w["made"]-=1801;} file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$MP/acct-waiting.php"
-ask acct-code "{\"email\":\"cal-$R@qa-test.example\",\"code\":\"$CC\"}" "$JR"; want "After 30 minutes the right code is no use" 401 '"error":"code"'
+ask acct-code "{\"email\":\"cal-$R@qa-test.example\",\"code\":\"$CC\",\"password\":\"$PW1\"}" "$JR"; want "After 30 minutes the right code is no use" 401 '"error":"code"'
 check "And the waiting sign-up is dropped" '! grep -qF "cal-$R" "$MP/acct-waiting.php"'
-rest
+rm -f "$MP/acct-tries.php"   # (the codes sent stay noted: the next lines read them)
 FP="$(held acct-sent | php -r '$j=json_decode(stream_get_contents(STDIN),true); foreach($j as $e) if(isset($e["ip"])) {echo $e["ip"]; break;}')"
 check "A sign-up notes a scrambled fingerprint of where it came from" 'echo "$FP" | grep -qE "^[0-9a-f]{16}$"'
 php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); for($i=0;$i<20;$i++) $v[]=["t"=>time()-7200,"k"=>substr(hash("sha256","y".$i),0,16),"ip"=>$argv[2]]; file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$MP/acct-sent.php" "$FP"
@@ -393,7 +407,7 @@ php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_
 join "fay-$R@qa-test.example" "$PW1" "$JR";            want "With one place free, a sign-up is taken" 200 '"sent":true'
 CF="$(code_of "fay-$R@qa-test.example")"
 php -r '$f=$argv[1]; $raw=file_get_contents($f); $at=strpos($raw,"\n"); $v=json_decode(substr($raw,$at+1),true); $v["a".substr(hash("sha256","late"),0,16)]=["mail"=>"late@qa-fill.example","hash"=>"x","name"=>"Fill","made"=>"2026-12-28","ticks"=>"2026-12-28","print"=>"x","last"=>"2026-12-28","tell"=>false]; file_put_contents($f, substr($raw,0,$at+1).json_encode($v));' "$MP/accts.php"
-ask acct-code "{\"email\":\"fay-$R@qa-test.example\",\"code\":\"$CF\"}" "$JR"; want "If the last place went meanwhile, the code makes no 301st account" 403 '"error":"full"'
+ask acct-code "{\"email\":\"fay-$R@qa-test.example\",\"code\":\"$CF\",\"password\":\"$PW1\"}" "$JR"; want "If the last place went meanwhile, the code makes no 301st account" 403 '"error":"full"'
 cp "$W/accts-keep.php" "$MP/accts.php"
 rest
 
@@ -410,7 +424,7 @@ ask acct-in "{\"email\":\"$NEW\",\"password\":\"$PW3\"}" "$J1"; want "It no long
 get locker-list "$JS";                                  want "Another account is untouched" 200 '"title":"Sams"'
 rest
 join "$NEW" "$PW1" "$J1";                              want "The address is free to make a new account" 200 '"sent":true'
-ask acct-code "{\"email\":\"$NEW\",\"code\":\"$(code_of "$NEW")\"}" "$J1"; want "Which starts empty" 200 '"signedIn":true'
+ask acct-code "{\"email\":\"$NEW\",\"code\":\"$(code_of "$NEW")\",\"password\":\"$PW1\"}" "$J1"; want "Which starts empty" 200 '"signedIn":true'
 get locker-list "$J1";                                  want "With none of the old drawings" 200 '"items":[]'
 rest
 
@@ -428,7 +442,7 @@ check "No letter has the long dash the house rules forbid" '! grep -rq "$EMD" "$
 echo "== what the main site's private folder holds, and the old one"
 NAMES="$(ls -A "$MP" | grep -vE '^(accts|acct-signins|acct-waiting|acct-tries|acct-sent|acct-salt)\.php$|^lock$|^acct-book-a[0-9a-f]{16}(\.lock)?$|^acct-post$' | tr '\n' ' ')"
 check "Every name in it is one the server made (anything else: ${NAMES:-none})" '[ -z "$NAMES" ]'
-INNER="$(find "$MP"/acct-book-* -type f 2>/dev/null | sed 's#.*/##' | grep -vE '^(index|[A-Za-z][A-Za-z0-9_-]{0,63}(\.steps|\.pic)?)\.php$' | tr '\n' ' ')"
+INNER="$(find "$MP"/acct-book-*/ -type f 2>/dev/null | sed 's#.*/##' | grep -vE '^(index|[A-Za-z][A-Za-z0-9_-]{0,63}(\.steps|\.pic)?)\.php$' | tr '\n' ' ')"
 check "And inside each sketchbook (anything else: ${INNER:-none})" '[ -z "$INNER" ]'
 check "Every private file starts with the line that shows nothing" '[ "$(find "$MP" -name "*.php" -type f | while read -r f; do head -c 5 "$f" | grep -q "<?php" || echo bad; done | wc -l | tr -d " ")" = "0" ]'
 out="$(curl -sS -o /dev/null -w '%{http_code}' "http://127.0.0.1:$PF/api/main-private/accts.php")"

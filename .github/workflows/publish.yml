@@ -72,7 +72,8 @@ jobs:
       # A move is on: the first address's space gets a COPY that says "paused" or "moved". Only the copy is changed,
       # never public/. Both are looked at before anything is uploaded.
       # "front" (the main site, docs/ideas/mainsite.md): the copy's pages say "front", the main site's own files (main/)
-      # are laid over it, its front page is the front door, and the SERVER'S PROGRAM in it still says "moved".
+      # are laid over it, its front page is the front door, and the SERVER'S PROGRAM in it still says "moved"
+      # (or "front", ONLY while the switch accounts is on: the run accounts, docs/ideas/mainsite.md, THE CONTRACT).
       - name: Make the old address's copy (paused, moved, or the main site)
         if: steps.plan.outputs.old != ''
         env:
@@ -84,7 +85,9 @@ jobs:
           node tools/address.js --stamp old-site --as "$OLD" --mode "$OLD_MODE" --to "$SITE"
           PHP_MODE="$OLD_MODE"
           if [ "$OLD_MODE" = "front" ]; then
+            # The server's program there says "moved", or "front" ONLY while the switch accounts is on (the run accounts).
             PHP_MODE="moved"
+            if grep -q '^    accounts: true,' public/js/core.js; then PHP_MODE="front"; fi
             bash tools/stamp.sh "${GITHUB_SHA}" old-site
             grep -q 'src="js/front.js' old-site/index.html && grep -q "<meta property=\"og:url\" content=\"${OLD}/\"" old-site/index.html || { echo "::error::The main site's front door is not the front page of its copy, or does not say its address."; exit 1; }
             ! grep -q 'src="js/front.js' public/index.html && [ ! -e public/js/front.js ] || { echo "::error::The main site's front door is in the site's own files."; exit 1; }

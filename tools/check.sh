@@ -890,9 +890,10 @@ node tools/address.js --plan >/dev/null 2>&1 \
   || say "The upload for the move changed (.github/workflows/publish.yml, .github/scripts/which-space.sh, tools/site.json): every upload step must wait for main ($gate uploads/unguarded), each must go to the login its space was asked for ($dest uploads/wrong), the old address must only ever get the stamped copy, and nothing may be sent before the spaces are asked. Ask Clive first."
 # (d) A SIGN-IN AT ONE ADDRESS NEVER WORKS AT THE OTHER. The cookie names no shared address; each sign-in's note says
 # the address it was made at, and counts only there; a note from before that was made at the first address.
+# (Three of each since the run accounts: AJ's sign-in, the sketchbook login, and an account's sign-in at the main site.)
 sc="$(sed -n '/^function sendCookie/,/^}/p' public/api/aj.php)"
 [ "$(grep -c 'setcookie(' public/api/aj.php)" = "1" ] && ! echo "$sc" | grep -qi 'domain' && echo "$sc" | grep -q "'path' => '/api/'" \
-  && [ "$(grep -c "madeHere(\$s)" public/api/aj.php)" = "2" ] && [ "$(grep -c "'at' => SITE" public/api/aj.php)" = "2" ] \
+  && [ "$(grep -c "madeHere(\$s)" public/api/aj.php)" = "3" ] && [ "$(grep -c "'at' => SITE" public/api/aj.php)" = "3" ] \
   && grep -q "^function madeHere(array \$s): bool { return (\$s\['at'\] ?? FIRST_SITE) === SITE; }$" public/api/aj.php \
   && grep -q "^const FIRST_SITE = 'https://" public/api/aj.php \
   && ok "A sign-in at one address never works at the other: the cookie goes back only to the address that set it, and each sign-in counts only at the address it was made at." \
@@ -955,7 +956,8 @@ if [ -f main/index.html ]; then
       && grep -qF 'e.hidden = !QA.isOn("smallprint");' main/js/front.js && [ "$(grep -c 'smallprint.html' main/index.html)" = "$(grep -c 'data-small hidden' main/index.html)" ] || fr_bad="$fr_bad the small print's switch no longer decides whether it is a page of the main site, or the front door points at it without the switch;"
     grep -q '^    smallprint: true,' public/js/core.js && grep -rq 'TO FILL IN' main && fr_bad="$fr_bad the small print is switched on with a blank still to fill in (TO FILL IN);"
   fi
-  grep -qF "const php = m.mode === 'front' ? 'moved' : m.mode;" tools/address.js || fr_bad="$fr_bad the server's program at the main site would no longer say moved;"
+  grep -qF "const php = m.mode === 'front' ? (m.accounts ? 'front' : 'moved') : m.mode;" tools/address.js && grep -qF "const accounts = mode === 'front' && /^    accounts: true,/m.test(fs.readFileSync(path.join(dir, 'js', 'core.js'), 'utf8'));" tools/address.js \
+    || fr_bad="$fr_bad the server's program at the main site would no longer say moved while the switch accounts is off;"
   [ "$(grep -c 'if (FRONT) return Promise.resolve' public/js/aj.js)" = "3" ] && grep -qF 'if (!hiddenP && FRONT) hiddenP = Promise.resolve(norm(null));' public/js/aj.js \
     && [ "$(grep -c 'if (FRONT || !QA.isOn' public/js/aj.js)" = "2" ] || fr_bad="$fr_bad the sign-in script is no longer silent at the main site;"
   fr_big="$(find main -type f ! -path 'main/art/*' ! -path 'main/img/*' -exec cat {} + | tr -d '\r' | wc -c | tr -d ' ')"
@@ -1050,6 +1052,60 @@ grep -qF 'e.hidden = (e.getAttribute("data-acct") === "on") !== QA.isOn("account
   && ! grep -q 'data-acct="off" hidden' main/smallprint.html && [ -n "$ac_day" ] && grep -q "^const ACCT_PRINT = '${ac_day}';" $A \
   || ac_bad="$ac_bad the small print must hold its words about accounts hidden until the switch shows them, and its date must be the one the server notes (ACCT_PRINT);"
 grep -q '^    accounts: true,' public/js/core.js && { grep -rqE 'DATE-TO-SET|DATE TO SET' main $A || ! echo "$ac_day" | grep -qE '^20[0-9]{2}-[01][0-9]-[0-3][0-9]$'; } && ac_bad="$ac_bad accounts are switched on while the small print's new date is not set (DATE-TO-SET in main/smallprint.html and public/api/aj.php);"
+# THE SERVER (leg A2). An account is found from its sign-in and never from the question; the locker's drawing
+# questions find the account's one sketchbook the same way; AJ's sign-in never counts at the main site; one cookie
+# more, set only by a sign-in; what is kept for an account is the contract's list; the limits; five letters.
+lo="$(sed -n '/^function lockerOwner/,/^}/p' $A)"; lb="$(sed -n '/^function lockerBook/,/^}/p' $A)"; si="$(sed -n '/^function signedIn/,/^}/p' $A)"
+echo "$lo" | sed -n 5p | grep -qF "    if (MOVED_MODE === 'front') return (string) (accts()[acctId()]['name'] ?? '');" \
+  && echo "$lb" | sed -n 4p | grep -qF "    if (MOVED_MODE === 'front') return acctBook(acctId());" \
+  && echo "$si" | sed -n 3p | grep -qF "    if (MOVED_MODE === 'front') return false;" \
+  && sed -n '/^function acctId/,/^}/p' $A | sed -n 3p | grep -qF "    if (MOVED_MODE !== 'front') return '';" \
+  && grep -q "^    return preg_match('/^a\[0-9a-f\]{16}\$/D', \$id) ? 'acct-book-' \. \$id : '';$" $A \
+  && [ "$(grep -c "acct-book-" $A)" = "1" ] \
+  || ac_bad="$ac_bad at the main site the sketchbook must be the signed-in account's own, found from its sign-in (lockerOwner, lockerBook, signedIn, acctId, acctBook);"
+[ "$(grep -A1 -E "^    case 'acct-(pass|mail|mail-code|name|tell|close)':" $A | grep -c "^        \$id = acctId();")" = "6" ] \
+  && [ "$(grep -A2 -E "^    case 'acct-(pass|mail|mail-code|name|tell|close)':" $A | grep -c "^        if (\$id === '') out(401, \['error' => 'signed-out'\]);")" = "6" ] \
+  && [ "$(grep -c "^    case 'acct-" $A)" = "12" ] && [ "$(grep -c "acctId()" $A)" = "10" ] \
+  || ac_bad="$ac_bad a question about an account must find the account from its sign-in, first thing (12 questions, six of them signed in);"
+[ "$(grep -c "sendCookie(\$t, \$until, ACCT_COOKIE);" $A)" = "1" ] && sed -n '/^function acctStart/,/^}/p' $A | grep -qF "sendCookie(\$t, \$until, ACCT_COOKIE);" \
+  && [ "$(grep -c "acctStart(" $A)" = "4" ] && [ "$(grep -c "ACCT_COOKIE" $A)" = "5" ] \
+  && sed -n '/^function acctSignins/,/^}/p' $A | grep -qF 'madeHere($s)' && sed -n '/^function acctStart/,/^}/p' $A | grep -qF "'at' => SITE" \
+  || ac_bad="$ac_bad the account's cookie must be set only by a sign-in (acctStart, after a right code, a right password or a new password), and count only at its own address;"
+grep -qF "\$all[\$id] = ['mail' => (string) \$w['mail'], 'hash' => (string) (\$w['hash'] ?? ''), 'name' => \$name === '' ? acctNameIdea() : \$name," $A \
+  && grep -qF "'made' => acctDay(), 'ticks' => acctDay((int) \$w['made']), 'print' => ACCT_PRINT, 'last' => acctDay(), 'tell' => \$tell]" $A \
+  && grep -qF "+ (\$tell ? ['told' => acctDay()] : []);" $A && [ "$(grep -c '^        \$all\[\$id\] = \[' $A)" = "1" ] \
+  && [ "$(grep -c "\$all\[\$id\]\['[a-z]*'\] = " $A)" = "9" ] && [ "$(grep -cE "\\\$all\[\\\$id\]\['(hash|last|mail|name|tell|told)'\] = " $A)" = "9" ] && [ "$(grep -c "REMOTE_ADDR" $A)" = "1" ] && grep -q "return gmdate('Y-m-d', " $A \
+  || ac_bad="$ac_bad what is kept for an account changed (the contract's list: the address, the password scrambled, the name, three days, the small print's date, one tick and its day; the internet address only as a scrambled fingerprint). Ask Clive first, and change the small print first;"
+grep -q '^const ACCT_SENT_ONE = 3; ' $A && grep -q '^const ACCT_SENT_ALL = 60; ' $A && grep -q '^const ACCT_FROM_ONE = 20; ' $A && grep -q '^const ACCT_ALL_TRIES = 300; ' $A \
+  && grep -q '^const ACCT_DEVICES = 5; ' $A && grep -q '^const ACCT_NAME = 30; ' $A && grep -q '^const ACCT_MAIL = 190; ' $A \
+  && grep -qF "if (MOVED_MODE === 'front' && !isset(\$index[\$id]) && acctCount(\$index, false) >= ACCT_KEEP) out(409, ['error' => 'full', 'max' => ACCT_KEEP]);" $A \
+  && grep -qF "if (\$where === 'bin' && !\$binned && acctCount(\$index, true) >= ACCT_BIN) out(409, ['error' => 'bin-full', 'max' => ACCT_BIN]);" $A \
+  && grep -qF "if (\$where !== 'bin' && \$binned && acctCount(\$index, false) >= ACCT_KEEP) out(409, ['error' => 'full', 'max' => ACCT_KEEP]);" $A \
+  && grep -qF "if (count(accts()) >= ACCT_MAX) out(403, ['error' => 'full']);" $A && grep -qF "if (count(\$all) >= ACCT_MAX) out(403, ['error' => 'full']);" $A \
+  && [ "$(grep -c "if (!acctMaySend(" $A)" = "3" ] \
+  || ac_bad="$ac_bad a limit changed (codes sent: 3 an address and 60 the site in an hour, 20 sign-ups from one place in a day; 300 wrong tries; five devices; three kept and three in the bin; 300 accounts at both halves of a sign-up);"
+[ "$(grep -c "acctPost(" $A)" = "6" ] && [ "$(sed -n '/^function acctLetter/,/^}/p' $A | grep -c "return acctPost(\$to, '")" = "5" ] \
+  && [ "$(grep -c "acctLetter('code', \$mail, \$code)" $A)" = "2" ] && [ "$(grep -c "acctLetter('back', \$mail, \$code)" $A)" = "1" ] \
+  && [ "$(grep -c "acctLetter('pass', (string) \$all\[\$id\]\['mail'\])" $A)" = "2" ] && [ "$(grep -c "acctLetter('mail', \$old)" $A)" = "1" ] && [ "$(grep -c "acctLetter('closed', \$mail)" $A)" = "1" ] \
+  && [ "$(grep -c "acctLetter(" $A)" = "8" ] \
+  || ac_bad="$ac_bad the letters: five, the same words for everyone, each sent from one place in the program (acctLetter), and nothing typed in one but the address it goes to;"
+# A sign-up's code works only with the password of its own sign-up, and one sign-up never takes another's place.
+jc="$(sed -n "/^    case 'acct-code':/,/^    case 'acct-in':/p" $A)"; jj="$(sed -n "/^    case 'acct-join':/,/^    case 'acct-code':/p" $A)"
+echo "$jc" | grep -qF "&& \$pw !== '' && length(\$pw) <= MAX_LEN && password_verify(\$pw, (string) (\$one['hash'] ?? ''))) \$at = \$i;" \
+  && echo "$jc" | grep -qF "if (!acctCodeGood(\$waiting, \$at, acctCode(\$in['code'] ?? null))) {" && ! echo "$jc" | grep -q "acctWaitAt(" \
+  && ! echo "$jj" | grep -q "acctWait(" && echo "$jj" | grep -qF "\$waiting[] = ['kind' => 'join', " \
+  || ac_bad="$ac_bad a sign-up's code must work only with the password typed with that sign-up, and a second sign-up for an address must never take the place of the first (acct-join, acct-code);"
+# The rehearsal: the copy the upload makes for the first address is told "front" ONLY with the switch accounts on,
+# and then differs from the copy of today by that switch's line and the program's one word, and by nothing else.
+ac_tmp="$(mktemp -d)"
+cp -a public "$ac_tmp/off" && cp -a public "$ac_tmp/on" && sed -i -E 's/^    accounts: (true|false),/    accounts: false,/' "$ac_tmp/off/js/core.js" && sed -i -E 's/^    accounts: (true|false),/    accounts: true,/' "$ac_tmp/on/js/core.js" \
+  && node tools/address.js --stamp "$ac_tmp/off" --as https://first.example --mode front --to https://second.example >/dev/null 2>&1 \
+  && node tools/address.js --stamp "$ac_tmp/on" --as https://first.example --mode front --to https://second.example >/dev/null 2>&1 \
+  && grep -q "^const MOVED_MODE = 'moved';" "$ac_tmp/off/api/aj.php" && grep -q "^const MOVED_MODE = 'front';" "$ac_tmp/on/api/aj.php" \
+  && [ "$(diff -rq "$ac_tmp/off" "$ac_tmp/on" | sed -E "s#$ac_tmp/(off|on)/##g" | sort | tr '\n' ';')" = "Files api/aj.php and api/aj.php differ;Files js/core.js and js/core.js differ;" ] \
+  && [ "$(diff "$ac_tmp/off/api/aj.php" "$ac_tmp/on/api/aj.php" | grep -c '^[<>]')" = "2" ] && [ "$(diff "$ac_tmp/off/js/core.js" "$ac_tmp/on/js/core.js" | grep -c '^[<>]')" = "2" ] \
+  || ac_bad="$ac_bad the copy for the first address must be told front only with the switch accounts on, and differ from today's copy by nothing else (tools/address.js);"
+rm -rf "$ac_tmp"
 [ -x tools/accounts-test.sh ] || ac_bad="$ac_bad tools/accounts-test.sh is missing;"
 [ -z "$ac_bad" ] && ok "The main site's free accounts (switches accounts and joinopen, the run accounts): 300 accounts, three drawings and three in the bin; the state front opens only the main site's own private folder and refuses everything of AJ's; where the site lives every acct question is refused; a letter is written to a folder only on PHP's own server." \
   || say "The main site's free accounts changed:$ac_bad Read docs/ideas/mainsite.md (THE CONTRACT), ask Clive first, then run bash tools/accounts-test.sh."
