@@ -1,6 +1,6 @@
-# The main site's own rules: A DRAFT FOR CLIVE TO AGREE
+# The main site's own rules: AGREED BY CLIVE, 28 Dec 2026
 
-Purpose: the rules every later leg of the main site (accounts, paying, sharing) must obey | Read when: before leg 3, 4 or 5 of the run `mainsite` | Written: 28 Dec 2026, from what Clive settled in four rounds (`DECISIONS.md`). NOT AGREED YET. On his yes they move into `CLAUDE.md` as a rule of their own, and no account, email address or payment is built before that.
+Purpose: the rules every later leg of the main site (accounts, paying, sharing) must obey | Read when: before leg 3, 4 or 5 of the run `mainsite` | Written: 28 Dec 2026, from what Clive settled in four rounds (`DECISIONS.md`). AGREED (Clive, 28 Dec 2026: "Yes, I agree them"). The rule that counts is in `CLAUDE.md`, THE MAIN SITE'S OWN RULES; this is its longer wording. Change one only on Clive's word, and change both.
 
 AJ's address keeps its own rules word for word (`CLAUDE.md`): no sign-up, no email addresses, nothing sold. These are for the first address only.
 
