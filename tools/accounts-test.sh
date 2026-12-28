@@ -194,7 +194,7 @@ ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\",\"password\":\"$PWX\"}" "$JX
 rm -f "$MP/acct-tries.php"
 ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\",\"password\":\"$PW1\"}" "$J1"; want "The right code makes the account, and signs in" 200 '"signedIn":true'
 check "The answer says the sketchbook's made-up name, and the address back to its owner" 'echo "$RES" | grep -qF "\"name\":\"Blue Fox\"" && echo "$RES" | grep -qF "\"email\":\"$PAT\""'
-check "A sign-in sets the one cookie, kept to api/, out of reach of scripts" 'grep -q qa_acct "$J1" && grep qa_acct "$J1" | grep -q "#HttpOnly_" && grep qa_acct "$J1" | grep -q "/api/"'
+check "A sign-in sets the one cookie, kept to api/, out of reach of scripts" 'grep -q qa_acct "$J1" && grep qa_acct "$J1" | grep -q "#HttpOnly_" && grep qa_acct "$J1" | grep -qE "[[:space:]]/api/?[[:space:]]"'   # (the path column, whole: a newer curl writes it without the last stroke)
 check "And no other cookie" '[ "$(grep -c "qa_" "$J1")" = "1" ]'
 ask acct-code "{\"email\":\"$PAT\",\"code\":\"$C1\",\"password\":\"$PW1\"}" "$JV"; want "A code works once" 401 '"error":"code"'
 ask acct-in "{\"email\":\"$PAT\",\"password\":\"$PWX\"}" "$JX"; want "The stranger's password does not open Pat's account" 401 '"error":"wrong"'

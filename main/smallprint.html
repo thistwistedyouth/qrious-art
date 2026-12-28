@@ -30,6 +30,7 @@
 <p class="kicker">Who we are, your privacy, and the terms</p>
 <h1>The small print</h1>
 <p class="soft">Last changed: <span data-acct="off">28 December 2026</span><time data-acct="on" hidden datetime="2026-12-28">28 December 2026</time></p>
+<!-- PAY-DAY-TO-SET: on the day the switch paying goes on, set the date in the line above (both places in its time) and ACCT_PRINT in the program for the server to that day, then take this line out. -->
 <p>We have tried to write this the way we would like to be told it: in plain words, and without promising more than we can keep. Where the law needs a plain fact, we give one. Everything else is what we aim for.</p>
 <nav aria-label="On this page">
   <a href="#short">The short version</a>
@@ -43,7 +44,8 @@
 <ul class="ticks">
   <li>You can draw here without telling us who you are.</li>
   <li data-acct="off">Your drawings stay on your own device. We cannot see them.</li>
-  <li data-acct="on" hidden>Your drawings stay on your own device. If a grown-up makes an account and signs in, three of them are also kept for that account on our computer, so they are there on another device too. Nobody else is shown them.</li>
+  <li data-pay="on" hidden>Your drawings stay on your own device. If a grown-up makes an account and signs in, your drawings there are also kept for that account on our computer (three of them, or up to 500 with a membership), so they are there on another device too. Nobody else is shown them, but for the grown-up who holds the account. If your sketchbook has a password, keep it to yourself.</li>
+  <li data-acct="on" hidden data-pay="off">Your drawings stay on your own device. If a grown-up makes an account and signs in, three of them are also kept for that account on our computer, so they are there on another device too. Nobody else is shown them.</li>
   <li>There are no adverts, and nothing follows you around the internet.</li>
   <li>Nobody can write to you here, and you cannot write to anybody.</li>
   <li>If anything here worries you, tell a grown-up you trust. They can write to us.</li>
@@ -78,22 +80,27 @@
 <div data-acct="on" hidden>
 <h3>If you make an account</h3>
 <p>An account is free, and it is held by an adult: you tick a box to say you are 18 or over. A child draws in the account's sketchbook, under a made-up name. We do not ask for a child's real name, age, school or photo. Please do not type them in.</p>
+<p data-pay="on" hidden>A family membership has four sketchbooks, each with a made-up name and a password of its own, so that one child cannot spoil another's drawings. A child may choose the password for their own sketchbook. It is the one thing a child chooses that we keep, and we keep it scrambled. It opens that sketchbook only on a device the adult has set up for the family. The adult can see every sketchbook and set a new password for it.</p>
 <p>This is everything we keep about an account, and why:</p>
 <ul>
   <li><strong>Your email address.</strong> To sign you in, to get you back in if you forget your password, and to tell you about a change to your account. It is not shown to anyone, not passed on, and not used for adverts.</li>
   <li><strong>Your password, scrambled,</strong> so that we cannot read it.</li>
   <li><strong>The sketchbook's made-up name.</strong> Only you see it.</li>
-  <li><strong>The drawings saved to the account:</strong> three at a time, and up to three more in its recycle bin. They are private: nobody else is shown them. Whoever looks after our server is able to open the files, and does so only where it is needed to keep the site working.</li>
+  <li><strong>The drawings saved to the account:</strong> three at a time, and up to three more in its recycle bin<span data-pay="on" hidden> (for a member, up to 500 in each sketchbook, and up to 50 more in its bin)</span>. They are private: nobody else is shown them. Whoever looks after our server is able to open the files, and does so only where it is needed to keep the site working.</li>
   <li><strong>Three dates:</strong> the day the account was made; the day you ticked the two boxes, with the date this page carried then; and the day you last signed in.</li>
   <li><strong>Your sign-ins:</strong> a scrambled note for each device that is signed in, so that it stays signed in for up to 30 days.</li>
   <li><strong>Whether you ticked "Tell me when memberships open",</strong> and the day you did. If you ticked it, we will write to you once, when they open. You can untick it on your account page at any time.</li>
+  <li data-pay="on" hidden><strong>If you are a member:</strong> which kind of membership it is, the day it is paid until, and whether it renews; two reference codes the payment company (Stripe) gives us, one for you and one for your membership, so that its messages reach the right account and "Manage my membership" opens its page for you; and, for the first 100 members, the founding mark and its number.</li>
+  <li data-pay="on" hidden><strong>In a family:</strong> each sketchbook's made-up name and its password, scrambled; and a scrambled note for each device you set up for the family, for up to a year.</li>
+  <li data-pay="on" hidden><strong>The days we sent you a letter</strong> about a renewal, or about an account nobody uses, so that none is sent twice; and, if an unused account is set aside, that day.</li>
   <li><strong>For a short time, to keep robots and guessers out:</strong> a sign-up that is waiting for its code (your address, your password scrambled, the made-up name and the code scrambled), for 30 minutes; a code we sent you to get back in or to change your address, scrambled, for 30 minutes; the times of wrong passwords and wrong codes, each with a scrambled note of the address it was tried for, for 15 minutes; the times codes were sent, with the same kind of note, for an hour; and a scrambled fingerprint of the internet address a sign-up came from, for a day.</li>
 </ul>
-<p><strong>One cookie.</strong> When you sign in, your browser is given one cookie, so that the device stays signed in. It is used for nothing else, and signing out removes it.</p>
-<p><strong>The letters we send.</strong> A code when you make an account, get back in or change your address, and a short note when your password or your address is changed or your account is closed. They come from our own server, from our info address. They hold words only: no pictures, and nothing that tells us whether you opened them.</p>
+<p><strong>One cookie.</strong> When you sign in, your browser is given one cookie, so that the device stays signed in. It is used for nothing else, and signing out removes it.<span data-pay="on" hidden> On a device you set up for your family, the same cookie also tells us it is your family's device, for up to a year: there it stays until you take the device out of the family, on your account page.</span></p>
+<p><strong>The letters we send.</strong> A code when you make an account, get back in or change your address, and a short note when your password or your address is changed or your account is closed. They come from our own server, from our info address. They hold words only: no pictures, and nothing that tells us whether you opened them.<span data-pay="on" hidden> A member is also sent a reminder about 30 days and about 7 days before a membership renews. If you ticked the box, one letter says memberships are open. An account nobody uses is sent the letters the terms describe. A receipt for a payment comes from Stripe, to the address you type on its page.</span></p>
+<p data-pay="on" hidden><strong>Paying.</strong> A card is typed on the payment company's own page (Stripe), never on ours. We do not see or keep card numbers. We do not hand your email address to Stripe: you type one on its page yourself, for its receipt. What you give Stripe is kept by Stripe, under its own privacy notice. Stripe's messages to us say that a payment was made, given back or stopped, and from them we keep only what is listed above.</p>
 <p><strong>How long.</strong> We keep an account for as long as it is open. You can close it yourself on your account page at any time, and everything in it, the drawings too, is then removed from the site straight away. Our hosting company makes routine backups of the server, so a copy may stay in a backup for a limited time before it is written over.</p>
 <p><strong>Our reason in law</strong> for keeping these is that we need them to give you the account you asked for (the law calls this "contract"), and to keep it safe. For the tick about memberships it is your consent, which you can take back at any time.</p>
-<div class="plan">
+<div class="plan" data-pay="off">
 <h3>When memberships open</h3>
 <p><strong>This part is our plan. It is not true yet, and it may change before memberships open. If it changes, this page and the date at its top change first.</strong></p>
 <ul>
@@ -124,7 +131,7 @@
   <li data-acct="on" hidden><strong>A free account</strong> is for an adult, 18 or over. It has one sketchbook, under a made-up name, where a child can draw. It keeps three drawings at a time, and up to three more in its recycle bin, and they follow the account to any device it signs in on.</li>
   <li data-acct="on" hidden><strong>Your password.</strong> Please choose one you use nowhere else, and keep it to yourself. If you think someone else has used your account, change the password and write to us.</li>
   <li data-acct="on" hidden><strong>There is a limited number of free accounts</strong> while we open. If they are all taken, the page says so, and you can still draw without one.</li>
-  <li data-acct="on" hidden><strong>Leaving.</strong> You can close your account whenever you like, on your account page. Everything in it is removed straight away, so save your drawings as files first.</li>
+  <li data-acct="on" hidden><strong>Leaving.</strong> You can close your account whenever you like, on your account page. Everything in it is removed straight away, so save your drawings as files first.<span data-pay="on" hidden> Closing the account of a member also stops the membership, and the family's sketchbooks go with it. If you only want to stop renewing, use "Manage my membership".</span></li>
   <li data-acct="off"><strong>Your drawings are yours.</strong> We have no copy of them and claim nothing in them.</li>
   <li data-acct="on" hidden><strong>Your drawings are yours.</strong> Without an account we have no copy of them. For a drawing saved to an account, you give us only the permission we need to keep it for you and show it back to you. We do not use your drawings in adverts, sell them, or use them to train AI.</li>
   <li><strong>Please keep your own copies.</strong> <span data-acct="off">Because a drawing lives only on your device, it is gone if the device is lost or the browser's data is cleared.</span><span data-acct="on" hidden>A drawing that lives only on your device is gone if the device is lost or the browser's data is cleared. We take care of the drawings saved to an account, but we cannot promise never to lose one.</span> "Save file", on "All my drawings", keeps a drawing as a file that replays anywhere.</li>
@@ -134,22 +141,27 @@
   <li><strong>Changes.</strong> When something changes, this page changes, with a new date at its top.</li>
 </ul>
 
-<div class="plan">
-<h3>From the day memberships open</h3>
-<p><strong>This part is our plan. It is not in force yet, and it may change before memberships open. If it changes, this page and the date at its top change first.</strong></p>
+<div class="plan" data-pay="plan">
+<h3 data-pay="off">From the day memberships open</h3>
+<h3 data-pay="on" hidden>Memberships</h3>
+<p data-pay="off"><strong>This part is our plan. It is not in force yet, and it may change before memberships open. If it changes, this page and the date at its top change first.</strong></p>
 <ul>
   <li data-acct="off"><strong>Who can hold an account.</strong> An adult, 18 or over. A child draws in a sketchbook inside the adult's account, under a made-up name.</li>
   <li data-acct="off"><strong>A free account</strong> keeps three drawings at a time.</li>
-  <li><strong>A membership</strong> is £12 a year for one sketchbook, or £25 a year for a family of four sketchbooks. Each sketchbook keeps up to 500 drawings and follows you to every device you sign in on.</li>
+  <li><strong>A membership</strong> is £12 a year for one sketchbook, or £25 a year for a family of four sketchbooks. Each sketchbook keeps up to 500 drawings and follows you to every device you sign in on.<span data-pay="on" hidden> A family's four count the adult's own, and each has a password of its own.</span></li>
   <li><strong>Founding members.</strong> The first 100 members are founding members, and keep the founding price for as long as they stay members.</li>
-  <li><strong>Paying.</strong> You pay on the payment company's page. A membership runs for a year and then renews by itself. We plan to remind you by email about 30 days and about 7 days before it renews. You can switch renewing off at any time, and the membership then runs to the end of the year you paid for.</li>
-  <li><strong>Changing your mind.</strong> For 14 days after any payment you can ask for all of it back, and you do not need to say why. After that there is no refund for the rest of the year, unless the law says you are owed one.</li>
-  <li><strong>A gift membership</strong> is paid once and does not renew.</li>
-  <li><strong>If a membership ends,</strong> your drawings stay yours. The plan is that you can still see them and save them as files, and that a membership is only needed to add more. We plan to keep them for at least a year after a membership ends, and to write to you before anything is removed.</li>
-  <li><strong>A free account nobody uses.</strong> After a year with no sign-in we plan to write twice, then set the account aside for three months, when one sign-in brings it back, and then remove it.</li>
+  <li data-pay="on" hidden><strong>Paying.</strong> You pay on the payment company's page (Stripe). The membership starts when Stripe tells us it is paid, which usually takes less than a minute. It runs for a year and then renews by itself. We remind you by email about 30 days and about 7 days before it renews. You can switch renewing off at any time, with "Manage my membership" on your account page, and the membership then runs to the end of the year you paid for.</li>
+  <li data-pay="off"><strong>Paying.</strong> You pay on the payment company's page. A membership runs for a year and then renews by itself. We plan to remind you by email about 30 days and about 7 days before it renews. You can switch renewing off at any time, and the membership then runs to the end of the year you paid for.</li>
+  <li><strong>Changing your mind.</strong> For 14 days after any payment you can ask for all of it back, and you do not need to say why. After that there is no refund for the rest of the year, unless the law says you are owed one.<span data-pay="on" hidden> Write to us, and we give it back to the card you paid with. The membership then ends.</span></li>
+  <li><span data-pay="on" hidden>Planned, not here yet: </span><strong>A gift membership</strong> is paid once and does not renew.</li>
+  <li data-pay="on" hidden><strong>If a membership ends,</strong> your drawings stay yours and nothing is removed. Every sketchbook can still be opened, looked at and saved as files. A membership is only needed to add more: a sketchbook that holds three drawings or more takes no new one. We keep them for at least a year after a membership ends, and write to you before anything is removed.</li>
+  <li data-pay="on" hidden><strong>An account nobody uses.</strong> After a year with no sign-in, and no membership in that year, we write twice, a month apart. Two weeks after the second letter the account is set aside for three months, when one sign-in brings it back. Then it is removed with everything in it, and we write to say so.</li>
+  <li data-pay="on" hidden><strong>A family.</strong> The adult who holds the account is responsible for it and for who uses its sketchbooks. A sketchbook's password opens it only on a device the adult has set up for the family. The adult can see every sketchbook, set a new password for it, and move a drawing to its bin.</li>
+  <li data-pay="off"><strong>If a membership ends,</strong> your drawings stay yours. The plan is that you can still see them and save them as files, and that a membership is only needed to add more. We plan to keep them for at least a year after a membership ends, and to write to you before anything is removed.</li>
+  <li data-pay="off"><strong>A free account nobody uses.</strong> After a year with no sign-in we plan to write twice, then set the account aside for three months, when one sign-in brings it back, and then remove it.</li>
   <li><strong>What you draw is yours.</strong> You give us only the permission we need to keep it for you and show it back to you. We will not use your drawings in adverts, sell them, or use them to train AI.</li>
   <li><strong>What we cannot control.</strong> If you choose to share a drawing, anyone who can see it can copy it. We ask search engines' and AI companies' robots to keep away from members' drawings, but that is a request they are meant to honour, not a lock.</li>
-  <li><strong>Sharing.</strong> The plan is a private link, for members, switched on by the adult for each sketchbook, and switched off whenever they like. No comments and no messages. Every shared page will have a way to report it, and we aim to look at a report within two working days. We may pause a link, or take down a drawing that is unlawful or harmful, and we will tell the account's adult why.</li>
+  <li><span data-pay="on" hidden>Planned, not here yet: </span><strong>Sharing.</strong> The plan is a private link, for members, switched on by the adult for each sketchbook, and switched off whenever they like. No comments and no messages. Every shared page will have a way to report it, and we aim to look at a report within two working days. We may pause a link, or take down a drawing that is unlawful or harmful, and we will tell the account's adult why.</li>
   <li data-acct="off"><strong>Leaving.</strong> You can close your account and have everything in it deleted whenever you like.</li>
   <li><strong>Changes that matter</strong> will be sent to members by email before they take effect.</li>
 </ul>

@@ -1190,6 +1190,56 @@ fi
 [ -z "$ac_bad" ] && ok "The main site's free accounts (switches accounts and joinopen, the run accounts): 300 accounts, three drawings and three in the bin; the state front opens only the main site's own private folder and refuses everything of AJ's; where the site lives every acct question is refused; a letter is written to a folder only on PHP's own server." \
   || say "The main site's free accounts changed:$ac_bad Read docs/ideas/mainsite.md (THE CONTRACT), ask Clive first, then run bash tools/accounts-test.sh."
 
+# ---------------------------------------------------------------- 3e. memberships and the family account
+# MEMBERSHIPS AND THE FAMILY ACCOUNT AT THE MAIN SITE (the run paying, the main site's leg 4; switches paying and
+# payopen; docs/ideas/paying.md, THE CONTRACT). A SAFE part: Clive's yes for anything here. A check is only ever
+# made stricter here. To loosen one, ask Clive first. The tests that try it: bash tools/paying-test.sh.
+pay_bad=""
+# The two switches. payopen only counts with paying, paying only with accounts; and paying cannot be on while the
+# small print's date has not been set for it (rule 10: the small print changes first, with a new date).
+grep -qE '^    paying: (true|false),' public/js/core.js && grep -qE '^    payopen: (true|false),' public/js/core.js \
+  || pay_bad="$pay_bad the switches paying and payopen are gone from public/js/core.js;"
+grep -q '^    payopen: true,' public/js/core.js && ! grep -q '^    paying: true,' public/js/core.js && pay_bad="$pay_bad the switch payopen is on without paying;"
+grep -q '^    paying: true,' public/js/core.js && ! grep -q '^    accounts: true,' public/js/core.js && pay_bad="$pay_bad the switch paying is on without accounts;"
+pay_day="$(sed -n "s/^const ACCT_PRINT = '\(20[0-9][0-9]-[01][0-9]-[0-3][0-9]\)';$/\1/p" $A | tr -d '-')"
+grep -q '^    paying: true,' public/js/core.js && { grep -rq 'PAY-DAY-TO-SET' main $A || [ "${pay_day:-0}" -le 20261228 ]; } \
+  && pay_bad="$pay_bad paying is switched on while the small print's date is not set for it (PAY-DAY-TO-SET in main/smallprint.html; the date there and ACCT_PRINT in public/api/aj.php must be the day paying goes on);"
+# The small print holds both wordings and shows the true one: every wording for paying is hidden in the page.
+[ "$(grep -o 'data-pay="on"' main/smallprint.html | wc -l | tr -d ' ')" = "$(grep -o 'data-pay="on" hidden' main/smallprint.html | wc -l | tr -d ' ')" ] \
+  && [ "$(grep -o 'data-pay="on" hidden' main/smallprint.html | wc -l | tr -d ' ')" -ge 10 ] && ! grep -q 'data-pay="off" hidden' main/smallprint.html \
+  && grep -qF 'var pay = QA.isOn("accounts") && QA.isOn("paying");' main/js/front.js && grep -qF 'else if ((v === "on") !== pay) e.hidden = true;' main/js/front.js \
+  || pay_bad="$pay_bad the small print must hold both wordings about memberships, the new one hidden in the page and shown only with accounts and paying both on (main/js/front.js);"
+# THE NUMBERS CLIVE SET (rule 6): 500, four, 100.
+grep -q '^const PAY_KEEP = 500; ' $A && grep -q '^const FAM_BOOKS = 4; ' $A && grep -q '^const PAY_FOUND = 100; ' $A \
+  && [ "$(grep -cE '^const (PAY_KEEP|FAM_BOOKS|PAY_FOUND) = ' $A)" = "3" ] \
+  || pay_bad="$pay_bad the numbers Clive set changed: 500 drawings in a member's sketchbook, four sketchbooks in a family, 100 founding marks (PAY_KEEP, FAM_BOOKS, PAY_FOUND);"
+# In the project's own file paying is off: only tools/address.js ever writes true, into a copy made for the first address.
+[ "$(grep -cE '^const PAYING = ' $A)" = "1" ] && grep -q '^const PAYING = false;$' $A && [ "$(grep -cE '^const PAYOPEN = ' $A)" = "1" ] && grep -q '^const PAYOPEN = false; ' $A \
+  || pay_bad="$pay_bad in the project's own public/api/aj.php PAYING and PAYOPEN must say false (only tools/address.js writes true, into the first address's copy);"
+# WHERE THE SITE LIVES EVERY pay AND fam QUESTION IS REFUSED, before anything is looked at.
+pay_gate="$(grep -nxF "if (MOVED_MODE !== 'front' && preg_match('/^(pay|fam)(-|\$)/D', \$a) === 1) out(404, ['error' => 'unknown']);" $A | cut -d: -f1)"
+pay_front="$(grep -n "^if (MOVED_MODE === 'front') {$" $A | cut -d: -f1)"
+[ -n "$pay_gate" ] && [ -n "$pay_front" ] && [ "$pay_gate" -lt "$pay_front" ] && [ "$(grep -n "^if (MOVED_MODE === 'moved') {$" $A | cut -d: -f1)" -lt "$pay_gate" ] \
+  || pay_bad="$pay_bad where the site lives every pay and fam question must be refused before any other question is looked at (the line after the acct one);"
+# STRIPE'S MESSAGE IS THE ONLY QUESTION THAT MAY COME FROM OUTSIDE A BROWSER. Every other change needs the site's
+# own header, and between the line that turns away everything but a POST and the line that asks for that header
+# there may be one line of code and no other: the door for Stripe's message, open only where paying is.
+pay_door="$(sed -n "/^if (\$method !== 'POST') out(405, \['error' => 'method'\]);$/,/^if ((\$_SERVER\['HTTP_X_QRIOUSART'\] ?? '') !== '1') out(403, \['error' => 'forbidden'\]);$/p" $A | sed '1d;$d' | grep -vE '^[[:space:]]*(//.*)?$')"
+[ "$(grep -c "HTTP_X_QRIOUSART" $A)" = "1" ] && [ "$(grep -cF "if ((\$_SERVER['HTTP_X_QRIOUSART'] ?? '') !== '1') out(403, ['error' => 'forbidden']);" $A)" = "1" ] \
+  && { [ -z "$pay_door" ] || [ "$pay_door" = "if (PAYING && \$a === 'pay-hook') payHook();" ]; } \
+  && [ "$(grep -c "'pay-hook'" $A)" -le 1 ] \
+  || pay_bad="$pay_bad Stripe's message must be the only question let past the site's own header, by one line and no other (if (PAYING && \$a === 'pay-hook') payHook(););"
+# NOTHING SHAPED LIKE A STRIPE KEY, A SIGNING SECRET OR A PRODUCT REFERENCE IS ANYWHERE IN THE PROJECT. The key file
+# is made by Clive's own hand on the server and nowhere else. (The tests make up their own by chance on each run.)
+pay_keys="$(grep -rIlE --exclude-dir=.git --exclude-dir=node_modules '(sk|rk|pk)_(test|live)_[A-Za-z0-9]{10,}|whsec_[A-Za-z0-9]{10,}|(price|prod)_[A-Za-z0-9]{10,}' . 2>/dev/null | tr '\n' ' ')"
+[ -z "$pay_keys" ] || pay_bad="$pay_bad something shaped like a Stripe key, signing secret or product reference is in the project (in: $pay_keys): take it out, and if it was real, tell Clive to make a new one in Stripe at once;"
+[ -z "$(find . -name 'pay-key*' -not -path './.git/*' -not -path './node_modules/*' 2>/dev/null)" ] || pay_bad="$pay_bad a key file (pay-key) is in the project: it belongs only on the server, by Clive's hand;"
+# NO PRICE IS WRITTEN IN THE PROGRAM: the sums are set by Clive in Stripe, and shown on the site's own pages.
+grep -qE '£|&pound;|GBP|[0-9] *pounds' $A && pay_bad="$pay_bad a sum of money is written in the server's program: the prices are Clive's, set in Stripe;"
+[ -x tools/paying-test.sh ] && [ -f tools/tests/pretend-stripe.js ] || pay_bad="$pay_bad tools/paying-test.sh or tools/tests/pretend-stripe.js is missing;"
+[ -z "$pay_bad" ] && ok "Memberships and the family account (switches paying and payopen, the run paying): 500 drawings, four sketchbooks, 100 founding marks; where the site lives every pay and fam question is refused; Stripe's message is the only question from outside a browser; nothing shaped like a Stripe key is in the project; paying cannot be on with the small print's date not set." \
+  || say "Memberships and the family account changed:$pay_bad Read docs/ideas/paying.md (THE CONTRACT), ask Clive first, then run bash tools/paying-test.sh."
+
 # ---------------------------------------------------------------- 4. the weight
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
 # efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the

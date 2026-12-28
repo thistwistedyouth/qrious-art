@@ -43,6 +43,16 @@
     // The words about accounts (the run accounts, the switch `accounts`): where the small print would say something
     // different once accounts are open, it holds both wordings, and shows the one that is true.
     Array.prototype.forEach.call(document.querySelectorAll("[data-acct]"), function (e) { e.hidden = (e.getAttribute("data-acct") === "on") !== QA.isOn("accounts"); });
+    // The words about memberships (the run paying, the switch `paying`, which only counts with `accounts`): the same
+    // again. A wording marked data-pay="on" is shown only when both are on, one marked "off" is hidden then, and a
+    // box marked "plan" stops looking like a plan.
+    var pay = QA.isOn("accounts") && QA.isOn("paying");
+    Array.prototype.forEach.call(document.querySelectorAll("[data-pay]"), function (e) {
+      var v = e.getAttribute("data-pay");
+      if (v === "plan") { if (pay) e.classList.remove("plan"); }
+      else if ((v === "on") !== pay) e.hidden = true;
+      else if (!e.hasAttribute("data-acct")) e.hidden = false;
+    });
     // The front door's two buttons, "Make a free account" and "Sign in" (the switch `joinopen`, with `accounts`):
     // hidden in the page, and shown only when both are on. They are plain links to the account page. Where the
     // front door's words would say something different once accounts are open, the page holds both wordings: the

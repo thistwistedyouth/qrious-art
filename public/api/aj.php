@@ -258,6 +258,17 @@ const ACCT_DEVICES = 5;        // devices signed in to one account at once
 // The date of the small print an account agrees to (main/smallprint.html). It is the page's own date, and it changes
 // with the page: tools/check.sh fails if the two differ, or if the switch `accounts` is on while either has no date.
 const ACCT_PRINT = '2026-12-28';
+// MEMBERSHIPS AND THE FAMILY ACCOUNT AT THE MAIN SITE (the run paying, the main site's leg 4; docs/ideas/paying.md,
+// THE CONTRACT). Every question of theirs starts pay or fam. They answer only in the state 'front', and only where
+// tools/address.js wrote true on the next line: it does so only in the copy made for the first address, and only
+// when that copy's own js/core.js has the switches `accounts` and `paying` on. In this file, as the project keeps
+// it, both lines say false, always. With PAYING false every answer is as it was before any of this was written.
+const PAYING = false;
+const PAYOPEN = false;         // the switch `payopen`, told the same way: the one letter "Memberships are open" goes only then
+// THE NUMBERS CLIVE SET (rule 6 of the main site's own rules). tools/check.sh fails if one of the three changes.
+const PAY_KEEP = 500;          // drawings a member's sketchbook keeps (a free one keeps ACCT_KEEP)
+const FAM_BOOKS = 4;           // sketchbooks in a family, the adult's own counted
+const PAY_FOUND = 100;         // founding marks: the first 100 memberships paid for
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -1715,6 +1726,10 @@ if (MOVED_MODE === 'paused' && $method !== 'GET' && $method !== 'HEAD') out(503,
 // THE MAIN SITE'S ACCOUNTS (the run accounts). WHERE THE SITE LIVES, and at a paused address, EVERY acct QUESTION IS
 // REFUSED, before anything is looked at: there are no accounts there, and nothing there can make one.
 if (MOVED_MODE !== 'front' && strncmp($a, 'acct', 4) === 0) out(404, ['error' => 'unknown']);
+// MEMBERSHIPS AND THE FAMILY (the run paying). The same, for every question that starts pay or fam: where the site
+// lives each one is refused here, before anything is looked at. (At the main site with paying off, the line that
+// refuses everything but the account and drawing questions refuses them, a few lines down, as it always did.)
+if (MOVED_MODE !== 'front' && preg_match('/^(pay|fam)(-|$)/D', $a) === 1) out(404, ['error' => 'unknown']);
 // THE STATE 'front': the main site, in the copy made for the first address, with the switch `accounts` on. A share
 // link is forwarded as a moved address forwards it. The acct questions answer. The locker's drawing questions go on
 // to the locker's own code below, where the sketchbook is the signed-in ACCOUNT'S one sketchbook and no other
