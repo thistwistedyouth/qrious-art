@@ -166,7 +166,7 @@ Paste this into a fresh session if the one doing leg 3 has ended part way:
 ## Run: `mainsite` (what qriousart.com becomes now that AJ's site lives at aj.qriousart.com)
 The plan: `docs/ideas/mainsite.md`. Clive chose one site with accounts (27 Dec 2026). Whatever the leg: read `docs/ideas/newhome.md`, "Leg 3", before touching `tools/site.json`, the upload or `main`.
 - Leg 1, the front door and a test studio, no accounts, no money, with AJ's studio made "AJ and her friends only" from the same moment: BUILT ON THE SIDE LINE `claude/youthful-ride-i7aft2` 28 Dec 2026, and LIVE SINCE 28 Dec 2026 (Clive: "Yes, go live with leg 1, as a one shot relay", save `6384999`), by the one shot relay below, whose baton is spent. Holds: quick round rules 3b and 3c, `node tools/tests/front.js`, `node tools/tests/friendsonly.js`.
-- Leg 2, the small print (the main site's own rules, who runs it, the privacy words and the terms): DRAFTED ON THE SIDE LINE 28 Dec 2026, NOT LIVE, the switch `smallprint` off. What is there and how it goes live: `docs/ideas/mainsite.md`, "Leg 2 as drafted". The baton for going live is below ("Going live with leg 2"). Leg 3, free accounts with an email address (SAFE): not started. Leg 4, membership through Stripe (SAFE): not started. Leg 5, sharing by private link with a report line and written safety checks: not started. Beside them: AJ's studio for AJ and her friends only.
+- Leg 2, the small print (the main site's own rules, who runs it, the privacy words and the terms): LIVE SINCE 28 Dec 2026 (Clive: "Yes, go live", save `c478c8d`), the switch `smallprint` on, and the main site's own rules agreed and in `CLAUDE.md`. What is there: `docs/ideas/mainsite.md`, "Leg 2 as drafted". The baton below ("Going live with leg 2") is spent: it was done in the session that drafted it. Leg 3, free accounts with an email address (SAFE): not started. Leg 4, membership through Stripe (SAFE): not started. Leg 5, sharing by private link with a report line and written safety checks: not started. Beside them: AJ's studio for AJ and her friends only.
 
 ### Going live with leg 1: a one shot relay (Clive, 28 Dec 2026: "Can we make it as a one stop relay and activate it in the next prompt?")
 ALL FIVE LEGS ARE DONE AND IT IS LIVE (28 Dec 2026, save `6384999`). The baton below is spent. What both addresses answered is in `STATUS.md`.
@@ -190,7 +190,7 @@ Before pasting: make sure the mailbox `info@` at the main address receives post 
 
 To go live WITHOUT making AJ's studio friends only, add to the baton: "Set the switch `friendsonly` to off first."
 
-### Going live with leg 2, the small print
+### Going live with leg 2, the small print (DONE 28 Dec 2026, the baton is spent)
 Only when Clive has read the page and has the blanks to hand. Paste this into a fresh session, with the blanks filled in after "The details":
 
 > QRIOUSART, `mainsite`: Yes, go live with leg 2, the small print. Read `CLAUDE.md`, `STATUS.md`, `DECISIONS.md`, `docs/RELAY.md`, `docs/ideas/mainsite.md` ("Leg 2 as drafted") and `docs/ideas/newhome.md` "Leg 3" first. The work is on the side line `claude/youthful-ride-i7aft2`. Do the steps under "TO GO LIVE" there, in order, and nothing more. The details for the page: the company's registered name, where it is registered, its number and its registered office are [ ]; its ICO number is [ ]; the hosting company keeps its computers in [ ] and keeps the record of visits for [ ]. I agree the main site's rules in `docs/ideas/main-rules.md` [or: not yet]. End with the report, and say what I should look at on my phone.
