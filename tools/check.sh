@@ -1071,7 +1071,9 @@ grep -qF "const FRONT_LOCKER = ['locker-list', 'locker-thumb', 'locker-put', 'lo
   && [ "$(grep -c "MOVED_MODE === 'front'" $A)" -ge 2 ] \
   || ac_bad="$ac_bad in the state front everything but the acct questions, the locker's eight drawing questions and (only where PAYING is true) the questions that start pay or fam must be refused as moved, and a share link forwarded;"
 po="$(sed -n '/^function acctPost/,/^}/p' $A)"
-[ "$(grep -c "PHP_SAPI" $A)" = "2" ] && [ "$(grep -c "PHP_SAPI === 'cli-server'" $A)" = "2" ] && sed -n '/^function payKeys/,/^}/p' $A | grep -q "PHP_SAPI === 'cli-server' && preg_match(" \
+# (28 Dec 2026, the daily work, leg P4 of the run paying: PHP_SAPI is named a third time, in the one line that starts
+# the daily work from the command line. Held in rule 3e. A letter is still written into a folder only on PHP's own server.)
+[ "$(grep -c "PHP_SAPI" $A)" = "3" ] && [ "$(grep -c "PHP_SAPI === 'cli-server'" $A)" = "2" ] && sed -n '/^function payKeys/,/^}/p' $A | grep -q "PHP_SAPI === 'cli-server' && preg_match(" \
   && [ "$(grep -c "acct-post" $A)" = "1" ] && [ "$(grep -cE '(^|[^a-zA-Z_>])mail\(' $A)" = "1" ] \
   && echo "$po" | grep -qF "if (PHP_SAPI === 'cli-server') {" && echo "$po" | grep -qF "\$dir = privateDir() . '/acct-post';" \
   && echo "$po" | grep -qF "return @mail(\$to, \$subject, " && echo "$po" | grep -qF "\$from = 'info@' . parse_url(SITE, PHP_URL_HOST);" \
@@ -1113,7 +1115,7 @@ echo "$lo" | sed -n 5p | grep -qF "    if (MOVED_MODE === 'front') return famNam
 grep -qF "\$all[\$id] = ['mail' => (string) \$w['mail'], 'hash' => (string) (\$w['hash'] ?? ''), 'name' => \$name === '' ? acctNameIdea() : \$name," $A \
   && grep -qF "'made' => acctDay(), 'ticks' => acctDay((int) \$w['made']), 'print' => ACCT_PRINT, 'last' => acctDay(), 'tell' => \$tell]" $A \
   && grep -qF "+ (\$tell ? ['told' => acctDay()] : []);" $A && [ "$(grep -c '^        \$all\[\$id\] = \[' $A)" = "1" ] \
-  && [ "$(grep -c "\$all\[\$id\]\['[a-z]*'\] = " $A)" = "12" ] && [ "$(grep -c "^    \$all\[\$id\]\['pay'\] = \$new;$" $A)" = "1" ] && [ "$(grep -c "^    \$all\[\$id\]\['books'\] = \$books;$" $A)" = "1" ] && [ "$(grep -cE "\\\$all\[\\\$id\]\['(hash|last|mail|name|tell|told)'\] = " $A)" = "10" ] && [ "$(grep -c "REMOTE_ADDR" $A)" = "1" ] && grep -q "return gmdate('Y-m-d', " $A \
+  && [ "$(grep -c "\$all\[\$id\]\['[a-z]*'\] = " $A)" = "14" ] && [ "$(grep -c "^    \$all\[\$id\]\['pay'\] = \$new;$" $A)" = "1" ] && [ "$(grep -c "^    \$all\[\$id\]\['books'\] = \$books;$" $A)" = "1" ] && [ "$(grep -cE "\\\$all\[\\\$id\]\['(hash|last|mail|name|tell|told)'\] = " $A)" = "11" ] && [ "$(grep -c "REMOTE_ADDR" $A)" = "1" ] && grep -q "return gmdate('Y-m-d', " $A \
   || ac_bad="$ac_bad what is kept for an account changed (the contract's list: the address, the password scrambled, the name, three days, the small print's date, one tick and its day; the internet address only as a scrambled fingerprint). Ask Clive first, and change the small print first;"
 grep -q '^const ACCT_SENT_ONE = 3; ' $A && grep -q '^const ACCT_SENT_ALL = 60; ' $A && grep -q '^const ACCT_FROM_ONE = 20; ' $A && grep -q '^const ACCT_ALL_TRIES = 300; ' $A \
   && grep -q '^const ACCT_DEVICES = 5; ' $A && grep -q '^const ACCT_NAME = 30; ' $A && grep -q '^const ACCT_MAIL = 190; ' $A \
@@ -1124,7 +1126,9 @@ grep -q '^const ACCT_SENT_ONE = 3; ' $A && grep -q '^const ACCT_SENT_ALL = 60; '
   && grep -qF "if (count(accts()) >= ACCT_MAX) out(403, ['error' => 'full']);" $A && grep -qF "if (count(\$all) >= ACCT_MAX) out(403, ['error' => 'full']);" $A \
   && [ "$(grep -c "if (!acctMaySend(" $A)" = "3" ] \
   || ac_bad="$ac_bad a limit changed (codes sent: 3 an address and 60 the site in an hour, 20 sign-ups from one place in a day; 300 wrong tries; five devices; three kept and three in the bin; 300 accounts at both halves of a sign-up);"
-[ "$(grep -c "acctPost(" $A)" = "6" ] && [ "$(sed -n '/^function acctLetter/,/^}/p' $A | grep -c "return acctPost(\$to, '")" = "5" ] \
+# (28 Dec 2026, leg P4 of the run paying: the post is asked in 12 places now, not 6. The six new ones are the six
+# new letters, all in payLetter, held in rule 3e. The five letters here are as they were.)
+[ "$(grep -c "acctPost(" $A)" = "12" ] && [ "$(sed -n '/^function acctLetter/,/^}/p' $A | grep -c "return acctPost(\$to, '")" = "5" ] \
   && [ "$(grep -c "acctLetter('code', \$mail, \$code)" $A)" = "2" ] && [ "$(grep -c "acctLetter('back', \$mail, \$code)" $A)" = "1" ] \
   && [ "$(grep -c "acctLetter('pass', (string) \$all\[\$id\]\['mail'\])" $A)" = "2" ] && [ "$(grep -c "acctLetter('mail', \$old)" $A)" = "1" ] && [ "$(grep -c "acctLetter('closed', \$mail)" $A)" = "1" ] \
   && [ "$(grep -c "acctLetter(" $A)" = "8" ] \
@@ -1409,6 +1413,59 @@ grep -qF "\$out[(string) \$k] = ['name' => \$b['name'], 'hash' => \$b['hash']];"
   && sed -n '/^function acctStart/,/^}/p' $A | grep -qF "        if (\$oh !== '' && (\$fam || \$marked) && hash_equals(\$s['h'], \$oh)) continue;" \
   && grep -A3 "^    case 'acct-out':" $A | grep -qF "        if (PAYING && famIn()['fam']) {" \
   || pay_bad="$pay_bad a family question changed who may ask it: five are the adult's, found from the sign-in first thing; a device is set up for the family, and a child's password changed, only with the adult's own password; a sketchbook opens only on such a device, by its own password, with five wrong tries resting it;"
+# ---- the daily work and its letters (leg P4)
+# STARTED IN ONE PLACE, ONLY FROM THE COMMAND LINE (the host's own timer): no question from the web can start it.
+# Where there are no memberships it does nothing and opens nothing. It never asks Stripe.
+pd="$(sed -n '/^function payDaily/,/^}/p' $A)"; pu="$(sed -n '/^function payDue/,/^}/p' $A)"; pl="$(sed -n '/^function payLetter/,/^}/p' $A)"
+[ "$(grep -c "PHP_SAPI === 'cli'" $A)" = "1" ] && [ "$(grep -c 'payDaily(' $A)" = "2" ] && [ "$(grep -c "'daily'" $A)" = "1" ] && [ "$(grep -c 'argv' $A)" = "3" ] \
+  && grep -A3 "^if (PHP_SAPI === 'cli') {$" $A | sed -n 2p | grep -qF '    echo payDaily($argv ?? []), "\n";' \
+  && grep -A3 "^if (PHP_SAPI === 'cli') {$" $A | sed -n 3p | grep -q '^    exit;$' \
+  && [ "$(grep -n "^if (PHP_SAPI === 'cli') {$" $A | cut -d: -f1)" -lt "$(grep -n '^\$method = ' $A | cut -d: -f1)" ] \
+  && echo "$pd" | sed -n 3p | grep -qF "    if (MOVED_MODE !== 'front' || !PAYING || (\$argv[1] ?? '') !== 'daily') return 'QriousArt daily work: nothing to do here.';" \
+  && ! echo "$pd$pu$pl" | grep -qE 'payStripe|payAsk|payKeys|payStop|curl_|_GET|_POST|_COOKIE|_SERVER|sendCookie|acctStart' \
+  || pay_bad="$pay_bad the daily work must be started in one place, only from the command line with the one word daily, do nothing where there are no memberships, and never ask Stripe (payDaily);"
+# WHAT IS DUE, AND WHEN: the days Clive set. A member, a membership that still renews, and an account within a year
+# of a membership's end are never tidied. "Memberships are open" goes only in a copy with the buttons on, once.
+grep -q '^const PAY_REMIND = 30; ' $A && grep -q '^const PAY_REMIND_2 = 7; ' $A && grep -q '^const TIDY_AFTER = 365; ' $A \
+  && grep -q '^const TIDY_SECOND = 30; ' $A && grep -q '^const TIDY_ASIDE = 14; ' $A && grep -q '^const TIDY_GONE = 90; ' $A \
+  && echo "$pu" | grep -qF "    if (\$member && \$renews) {" \
+  && echo "$pu" | grep -qF "        if (\$left <= PAY_REMIND_2 && !isset(\$p['r7'])) return 'r7';" \
+  && echo "$pu" | grep -qF "        if (\$left > PAY_REMIND_2 && \$left <= PAY_REMIND && !isset(\$p['r30'])) return 'r30';" \
+  && echo "$pu" | grep -qF "    if (PAYOPEN && (\$c['tell'] ?? false) === true) return \$member ? 'used' : 'open';" && [ "$(grep -c 'PAYOPEN' $A)" = "3" ] \
+  && echo "$pu" | grep -qF "    \$free = !\$member && !\$renews && (\$until === '' || payDays(\$until, \$today) > TIDY_AFTER);" \
+  && echo "$pu" | grep -qF "    if (!\$free || payDays(is_string(\$c['last'] ?? null) ? \$c['last'] : \$today, \$today) < TIDY_AFTER) return \$t ? 'clear' : '';" \
+  && echo "$pu" | grep -qF "    if (!isset(\$t['t1'])) return 't1';" \
+  && echo "$pu" | grep -qF "    if (!isset(\$t['t2'])) return payDays((string) \$t['t1'], \$today) >= TIDY_SECOND ? 't2' : '';" \
+  && echo "$pu" | grep -qF "    if (!isset(\$t['aside'])) return payDays((string) \$t['t2'], \$today) >= TIDY_ASIDE ? 'aside' : '';" \
+  && echo "$pu" | grep -qF "    return payDays((string) \$t['aside'], \$today) >= TIDY_GONE ? 'removed' : '';" \
+  && [ "$(grep -c 'payDue(' $A)" = "2" ] \
+  || pay_bad="$pay_bad what the daily work does, and when, changed (reminders about 30 and 7 days before a renewal; Memberships are open once, only with the buttons on; the yearly tidy after 365 days, then 30, then 14, then 90; never a member, never a membership that still renews, never within a year of a membership's end). Ask Clive first (payDue);"
+# EACH THING'S DAY IS KEPT BEFORE ITS LETTER GOES, so nothing is sent twice; only "removed" removes; what is kept
+# for it is the day a reminder went, the tidy's three days, and the tick used up. One sign-in lets the tidy's days go.
+[ "$(echo "$pd" | grep -n "writeData('accts', \$all);" | sed -n 2p | cut -d: -f1)" -lt "$(echo "$pd" | grep -n 'payLetter(\$job, \$mail)' | cut -d: -f1)" ] \
+  && [ "$(grep -c 'payLetter(' $A)" = "2" ] \
+  && echo "$pd" | grep -qF "            if (in_array(\$job, ['used', 'clear', 'aside'], true) || payLetter(\$job, \$mail) || \$job === 'removed') continue;" \
+  && echo "$pd" | grep -qF "            if (\$job === 'removed') {" && [ "$(grep -c 'unset(\$all\[\$id\]);' $A)" = "2" ] && [ "$(echo "$pd" | grep -c 'unset(\$all\[\$id\]);')" = "1" ] \
+  && [ "$(echo "$pd" | grep -n "if (\$job === 'removed') {" | cut -d: -f1)" -lt "$(echo "$pd" | grep -n 'unset(\$all\[\$id\]);' | cut -d: -f1)" ] \
+  && [ "$(echo "$pd" | grep -n 'unset(\$all\[\$id\]);' | cut -d: -f1)" -lt "$(echo "$pd" | grep -n '            } else {' | cut -d: -f1)" ] \
+  && echo "$pd" | grep -qF "                if (\$job === 'r30' || \$job === 'r7') \$all[\$id]['pay'][\$job] = \$today;" \
+  && echo "$pd" | grep -qF "                elseif (\$job === 'open' || \$job === 'used') \$all[\$id]['tell'] = false;" \
+  && echo "$pd" | grep -qF "                else \$all[\$id]['tidy'] = (is_array(\$was['tidy'] ?? null) ? \$was['tidy'] : []) + [\$job => \$today];" \
+  && echo "$pd" | grep -qF "                if (\$job === 'open' || \$job === 'used') unset(\$all[\$id]['told']);" \
+  && [ "$(grep -cE "\['pay'\]\[[^]]+\] = " $A)" = "3" ] && [ "$(grep -cE "\\\$all\[\\\$mine\]\['pay'\]\['(until|renews)'\] = " $A)" = "2" ] && [ "$(grep -c "\$all\[\$id\]\['tidy'\] = " $A)" = "1" ] \
+  && [ "$(grep -c "unset(\$all\[\$id\]\['tidy'\]);" $A)" = "4" ] \
+  && [ "$(grep -A1 "^        \$all\[\$id\]\['last'\] = acctDay();" $A | grep -c "^        unset(\$all\[\$id\]\['tidy'\]);")" = "3" ] \
+  || pay_bad="$pay_bad the daily work must keep each thing's day before its letter goes, remove an account only at the end of the tidy, keep no more than those days, and let them go at one sign-in (payDaily);"
+# THE SIX NEW LETTERS: the same words for everyone, no day, no sum, nothing a person typed, sent from one place.
+[ "$(grep -c "acctPost(" $A)" = "12" ] && [ "$(echo "$pl" | grep -c "return acctPost(\$to, '")" = "6" ] \
+  && ! echo "$pl" | grep -v "^        case '" | grep -q '[0-9£]' && ! echo "$pl" | grep -qiE 'stripe|&pound;|http' \
+  && [ "$(echo "$pl" | grep -oE '\$[a-zA-Z_]+' | sort -u | tr '\n' ' ')" = "\$end \$kind \$renew \$site \$to " ] \
+  && echo "$pl" | grep -qF "    \$end = \"\\nQriousArt\\n\" . \$site . \"\\nThis letter was sent by itself. To ask anything, answer it and a person will read what you write.\\n\";" \
+  || pay_bad="$pay_bad the six new letters must be the same words for everyone, with no day, no sum and nothing a person typed, each sent from one place (payLetter);"
+for sub in 'Your QriousArt membership renews in about a month' 'Your QriousArt membership renews in about a week' 'Memberships are open at QriousArt' \
+           'Your QriousArt account has not been used for a year' 'Your QriousArt account will be set aside soon' 'Your QriousArt account has been removed'; do
+  echo "$pl" | grep -qF "return acctPost(\$to, '$sub', \"Hello,\\n\\n" || pay_bad="$pay_bad the letter \"$sub\" is missing or no longer starts Hello;"
+done
 [ -x tools/paying-test.sh ] && [ -f tools/tests/pretend-stripe.js ] || pay_bad="$pay_bad tools/paying-test.sh or tools/tests/pretend-stripe.js is missing;"
 [ -z "$pay_bad" ] && ok "Memberships and the family account (switches paying and payopen, the run paying): 500 drawings, four sketchbooks, 100 founding marks; where the site lives every pay and fam question is refused; Stripe's message is the only question from outside a browser; nothing shaped like a Stripe key is in the project; paying cannot be on with the small print's date not set." \
   || say "Memberships and the family account changed:$pay_bad Read docs/ideas/paying.md (THE CONTRACT), ask Clive first, then run bash tools/paying-test.sh."

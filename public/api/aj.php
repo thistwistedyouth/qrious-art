@@ -275,6 +275,13 @@ const FAM_MIN = 4;             // a family sketchbook's own password: at least f
 const FAM_DEVICES = 5;         // devices set up for one family, counted apart from the adult's own five sign-ins
 const FAM_DAYS = 365;          // how long a device stays set up for a family
 const FAM_OPEN = 43200;        // a sketchbook opened on a family's device closes by itself after 12 hours
+// THE DAILY WORK'S DAYS (rule 7 of the main site's own rules, and the reminders). tools/check.sh holds each.
+const PAY_REMIND = 30;         // a reminder about this many days before a membership renews
+const PAY_REMIND_2 = 7;        // and another about this many
+const TIDY_AFTER = 365;        // a free account nobody has signed in to for this many days gets the first letter
+const TIDY_SECOND = 30;        // days after it, the second letter
+const TIDY_ASIDE = 14;         // days after that, the account is set aside
+const TIDY_GONE = 90;          // days set aside before it is removed
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -2184,8 +2191,158 @@ function famAdult(array $c, array $in): void
     acctTriesClear($tries, $tk);
 }
 
+// ------------------------------ THE DAILY WORK AND ITS LETTERS (leg P4)
+// THE SIX NEW LETTERS, word for word. As with the five before them: the same words for everyone, nothing a person
+// typed in one but the address it goes to, no day and no sum, and the site's own address the only link.
+function payLetter(string $kind, string $to): bool
+{
+    $site = "    " . SITE . "\n";
+    $end = "\nQriousArt\n" . $site . "\nThis letter was sent by itself. To ask anything, answer it and a person will read what you write.\n";
+    $renew = "On the day it renews, the card you paid with is charged for another year. The day is on your account page, and the price is on the front page of QriousArt.\n\n"
+        . "If you want it to go on, there is nothing you need to do.\n\n"
+        . "If you do not, go to QriousArt, sign in, open your account page and choose \"Manage my membership\". You can stop it there at any time before it renews. Your membership then runs to the end of the year you have paid for, and your drawings stay.\n";
+    switch ($kind) {
+        case 'r30':
+            return acctPost($to, 'Your QriousArt membership renews in about a month', "Hello,\n\nYour QriousArt membership renews in about a month.\n\n" . $renew . $end);
+        case 'r7':
+            return acctPost($to, 'Your QriousArt membership renews in about a week', "Hello,\n\nYour QriousArt membership renews in about a week.\n\n" . $renew . $end);
+        case 'open':
+            return acctPost($to, 'Memberships are open at QriousArt', "Hello,\n\nWhen you made your QriousArt account you ticked the box that asked us to tell you when memberships open. They are open now.\n\n"
+                . "A membership gives a sketchbook room for many more drawings, and there is one for a family. What each gives and what it costs is on the front page of QriousArt.\n\n"
+                . "Your free account stays as it is, whether you join or not.\n\n"
+                . "This is the only letter you will get about it. The tick has been used up.\n" . $end);
+        case 't1':
+            return acctPost($to, 'Your QriousArt account has not been used for a year', "Hello,\n\nNobody has signed in to your QriousArt account for a year.\n\n"
+                . "If you want to keep it, sign in once at QriousArt. That is all it takes.\n\n"
+                . "If you do nothing, we will write once more in about a month. After that the account is set aside, and three months later it is removed, with its drawings.\n\n"
+                . "Drawings saved on your own devices are not touched.\n" . $end);
+        case 't2':
+            return acctPost($to, 'Your QriousArt account will be set aside soon', "Hello,\n\nWe wrote about a month ago to say that nobody has signed in to your QriousArt account for a year.\n\n"
+                . "In about two weeks the account will be set aside. For three months after that, signing in once still brings it back, with every drawing. Then it is removed, with its drawings, and cannot be brought back.\n\n"
+                . "To keep it, sign in once at QriousArt.\n" . $end);
+        case 'removed':
+            return acctPost($to, 'Your QriousArt account has been removed', "Hello,\n\nYour QriousArt account has been removed. Nobody had signed in to it for well over a year, and we wrote twice to say this would happen. Its drawings, its sketchbook's name and this email address have been removed from the site.\n\n"
+                . "Drawings saved on your own devices are still there.\n\n"
+                . "This is the last letter you will get from QriousArt, unless you make a new account.\n" . $end);
+    }
+    return false;
+}
+
+// Whole days from one kept day to another (each a day as acctDay writes it). A day that is not one counts as none.
+function payDays(string $from, string $to): int
+{
+    $first = preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $from) ? strtotime($from . ' 00:00:00 UTC') : false;
+    $last = preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/D', $to) ? strtotime($to . ' 00:00:00 UTC') : false;
+    return $first === false || $last === false ? 0 : (int) round(($last - $first) / 86400);
+}
+
+// WHAT IS DUE FOR ONE ACCOUNT TODAY, one thing at a time, or '' for nothing. Worked out only from what is kept for
+// the account: STRIPE IS NEVER ASKED.
+//   r30, r7  a reminder, about 30 and about 7 days before a membership that renews does so. Once each a year.
+//   open     "Memberships are open": ONCE, only in a copy with the buttons on (PAYOPEN), only to an account that
+//            ticked the box. It uses the tick up. (used: a member who ticked gets no letter, and the tick is used up.)
+//   t1, t2, aside, removed   THE YEARLY TIDY of a free account nobody signs in to: a letter, a month later a second,
+//            two weeks later set aside, three months later removed. NEVER A MEMBER, never a membership that still
+//            renews, never within a year of a membership's end. (clear: its marks are let go when it no longer applies.)
+function payDue(array $c, string $today): string
+{
+    $p = is_array($c['pay'] ?? null) ? $c['pay'] : [];
+    $until = is_string($p['until'] ?? null) ? $p['until'] : '';
+    $member = $until !== '' && $until >= $today;
+    $renews = ($p['renews'] ?? false) === true;
+    if ($member && $renews) {
+        $left = payDays($today, $until);
+        if ($left <= PAY_REMIND_2 && !isset($p['r7'])) return 'r7';
+        if ($left > PAY_REMIND_2 && $left <= PAY_REMIND && !isset($p['r30'])) return 'r30';
+    }
+    if (PAYOPEN && ($c['tell'] ?? false) === true) return $member ? 'used' : 'open';
+    $t = is_array($c['tidy'] ?? null) ? $c['tidy'] : [];
+    $free = !$member && !$renews && ($until === '' || payDays($until, $today) > TIDY_AFTER);
+    if (!$free || payDays(is_string($c['last'] ?? null) ? $c['last'] : $today, $today) < TIDY_AFTER) return $t ? 'clear' : '';
+    if (!isset($t['t1'])) return 't1';
+    if (!isset($t['t2'])) return payDays((string) $t['t1'], $today) >= TIDY_SECOND ? 't2' : '';
+    if (!isset($t['aside'])) return payDays((string) $t['t2'], $today) >= TIDY_ASIDE ? 'aside' : '';
+    return payDays((string) $t['aside'], $today) >= TIDY_GONE ? 'removed' : '';
+}
+
+// THE DAILY WORK. It is started in ONE place (the line under "the questions", below), only from the command line,
+// by the host's own timer: no question from the web can start it. Where there are no memberships it does nothing
+// at all and opens nothing. SAFE TO RUN TWICE, and safe to miss a day: each thing's day is kept BEFORE its letter
+// goes, under the site's lock, so nothing is sent twice; if the post refuses a letter its day is taken back, and
+// the next run tries again. The lock is let go while a letter is sent, so nobody's save waits for the post.
+// It answers one line saying how many of each it did: counts, never an address.
+function payDaily(array $argv): string
+{
+    if (MOVED_MODE !== 'front' || !PAYING || ($argv[1] ?? '') !== 'daily') return 'QriousArt daily work: nothing to do here.';
+    global $lock;
+    $lock = @fopen(privateDir() . '/lock', 'c');
+    $today = acctDay();
+    $did = [];
+    foreach (array_keys(accts()) as $id) {
+        $id = (string) $id;
+        for ($turn = 0; $turn < 4; $turn++) {
+            if ($lock) flock($lock, LOCK_EX);
+            $all = accts();
+            $was = $all[$id] ?? null;
+            $job = $was === null ? '' : payDue($was, $today);
+            if ($job === '') {
+                if ($lock) flock($lock, LOCK_UN);
+                break;
+            }
+            $mail = (string) $was['mail'];
+            if ($job === 'removed') {
+                // Removed as closing an account removes it: every sketchbook, the record, its sign-ins, its codes.
+                acctBookGone($id);
+                foreach (famBooks($was) as $k => $b) acctBookGone($id, (string) $k);
+                unset($all[$id]);
+                writeData('accts', $all);
+                writeData('acct-signins', acctSignins());
+                $tk = lockerTryKey($mail);
+                writeData('acct-waiting', array_values(array_filter(acctWaiting(), function ($w) use ($id, $tk) {
+                    return !(($w['kind'] === 'mail' && $w['key'] === $id) || ($w['kind'] !== 'mail' && $w['key'] === $tk));
+                })));
+            } else {
+                if ($job === 'r30' || $job === 'r7') $all[$id]['pay'][$job] = $today;
+                elseif ($job === 'open' || $job === 'used') $all[$id]['tell'] = false;
+                elseif ($job === 'clear') unset($all[$id]['tidy']);
+                else $all[$id]['tidy'] = (is_array($was['tidy'] ?? null) ? $was['tidy'] : []) + [$job => $today];
+                if ($job === 'open' || $job === 'used') unset($all[$id]['told']);
+                writeData('accts', $all);
+            }
+            $now = $all[$id] ?? null;
+            if ($lock) flock($lock, LOCK_UN);
+            $did[$job] = ($did[$job] ?? 0) + 1;
+            if (in_array($job, ['used', 'clear', 'aside'], true) || payLetter($job, $mail) || $job === 'removed') continue;
+            // The post refused the letter: its day is taken back (if nothing else changed meanwhile), for the next run.
+            if ($lock) flock($lock, LOCK_EX);
+            $all = accts();
+            if ($now !== null && ($all[$id] ?? null) == $now) {
+                $all[$id] = $was;
+                writeData('accts', $all);
+            }
+            if ($lock) flock($lock, LOCK_UN);
+            $did[$job]--;
+            $did['refused'] = ($did['refused'] ?? 0) + 1;
+            break;
+        }
+    }
+    $names = ['r30' => 'reminders about a month before', 'r7' => 'reminders about a week before', 'open' => 'letters that memberships are open',
+        't1' => 'first letters of the yearly tidy', 't2' => 'second letters of the yearly tidy', 'aside' => 'accounts set aside',
+        'removed' => 'accounts removed', 'refused' => 'letters the post refused (tried again next time)'];
+    $said = [];
+    foreach ($names as $k => $name) if (($did[$k] ?? 0) > 0) $said[] = $name . ' ' . $did[$k];
+    return 'QriousArt daily work: ' . ($said ? implode(', ', $said) : 'nothing was due today') . '.';
+}
+
 // ---------------------------------------------------------------- the questions
 $famLook = null;
+
+// THE DAILY WORK (the run paying, leg P4) IS STARTED HERE AND NOWHERE ELSE: from the command line, by the host's own
+// timer, as  php aj.php daily . A question from the web never gets this line's yes, whatever it sends.
+if (PHP_SAPI === 'cli') {
+    echo payDaily($argv ?? []), "\n";
+    exit;
+}
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
 
@@ -3145,6 +3302,7 @@ switch ($a) {
         if (!acctPassGood($id === '' ? null : $all[$id], $pw)) acctWrong($tries, $tk, 'wrong');
         if (password_needs_rehash($all[$id]['hash'], PASSWORD_DEFAULT)) $all[$id]['hash'] = password_hash($pw, PASSWORD_DEFAULT);
         $all[$id]['last'] = acctDay();
+        unset($all[$id]['tidy']);        // (the run paying) one sign-in brings an account back from the yearly tidy
         writeData('accts', $all);
         acctTriesClear($tries, $tk);
         acctStart($id);
@@ -3210,6 +3368,7 @@ switch ($a) {
         }
         $all[$id]['hash'] = password_hash($pw, PASSWORD_DEFAULT);
         $all[$id]['last'] = acctDay();
+        unset($all[$id]['tidy']);        // (the run paying) one sign-in brings an account back from the yearly tidy
         writeData('accts', $all);
         array_splice($waiting, $at, 1);
         writeData('acct-waiting', $waiting);
@@ -3467,6 +3626,7 @@ switch ($a) {
         if (!$good) acctWrong($tries, $tk, 'wrong');
         acctTriesClear($tries, $tk);
         $all[$id]['last'] = acctDay();   // the account is in use: a day, as at any sign-in
+        unset($all[$id]['tidy']);
         writeData('accts', $all);
         famSet($k);
         out(200, ['ok' => true, 'fam' => famShown($id, $k), 'acct' => acctState()]);

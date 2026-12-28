@@ -623,17 +623,24 @@ alter "$UNA" "{\"last\":\"$(day '-800 days')\",\"pay\":{\"until\":\"$(day '-400 
 daily
 check "An account whose membership Stripe still renews is left alone, whatever the dates say" '[ "$(rec "$UNA" tidy)" = "" ]'
 check "The daily work never asked Stripe anything" '! grep -q "pretend-daily" "$SLOG"; N1="$(wc -l < "$SLOG" | tr -d " ")"; daily; [ "$(wc -l < "$SLOG" | tr -d " ")" = "$N1" ]'
+# Everything a copy keeps outside its public folder: every name, and every file's fingerprint. (The folders may be
+# there already, made by a visitor's questions earlier in this round, so they are compared before and after.)
+snap() { (cd "$W/$1" && for d in $(ls -A | grep -vx public); do find "$d" | sort; find "$d" -type f -exec sha256sum {} + | sort; done | sha256sum | cut -c1-64); }
+SNAP0="$(snap home)"
 out="$(php "$(sysp "$W/home/public/api/aj.php")" daily 2>&1)"
-check "Where the site lives, the daily work does nothing at all" 'echo "$out" | grep -qi "nothing to do" && [ ! -e "$W/home/qriousart-main-private" ] && [ ! -e "$W/home/qriousart-private" ]'
+check "Where the site lives, the daily work does nothing at all: it says so, and not one file is made or changed" 'echo "$out" | grep -qi "nothing to do" && [ "$(snap home)" = "$SNAP0" ] && [ ! -e "$W/home/qriousart-main-private" ]'
+SNAP0="$(snap off)"
 out="$(php "$(sysp "$W/off/public/api/aj.php")" daily 2>&1)"
-check "With the switch paying off, it does nothing at all" 'echo "$out" | grep -qi "nothing to do" && [ ! -e "$W/off/qriousart-main-private" ]'
+check "With the switch paying off, it does nothing at all: it says so, and not one file is made or changed" 'echo "$out" | grep -qi "nothing to do" && [ "$(snap off)" = "$SNAP0" ]'
+out="$(php "$(sysp "$W/front/public/api/aj.php")" 2>&1; php "$(sysp "$W/front/public/api/aj.php")" tidy 2>&1; php "$(sysp "$W/front/public/api/aj.php")" pay-hook 2>&1)"
+check "From the command line the one word is daily: without it, or with another, nothing is done" '[ "$(echo "$out" | grep -ci "nothing to do")" = "3" ]'
 
 echo "== the letters"
 ALLSUB="$(sed -n 's/^Subject: //p' "$MP"/acct-post/*.txt "$SENT"/*.txt | sort -u | tr '\n' '|')"
-check "The new kinds of letter are these six, word for word, beside the code letter the sign-ups used (got: $ALLSUB)" '[ "$ALLSUB" = "Memberships are open at QriousArt|Your QriousArt account has been removed|Your QriousArt account has not been used for a year|Your QriousArt account will be set aside soon|Your QriousArt code|Your QriousArt membership renews in about a month|Your QriousArt membership renews in about a week|" ]'
+check "The new kinds of letter are these six, word for word, beside the two older ones this round's own sign-ups and its one closed account used (got: $ALLSUB)" '[ "$ALLSUB" = "Memberships are open at QriousArt|Your QriousArt account has been removed|Your QriousArt account has not been used for a year|Your QriousArt account is closed|Your QriousArt account will be set aside soon|Your QriousArt code|Your QriousArt membership renews in about a month|Your QriousArt membership renews in about a week|" ]'
 check "Each of the daily work's letters went through the server's own post (the catcher took $(ls "$SENT" | wc -l | tr -d ' '))" '[ "$(ls "$SENT" | wc -l | tr -d " ")" -ge 7 ]'
 check "Every one is from the info address at the site, and says how to answer" '[ "$(grep -L "^From: QriousArt <info@127.0.0.1>" "$SENT"/*.txt | wc -l | tr -d " ")" = "0" ] && [ "$(grep -L "answer it" "$SENT"/*.txt | wc -l | tr -d " ")" = "0" ]'
-check "Words only: no page, no picture, nothing that follows the reader" '[ "$(grep -L "^Content-Type: text/plain; charset=utf-8" "$SENT"/*.txt | wc -l | tr -d " ")" = "0" ] && ! grep -rqiE "<[a-z]|img|href|utm_|track" "$SENT"'
+check "Words only: no page, no picture, nothing that follows the reader" '[ "$(grep -L "^Content-Type: text/plain; charset=utf-8" "$SENT"/*.txt | wc -l | tr -d " ")" = "0" ] && ! grep -rhiE "<[a-z]|img|href|utm_|track" "$SENT" | grep -vx "From: QriousArt <info@127\.0\.0\.1>" | grep -q .'
 check "THE SAME WORDS FOR EVERYONE: nothing a person typed is in one (no name, no password), and no day, sum or number of theirs" '! grep -rqF -e "Blue Fox" -e "Amber Hare" -e "$PW1" -e "$PW5" "$SENT" && ! sed "1,/^\$/d" "$SENT"/*.txt | grep -qE "[0-9]{4}-[0-9]{2}-[0-9]{2}|£|[0-9]+ (January|February|March|April|May|June|July|August|September|October|November|December)"'
 check "The only address in a letter is the one it goes to, and the site's own" '! grep -rhoE "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+" "$SENT" | grep -v "^info@127\.0\.0\.1$" | sort -u | while read -r a; do grep -rlF -- "$a" "$SENT" | while read -r f; do grep -qx "To: $a" "$f" || echo other; done; done | grep -q other'
 check "The only link in a letter is the site's own address" '! grep -rhoE "https?://[^ ]+" "$SENT" | grep -vx "http://127.0.0.1:8775" | grep -q .'
