@@ -157,7 +157,7 @@
   // QA.MOVED is empty where the site lives; at the OLD address it says "paused" or "moved" (docs/SCRIPT-NOTES.md, js/core.js).
   QA.ADDRESS = "https://aj.qriousart.com";
   QA.MOVED = { mode: "", to: "" };
-  QA.MAIN = "";
+  QA.MAIN = "https://qriousart.com";
   QA.host = function (a) { return String(a || QA.ADDRESS).replace(/^https?:\/\//, ""); };
   // THE MAIN SITE (the run mainsite, 28 Dec 2026; docs/ideas/mainsite.md). At the first address a copy can say
   // "front": the front door and the pages named here work there; every other page goes on to QA.MOVED.to.
