@@ -2031,6 +2031,11 @@
   // setSpeed, setSkip, clock, ended, playing, tl), so a page can use either.
   // Memory: one level's Painting at a time, one still picture of the level being left, and one small picture
   // of each level for the way back out.
+  // Two things a page may ask for (28 Dec 2026, the main site's front door; with neither, nothing changes):
+  // opts.zoom, a number: the zoom is never hurried. The holds, the glide in, the fade and the way back out run
+  //   at the clock's own pace whatever the speed, and the glide and the way out last this many times as long.
+  // opts.bare: on the way back out each deeper picture fades as it shrinks, so the journey ends on the first
+  //   picture alone, with nothing sitting in its zoom box.
   var Z_HOLD = 1000, Z_GLIDE = 3000, Z_FADE = 2500, Z_END = 900, Z_OUT = 1000, Z_SMALL = 1024;
   function ease(t) { t = Math.max(0, Math.min(1, t)); return t * t * (3 - 2 * t); }
 
@@ -2041,6 +2046,7 @@
     this.w = doc.w; this.h = doc.h;
     this.skip = !!opts.skip; this.speed = opts.speed || 1; this.sound = !!opts.sound;
     this.back = opts.back !== false; this.keys = !!opts.keys;
+    this.zoom = opts.zoom > 0 ? opts.zoom : 0; this.bare = !!opts.bare; this._u = 0;
     this.onframe = opts.onframe || null; this.onend = opts.onend || null;
     this.snaps = opts.snaps > 0 ? opts.snaps : 0; this.rest = opts.rest > 0 ? opts.rest : 0; this.work = 0; this._wait = 0;   // as for a Player
     this.tls = this.levels.map(function (l) { return QA.timeline(l.log); });
@@ -2057,21 +2063,27 @@
   }
   // Lays the journey out as a row of parts, each with a start and a length.
   Journey.prototype._plan = function () {
-    var n = this.levels.length, k = this.skip ? 0.5 : 1, t = 0, segs = [], self = this;
+    var n = this.levels.length, z = this.zoom, k = z || (this.skip ? 0.5 : 1), quick = this.skip && !z, t = 0, segs = [], self = this;
     function add(kind, i, len, more) {
       var s = { kind: kind, i: i, t0: t, len: len }, key;
       for (key in (more || {})) s[key] = more[key];
       segs.push(s); t += len;
     }
     for (var i = 0; i < n; i++) {
-      var dur = self.skip ? self.tls[i].totalSkip : self.tls[i].totalKeep, fade = i > 0 ? Z_FADE * k : 0;
+      var dur = self.skip ? self.tls[i].totalSkip : self.tls[i].totalKeep, fade = i > 0 ? Z_FADE * (z ? 1 : k) : 0;
       add("draw", i, Math.max(dur, fade, 1), { dur: dur, fade: fade });
-      if (i < n - 1) { add("hold", i, self.skip ? 300 : Z_HOLD); add("glide", i, Z_GLIDE * k); }
+      if (i < n - 1) { add("hold", i, quick ? 300 : Z_HOLD); add("glide", i, Z_GLIDE * k); }
     }
-    if (this.back && n > 1) { add("hold", n - 1, self.skip ? 300 : Z_END); add("out", 0, (n - 1) * Z_OUT * k); }
+    if (this.back && n > 1) { add("hold", n - 1, quick ? 300 : Z_END); add("out", 0, (n - 1) * Z_OUT * k); }
     this.segs = segs; this.total = t;
   };
   Journey.prototype.duration = function () { return this.total; };
+  // With opts.zoom: how much of what is left is the zoom, which the speed does not hurry. Without it, 0.
+  Journey.prototype.slow = function () {
+    var ms = 0, c = this.clock;
+    if (this.zoom) this.segs.forEach(function (s) { if (s.kind !== "draw") ms += Math.max(0, Math.min(s.len, s.t0 + s.len - c)); });
+    return ms;
+  };
   Journey.prototype._seg = function (t) {
     for (var i = 0; i < this.segs.length; i++) if (t < this.segs[i].t0 + this.segs[i].len) return this.segs[i];
     return this.segs[this.segs.length - 1];
@@ -2119,6 +2131,8 @@
   Journey.prototype._nest = function (i, dx, dy, dw, dh) {
     var ctx = this.ctx, W = this.w, H = this.h;
     if (dw < 2 || dx > W || dy > H || dx + dw < 0 || dy + dh < 0) return;
+    // opts.bare: level i is whole until the view is half way out of it, and gone when the view is all the way out.
+    if (this.bare && i) ctx.globalAlpha = Math.max(0, Math.min(1, (this._u - i + 1) * 2));
     ctx.drawImage(this.smalls[i], dx, dy, dw, dh);
     if (i + 1 < this.levels.length) {
       var b = QA.zoomBox(this.levels[i]);
@@ -2167,7 +2181,9 @@
       v = this._view(j, u - j);
       var k = W / v.w;
       ctx.fillStyle = (QA.PAPERS[this.doc.paper] || QA.PAPERS.white).color; ctx.fillRect(0, 0, W, H);
+      this._u = u;
       this._nest(j, -v.x * k, -v.y * k, W * k, H * k);
+      ctx.globalAlpha = 1;
     }
     return late;
   };
@@ -2177,9 +2193,10 @@
     var dt = Math.min(250, now - this._last); this._last = now;
     // The speed is for the drawing. A hold or a glide is never more than four times quicker, and a fast
     // replay stops at the end of a level's drawing, so the glide that follows is always seen.
-    var s = this._seg(this.clock), to;
-    if (s.kind === "draw") to = Math.min(this.clock + dt * this.speed, s.t0 + s.len);
-    else to = this.clock + dt * Math.min(this.speed, 4);
+    // With opts.zoom they are not hurried at all, and nor is the fade that opens the next level's drawing.
+    var s = this._seg(this.clock), to, z = this.zoom;
+    if (s.kind === "draw") to = Math.min(this.clock + dt * (z && this.clock - s.t0 < s.fade ? Math.min(this.speed, 1) : this.speed), s.t0 + s.len);
+    else to = this.clock + dt * Math.min(this.speed, z ? 1 : 4);
     this.clock = Math.min(this.total, to);
     this._draw(false, due());
     if (this.onframe) this.onframe(this);

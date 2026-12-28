@@ -964,6 +964,22 @@ if [ -f main/index.html ]; then
     && grep -qF 'QA.FRONT = QA.MOVED.mode === "front";' public/js/core.js && grep -qF 'QA.FRONT_KEEP = 3;' public/js/core.js \
     && grep -qF 'if (!shelfP && QA.FRONT) shelfP = Promise.resolve({});' public/js/core.js \
     && grep -q '^    front: true' public/js/core.js && grep -qF 'if (QA.MOVED.mode === "front" && !QA.isOn("front")) QA.MOVED.mode = "moved";' public/js/core.js || fr_bad="$fr_bad the pages of the main site, its three drawings or its empty shelf changed in js/core.js;"
+  # THE DOG DRAWS ITSELF (28 Dec 2026, Clive, from his phone: "make the fromt page auto draw and not have the zoom
+  # in pic of the apple in the dogs eye when it finishes drawing", and the zoom "slower and more detailed"). It
+  # starts by itself only once the picture is in view, on a phone too, so a visit that never reaches the picture
+  # fetches nothing heavy; never by itself for a visitor who asked for less motion; and only the front door asks
+  # the engine for the slow zoom and the bare ending: the engine does neither unless asked, and no other page asks.
+  grep -qF 'if (calm) return;' main/js/front.js && grep -qF '    }, { threshold: 0.5 }).observe($("heroBox"));' main/js/front.js \
+    && grep -qF '    if (!window.IntersectionObserver) return go();' main/js/front.js \
+    && grep -qF '    function go() { setTimeout(function () { if (!player && !document.hidden) watch(); }, 900); }' main/js/front.js \
+    && [ "$(grep -c 'watch()' main/js/front.js)" = "2" ] && [ "$(grep -c 'go()' main/js/front.js)" = "3" ] \
+    && grep -qF 'var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;' main/js/front.js \
+    && grep -qF 'rest: 1, zoom: 2, bare: true,' main/js/front.js \
+    && grep -qF 'this.zoom = opts.zoom > 0 ? opts.zoom : 0; this.bare = !!opts.bare; this._u = 0;' public/js/engine.js \
+    && grep -qF 'else to = this.clock + dt * Math.min(this.speed, z ? 1 : 4);' public/js/engine.js \
+    && grep -qF 'if (this.bare && i) ctx.globalAlpha = Math.max(0, Math.min(1, (this._u - i + 1) * 2));' public/js/engine.js \
+    && ! grep -rqE 'bare: true|zoom: [0-9]' public/js \
+    || fr_bad="$fr_bad the Dog must draw itself only once its picture is in view and never for a visitor who asked for less motion, and the slow zoom and the bare ending are the front door's alone (main/js/front.js, Journey in public/js/engine.js; run node tools/tests/front.js);"
   # The small print (leg 2, the switch smallprint): a page of words. No form, nothing to type into; it is one of the
   # main site's pages only while its switch is on; and it cannot be switched on with a blank left to fill in.
   if [ -f main/smallprint.html ]; then

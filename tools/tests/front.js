@@ -5,7 +5,8 @@
 //
 // It walks the main site as a visitor's device meets it:
 //   1. THE FRONT DOOR: it opens, in three looks, with no fault on the page; it asks the server nothing and loads
-//      nothing from another address; on a computer the demo drawing draws itself, on a pretend phone only after a tap.
+//      nothing from another address; the demo drawing draws itself once its picture is in view, on a pretend phone
+//      too (28 Dec 2026), zooms slowly and ends on the Dog alone; never by itself for a visitor who asked for less motion.
 //   2. A TEST DRAWING: Draw something now, a few strokes, Saved; the front door then offers to carry on with it.
 //   3. THREE AT A TIME: with three drawings kept, a new one is not started, and the three still open.
 //   4. THE PAGES OF THE MAIN SITE: My timeline (no word of signing in), a replay of a demo piece, its step cards.
@@ -105,16 +106,65 @@ async function shot(pg, name) { if (SHOTS) await pg.screenshot({ path: path.join
   ok('No fault on the front door.', seen.faults.length === 0, seen.faults);
   await ctx.close();
 
-  // A pretend phone: the finished picture, and the drawing only on a tap.
+  // A pretend phone (28 Dec 2026, Clive: "make the fromt page auto draw"): the finished picture, and nothing heavy
+  // fetched, until the picture is in view. Then it draws itself, the zoom is not hurried, and it ends on the Dog alone.
   ({ ctx, pg, seen } = await fresh({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }));
   await pg.goto(BASE);
   await pg.waitForTimeout(2500);
-  ok('On a phone the finished picture shows and no drawing file is fetched.', await pg.locator('#heroBox img').count() === 1 && await pg.locator('#heroBox canvas').count() === 0 && seen.art.length === 0, seen.art);
+  ok('On a phone, at the top of the page, the finished picture shows and no drawing file is fetched.', await pg.locator('#heroBox img').count() === 1 && await pg.locator('#heroBox canvas').count() === 0 && seen.art.length === 0, seen.art);
   await shot(pg, 'phone');
-  await pg.tap('#heroWatch');
+  await pg.evaluate(() => document.getElementById('hero').scrollIntoView({ block: 'center' }));
   await pg.waitForSelector('#heroBox canvas', { timeout: 15000 }).catch(() => {});
-  ok('A tap on "Watch it being drawn" draws it.', await pg.locator('#heroBox canvas').count() === 1 && seen.art.length === 1);
+  ok('Scrolled into view on a phone, the drawing starts drawing itself.', await pg.locator('#heroBox canvas').count() === 1 && (await pg.locator('#heroWatch').textContent()) === 'Pause');
+  const began = Date.now();
+  await pg.waitForFunction(() => document.getElementById('heroWatch').textContent === 'Watch it again', null, { timeout: 100000 }).catch(() => {});
+  const took = Date.now() - began;
+  ok('It draws to its end, in about 40 seconds, and the one drawing file was fetched once.', (await pg.locator('#heroWatch').textContent()) === 'Watch it again' && took > 30000 && took < 70000 && seen.art.length === 1, [took, seen.art]);
+  await shot(pg, 'phone-end');
+  // The end is the Dog alone: inside the zoom box the picture is the first level's, with nothing of the Apple on it.
+  const end = await pg.evaluate(async () => {
+    const d = await (await fetch('art/dawg.qriousart.json')).json(), L = QA.levels(d), b = QA.zoomBox(L[0]);
+    const c = document.createElement('canvas'); c.width = d.w; c.height = d.h;
+    const P = QA.renderFinal(L[0]); P.render(c.getContext('2d')); P.free();
+    const x = Math.floor(b.x), y = Math.floor(b.y), w = Math.floor(b.w), h = Math.floor(b.h);
+    const want = c.getContext('2d').getImageData(x, y, w, h).data, got = document.querySelector('#heroBox canvas').getContext('2d').getImageData(x, y, w, h).data;
+    let off = 0;
+    for (let i = 0; i < want.length; i += 4) if (Math.abs(want[i] - got[i]) + Math.abs(want[i + 1] - got[i + 1]) + Math.abs(want[i + 2] - got[i + 2]) > 30) off++;
+    // The journey laid out three ways: asked for a slow zoom, the quick replay as it was, and the full replay as it was.
+    const lens = o => {
+      const j = QA.replayer(d, document.createElement('canvas'), o), r = {};
+      j.segs.forEach(s => { if (s.kind !== 'draw') r[s.kind] = (r[s.kind] || 0) + s.len; });
+      r.slow = j.slow(); r.fade = j.segs.filter(s => s.kind === 'draw').map(s => s.fade).join(' ');
+      j.destroy();
+      return r;
+    };
+    const plans = { asked: lens({ skip: true, zoom: 2, bare: true }), quick: lens({ skip: true }), full: lens({}) };
+    // A slow zoom is not hurried: 50 times the speed, set down just inside the hold, and 1.5 seconds later.
+    // (Just inside, not on its first moment: a first frame may step back a few thousandths, into the drawing before.)
+    const j = QA.replayer(d, document.createElement('canvas'), { skip: true, speed: 50, zoom: 2, bare: true }), at = j.segs[1].t0 + 100;
+    j.seek(at); j.play();
+    await new Promise(r => setTimeout(r, 1500));
+    const moved = j.clock - at;
+    j.destroy();
+    return { levels: L.length, off: off, of: want.length / 4, plans: plans, moved: Math.round(moved) };
+  });
+  ok('It ends on the Dog alone: nothing of the Apple is left in the zoom box.', end.levels === 2 && end.off < end.of / 100, [end.levels, end.off, end.of]);
+  ok('Asked for a slow zoom, the glide in lasts 6 seconds and the way out 2, the holds are whole, and the fade is its full 2.5.',
+    JSON.stringify(end.plans.asked) === '{"hold":1900,"glide":6000,"out":2000,"slow":9900,"fade":"0 2500"}', end.plans.asked);
+  ok('Not asked, the journey is laid out exactly as it was, quick and full.',
+    JSON.stringify(end.plans.quick) === '{"hold":600,"glide":1500,"out":500,"slow":0,"fade":"0 1250"}' && JSON.stringify(end.plans.full) === '{"hold":1900,"glide":3000,"out":1000,"slow":0,"fade":"0 2500"}', [end.plans.quick, end.plans.full]);
+  ok('The speed does not hurry a slow zoom.', end.moved > 200 && end.moved < 3000, end.moved);
   ok('No fault on the phone.', seen.faults.length === 0, seen.faults);
+  await ctx.close();
+
+  // A visitor who asked their device for less motion: the picture is in view, and nothing draws until it is asked for.
+  ({ ctx, pg, seen } = await fresh({ reducedMotion: 'reduce' }));
+  await pg.goto(BASE);
+  await pg.waitForTimeout(3000);
+  ok('Asked for less motion, the finished picture stays and no drawing file is fetched.', await pg.locator('#heroBox img').count() === 1 && await pg.locator('#heroBox canvas').count() === 0 && seen.art.length === 0, seen.art);
+  await pg.click('#heroWatch');
+  await pg.waitForSelector('#heroBox canvas', { timeout: 15000 }).catch(() => {});
+  ok('A tap on "Watch it being drawn" still draws it.', await pg.locator('#heroBox canvas').count() === 1 && seen.art.length === 1);
   await ctx.close();
 
   // ---------- 2. a test drawing ----------

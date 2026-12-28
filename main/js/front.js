@@ -15,7 +15,7 @@
 
   // Where AJ's own site lives: at the main site, the address this copy says the first site moved to.
   var AJ = (QA.FRONT && QA.MOVED.to) || QA.ADDRESS;
-  var WATCH_MS = 30000;
+  var WATCH_MS = 40000;
   function $(id) { return document.getElementById(id); }
 
   function mountLooks() {
@@ -65,8 +65,7 @@
   }
 
   // ---------- the drawing that draws itself ----------
-  // The finished picture shows first. A computer or a tablet then draws it once, in about half a minute; a phone
-  // waits for a tap, so nothing heavy is fetched on a phone that did not ask (the same rule as AJ's front page).
+  // The finished picture shows first. Once in view it is drawn, in about 40 seconds, on a phone too.
   var player = null, canvas = null, docP = null, playedMs = 0, playedSince = 0, asked = 0;
   function gone() { return playedMs + (playedSince ? Date.now() - playedSince : 0); }
   function getDoc() {
@@ -99,10 +98,10 @@
       if (canvas) canvas.width = 0;
       canvas = c;
       player = QA.replayer(d, c, {
-        skip: true, speed: Math.max(1, facts.totalSkip / WATCH_MS), sound: false, snaps: 2, patch: true, rest: 1,
+        skip: true, speed: Math.max(1, facts.totalSkip / WATCH_MS), sound: false, snaps: 2, patch: true, rest: 1, zoom: 2, bare: true,
         onframe: function (pl) {
           if (pl.ended) return;
-          var left = pl.duration() - pl.clock, time = WATCH_MS - gone();
+          var z = pl.slow ? pl.slow() : 0, left = pl.duration() - pl.clock - z, time = WATCH_MS - gone() - z;
           if (left > 0 && left / pl.speed > Math.max(time, 400)) pl.setSpeed(left / Math.max(time, 400));
         },
         onend: function () {
@@ -127,9 +126,13 @@
     if (!QA.replayer) { btn.hidden = true; return; }
     btn.addEventListener("click", watch);
     document.addEventListener("visibilitychange", function () { if (document.hidden) pause(); });
-    var phone = window.matchMedia && window.matchMedia("(pointer: coarse)").matches && Math.min(window.innerWidth, window.innerHeight) < 600;
     var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!phone && !calm) setTimeout(function () { if (!player && !document.hidden) watch(); }, 900);
+    function go() { setTimeout(function () { if (!player && !document.hidden) watch(); }, 900); }
+    if (calm) return;
+    if (!window.IntersectionObserver) return go();
+    new IntersectionObserver(function (e, o) {
+      if (e[e.length - 1].isIntersecting) { o.disconnect(); go(); }
+    }, { threshold: 0.5 }).observe($("heroBox"));
   }
 
   // ---------- carry on drawing: what this device keeps ----------
