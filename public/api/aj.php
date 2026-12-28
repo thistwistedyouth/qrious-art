@@ -240,6 +240,24 @@ const FIRST_SITE = 'https://qriousart.com';
 function madeHere(array $s): bool { return ($s['at'] ?? FIRST_SITE) === SITE; }
 const KINDS = ['art', 'paper'];
 const MAX_HIDDEN = 1000;
+// THE MAIN SITE'S FREE ACCOUNTS (the run accounts, 28 Dec 2026; docs/ideas/mainsite.md, THE CONTRACT). They exist
+// only in the state 'front' (MOVED_MODE, above), which only the copy made for the first address ever says, and only
+// with the switch `accounts` on. Where the site lives none of this answers. Every name here starts with acct.
+const ACCT_COOKIE = 'qa_acct';
+const ACCT_MAX = 300;          // free accounts at opening: at this many, sign-up shuts itself until Clive raises it
+const ACCT_KEEP = 3;           // drawings an account keeps: My timeline and the scrapbook together
+const ACCT_BIN = 3;            // and up to three more in its recycle bin
+const ACCT_CODE = 1800;        // a code of six numbers lasts 30 minutes (and takes MAX_TRIES tries)
+const ACCT_NAME = 30;          // the longest made-up name of a sketchbook (the shortest is 2)
+const ACCT_MAIL = 190;         // the longest email address taken
+const ACCT_SENT_ONE = 3;       // codes sent to one address in an hour
+const ACCT_SENT_ALL = 60;      // codes sent across the whole site in an hour
+const ACCT_FROM_ONE = 20;      // sign-ups from one internet address in a day (kept as a scrambled fingerprint)
+const ACCT_ALL_TRIES = 300;    // wrong passwords and codes across all addresses in 15 minutes before every sign-in rests
+const ACCT_DEVICES = 5;        // devices signed in to one account at once
+// The date of the small print an account agrees to (main/smallprint.html). Set on the day accounts go live, with the
+// page's own date: tools/check.sh will not let the switch `accounts` be on while either still says DATE-TO-SET.
+const ACCT_PRINT = 'DATE-TO-SET';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -258,9 +276,13 @@ function privateDir(): string
 {
     static $dir = null;
     if ($dir !== null) return $dir;
-    $outside = dirname(__DIR__, 2) . '/qriousart-private';
+    // THE MAIN SITE (the state 'front', the run accounts) keeps what it keeps in A FOLDER OF ITS OWN. The old folder
+    // there (AJ's and her friends' logins as at the pause) is set aside by never being opened: in that state this
+    // program never reads it, writes it, renames it, moves it or deletes it. So an old login can never open there.
+    $main = MOVED_MODE === 'front';
+    $outside = dirname(__DIR__, 2) . ($main ? '/qriousart-main-private' : '/qriousart-private');
     if ((is_dir($outside) || @mkdir($outside, 0700, true)) && is_writable($outside)) return $dir = $outside;
-    $inside = __DIR__ . '/private';
+    $inside = __DIR__ . ($main ? '/main-private' : '/private');
     if (!is_dir($inside)) @mkdir($inside, 0700, true);
     if (!is_file($inside . '/.htaccess')) @file_put_contents($inside . '/.htaccess', "Require all denied\n");
     if (!is_dir($inside) || !is_writable($inside)) out(500, ['error' => 'store']);
@@ -1317,6 +1339,41 @@ function sharePage($d): void
     exit;
 }
 
+// ---------------------------------------------------------------- the main site's post (the run accounts)
+// An email address, looked over: plain letters and numbers and . _ % + - before the @, a plain name after it, 190
+// characters at most. Anything else, a line break or a space among it, is refused here, BEFORE any letter is made:
+// '' if it will not do. The name after the @ is put in small letters; what is before it stays as typed.
+function acctMail($m): string
+{
+    if (!is_string($m)) return '';
+    $m = trim($m);
+    if ($m === '' || strlen($m) > ACCT_MAIL || !preg_match('/^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9.-]{4,120}$/D', $m)) return '';
+    [$who, $where] = explode('@', $m);
+    $where = strtolower($where);
+    if ($who[0] === '.' || substr($who, -1) === '.' || strpos($who, '..') !== false) return '';
+    if (!preg_match('/^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/D', $where)) return '';
+    return filter_var($who . '@' . $where, FILTER_VALIDATE_EMAIL) === false ? '' : $who . '@' . $where;
+}
+
+// One letter, by the server's own post and no other company's. From the info address at this site, made from the
+// site's own address and never typed. Words only. The only thing in it that a person typed is the address it goes to.
+// ON PHP'S OWN SERVER (a session's computer, the tests) A LETTER IS WRITTEN INTO A FOLDER AND NEVER SENT;
+// on the real server that folder is never written. tools/check.sh holds both.
+function acctPost(string $to, string $subject, string $body): bool
+{
+    if ($to === '' || acctMail($to) !== $to || preg_match('/[\r\n]/', $subject)) return false;
+    $from = 'info@' . parse_url(SITE, PHP_URL_HOST);
+    $head = ['From: QriousArt <' . $from . '>', 'Reply-To: ' . $from, 'MIME-Version: 1.0',
+        'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', 'Auto-Submitted: auto-generated'];
+    if (PHP_SAPI === 'cli-server') {
+        $dir = privateDir() . '/acct-post';
+        if (!is_dir($dir) && !@mkdir($dir, 0700, true)) return false;
+        $name = sprintf('%.4f', microtime(true)) . '-' . bin2hex(random_bytes(3)) . '.txt';
+        return @file_put_contents($dir . '/' . $name, 'To: ' . $to . "\n" . implode("\n", $head) . "\nSubject: " . $subject . "\n\n" . $body) !== false;
+    }
+    return @mail($to, $subject, str_replace("\n", "\r\n", $body), implode("\r\n", $head), '-f' . $from);
+}
+
 // ---------------------------------------------------------------- the questions
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
@@ -1338,6 +1395,29 @@ if (MOVED_MODE === 'moved') {
     out(410, ['error' => 'moved', 'to' => MOVED_TO]);
 }
 if (MOVED_MODE === 'paused' && $method !== 'GET' && $method !== 'HEAD') out(503, ['error' => 'moving', 'to' => MOVED_TO]);
+
+// THE MAIN SITE'S ACCOUNTS (the run accounts). WHERE THE SITE LIVES, and at a paused address, EVERY acct QUESTION IS
+// REFUSED, before anything is looked at: there are no accounts there, and nothing there can make one.
+if (MOVED_MODE !== 'front' && strncmp($a, 'acct', 4) === 0) out(404, ['error' => 'unknown']);
+// THE STATE 'front': the main site, in the copy made for the first address, with the switch `accounts` on. A share
+// link is forwarded as a moved address forwards it. The acct questions answer. The locker's drawing questions go on
+// to the locker's own code below, where the sketchbook is the signed-in ACCOUNT'S one sketchbook and no other
+// (lockerBook). EVERYTHING ELSE IS REFUSED AS A MOVED ADDRESS REFUSES IT: AJ's sign-in, the invite words, the
+// name-and-password sketchbook login, friends, what is on show, the timelines. Nothing of AJ's is read or changed.
+const FRONT_LOCKER = ['locker-list', 'locker-thumb', 'locker-put', 'locker-add', 'locker-pic', 'locker-mark', 'locker-take', 'locker-get'];
+if (MOVED_MODE === 'front') {
+    $read = $method === 'GET' || $method === 'HEAD';
+    if ($read && $a === 'share') {
+        $d = $_GET['d'] ?? null;
+        $to = MOVED_TO . (is_string($d) && preg_match('/^[A-Za-z][A-Za-z0-9_-]{0,63}$/D', $d) ? '/api/aj.php?a=share&d=' . $d : '/');
+        header('Content-Type: text/html; charset=utf-8');
+        header('Location: ' . $to, true, 302);
+        echo '<!DOCTYPE html><title>QriousArt has moved</title><p><a href="', htmlspecialchars($to, ENT_QUOTES, 'UTF-8'), '">QriousArt has moved. This drawing is here now.</a></p>';
+        exit;
+    }
+    if ($read && $a === 'ping') out(200, ['ok' => true, 'app' => 'qriousart', 'moved' => MOVED_TO, 'front' => true]);
+    if (strncmp($a, 'acct', 4) !== 0 && !in_array($a, FRONT_LOCKER, true)) out(410, ['error' => 'moved', 'to' => MOVED_TO]);
+}
 
 if ($method === 'GET' || $method === 'HEAD') {
     if ($a === 'ping') out(200, ['ok' => true, 'app' => 'qriousart']);

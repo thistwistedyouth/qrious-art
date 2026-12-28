@@ -40,6 +40,9 @@
     });
     // The small print (leg 2, the switch `smallprint`): what points at it is hidden in the page and shown only when it is on.
     Array.prototype.forEach.call(document.querySelectorAll("[data-small]"), function (e) { e.hidden = !QA.isOn("smallprint"); });
+    // The words about accounts (the run accounts, the switch `accounts`): where the small print would say something
+    // different once accounts are open, it holds both wordings, and shows the one that is true.
+    Array.prototype.forEach.call(document.querySelectorAll("[data-acct]"), function (e) { e.hidden = (e.getAttribute("data-acct") === "on") !== QA.isOn("accounts"); });
   }
 
   // ---------- the drawing that draws itself ----------

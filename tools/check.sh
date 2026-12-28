@@ -1001,6 +1001,59 @@ grep -q '^    friendsonly: true' public/js/core.js \
 [ -z "$fo_bad" ] && ok "AJ's studio for AJ and her friends only (switch friendsonly): it counts only once the main site is live${fo_want:+ (it is: the setting says front)}, holds only a NEW studio drawing, never one the device keeps, and turns nobody away when the server does not answer." \
   || say "AJ's studio for AJ and her friends only changed:$fo_bad Read docs/ideas/mainsite.md, and run node tools/tests/friendsonly.js."
 
+# ---------------------------------------------------------------- 3d. the main site's free accounts (the run accounts, 28 Dec 2026)
+# docs/ideas/mainsite.md, THE CONTRACT (Clive: "yes to the rest. Can we make a one stop relay for these legs."). A SAFE
+# part: built on a side line, both switches off, live only on his "Yes, go live". Held here: the two switches; the
+# numbers (300 accounts, three drawings kept, three more in the bin); in the state "front" the server's program opens
+# only the main site's own private folder, never the old one; where the site lives every acct question is refused
+# before anything is looked at; in the state "front" everything but the acct questions and the locker's eight drawing
+# questions is refused as moved; a letter is written into a folder ONLY on PHP's own server, and sent by the
+# server's own post everywhere else; and accounts cannot be switched on while the small print's date is not set.
+ac_bad=""
+A=public/api/aj.php
+grep -qE '^    accounts: (true|false),' public/js/core.js && grep -qE '^    joinopen: (true|false),' public/js/core.js || ac_bad="$ac_bad the switches accounts and joinopen are not both in js/core.js;"
+grep -q '^    joinopen: true,' public/js/core.js && ! grep -q '^    accounts: true,' public/js/core.js && ac_bad="$ac_bad the front door's buttons (joinopen) are switched on without accounts;"
+grep -q '^const ACCT_MAX = 300; ' $A && grep -q '^const ACCT_KEEP = 3; ' $A && grep -q '^const ACCT_BIN = 3; ' $A \
+  || ac_bad="$ac_bad the numbers changed (300 free accounts, three drawings kept, three more in the bin: ask Clive first);"
+grep -q '^const ACCT_CODE = 1800; ' $A && grep -q "^const ACCT_COOKIE = 'qa_acct';" $A || ac_bad="$ac_bad a code no longer lasts 30 minutes, or the account's cookie changed its name;"
+pd="$(sed -n '/^function privateDir/,/^}/p' $A)"
+echo "$pd" | grep -qF "\$main = MOVED_MODE === 'front';" \
+  && echo "$pd" | grep -qF "\$outside = dirname(__DIR__, 2) . (\$main ? '/qriousart-main-private' : '/qriousart-private');" \
+  && echo "$pd" | grep -qF "\$inside = __DIR__ . (\$main ? '/main-private' : '/private');" \
+  && [ "$(grep -c "qriousart-private'" $A)" = "1" ] && [ "$(grep -c "dirname(__DIR__, 2)" $A)" = "1" ] && [ "$(grep -c "__DIR__ \. " $A)" = "2" ] \
+  || ac_bad="$ac_bad the private folder: in the state front the program must open qriousart-main-private and never the old folder (privateDir);"
+ac_gate="$(grep -n "^if (MOVED_MODE !== 'front' && strncmp(\$a, 'acct', 4) === 0) out(404, \['error' => 'unknown'\]);$" $A | cut -d: -f1)"
+ac_front="$(grep -n "^if (MOVED_MODE === 'front') {$" $A | cut -d: -f1)"
+ac_get="$(grep -n "^if (\$method === 'GET' || \$method === 'HEAD') {" $A | cut -d: -f1)"
+[ -n "$ac_gate" ] && [ -n "$ac_front" ] && [ -n "$ac_get" ] && [ "$ac_gate" -lt "$ac_front" ] && [ "$ac_front" -lt "$ac_get" ] \
+  || ac_bad="$ac_bad where the site lives an acct question must be refused before every other question (the line after the move's block);"
+fb="$(sed -n "/^if (MOVED_MODE === 'front') {$/,/^}/p" $A)"
+grep -qF "const FRONT_LOCKER = ['locker-list', 'locker-thumb', 'locker-put', 'locker-add', 'locker-pic', 'locker-mark', 'locker-take', 'locker-get'];" $A \
+  && echo "$fb" | grep -qF "if (strncmp(\$a, 'acct', 4) !== 0 && !in_array(\$a, FRONT_LOCKER, true)) out(410, ['error' => 'moved', 'to' => MOVED_TO]);" \
+  && echo "$fb" | grep -qF "header('Location: ' . \$to, true, 302);" \
+  && [ "$(grep -c "MOVED_MODE === 'front'" $A)" -ge 2 ] \
+  || ac_bad="$ac_bad in the state front everything but the acct questions and the locker's eight drawing questions must be refused as moved, and a share link forwarded;"
+po="$(sed -n '/^function acctPost/,/^}/p' $A)"
+[ "$(grep -c "PHP_SAPI" $A)" = "1" ] && [ "$(grep -c "acct-post" $A)" = "1" ] && [ "$(grep -cE '(^|[^a-zA-Z_>])mail\(' $A)" = "1" ] \
+  && echo "$po" | grep -qF "if (PHP_SAPI === 'cli-server') {" && echo "$po" | grep -qF "\$dir = privateDir() . '/acct-post';" \
+  && echo "$po" | grep -qF "return @mail(\$to, \$subject, " && echo "$po" | grep -qF "\$from = 'info@' . parse_url(SITE, PHP_URL_HOST);" \
+  && echo "$po" | grep -qF "if (\$to === '' || acctMail(\$to) !== \$to || preg_match('/[\\r\\n]/', \$subject)) return false;" \
+  && [ "$(echo "$po" | grep -n "PHP_SAPI === 'cli-server'" | cut -d: -f1)" -lt "$(echo "$po" | grep -n "acct-post" | cut -d: -f1)" ] \
+  && [ "$(echo "$po" | grep -n "^    }$" | head -1 | cut -d: -f1)" -lt "$(echo "$po" | grep -n "return @mail(" | cut -d: -f1)" ] \
+  && ! grep -qiE 'smtp|fsockopen|curl_|sendgrid|mailgun|postmark|api\.' $A \
+  || ac_bad="$ac_bad the post: a letter must be written into a folder only on PHP's own server (acctPost), sent by the server's own post otherwise, from the info address made from SITE, and never to an odd address;"
+# The small print says both wordings and shows the true one; accounts cannot be on with its date not set, and the
+# date the server notes with an account's ticks is the page's own.
+ac_day="$(grep -oE '<time data-acct="on" hidden datetime="[^"]*"' main/smallprint.html | sed -E 's/.*datetime="//; s/"$//')"
+grep -qF 'e.hidden = (e.getAttribute("data-acct") === "on") !== QA.isOn("accounts");' main/js/front.js \
+  && [ "$(grep -o 'data-acct="on"' main/smallprint.html | wc -l | tr -d ' ')" = "$(grep -o 'data-acct="on" hidden' main/smallprint.html | wc -l | tr -d ' ')" ] \
+  && ! grep -q 'data-acct="off" hidden' main/smallprint.html && [ -n "$ac_day" ] && grep -q "^const ACCT_PRINT = '${ac_day}';" $A \
+  || ac_bad="$ac_bad the small print must hold its words about accounts hidden until the switch shows them, and its date must be the one the server notes (ACCT_PRINT);"
+grep -q '^    accounts: true,' public/js/core.js && { grep -rqE 'DATE-TO-SET|DATE TO SET' main $A || ! echo "$ac_day" | grep -qE '^20[0-9]{2}-[01][0-9]-[0-3][0-9]$'; } && ac_bad="$ac_bad accounts are switched on while the small print's new date is not set (DATE-TO-SET in main/smallprint.html and public/api/aj.php);"
+[ -x tools/accounts-test.sh ] || ac_bad="$ac_bad tools/accounts-test.sh is missing;"
+[ -z "$ac_bad" ] && ok "The main site's free accounts (switches accounts and joinopen, the run accounts): 300 accounts, three drawings and three in the bin; the state front opens only the main site's own private folder and refuses everything of AJ's; where the site lives every acct question is refused; a letter is written to a folder only on PHP's own server." \
+  || say "The main site's free accounts changed:$ac_bad Read docs/ideas/mainsite.md (THE CONTRACT), ask Clive first, then run bash tools/accounts-test.sh."
+
 # ---------------------------------------------------------------- 4. the weight
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
 # efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the

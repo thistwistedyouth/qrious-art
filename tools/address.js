@@ -121,7 +121,7 @@ function strays(a) {
   (function each(dir, rel) {
     fs.readdirSync(dir, { withFileTypes: true }).forEach(e => {
       const r = rel ? rel + '/' + e.name : e.name, f = path.join(dir, e.name);
-      if (e.isDirectory()) { if (!/^(art|paper|doodles|shelf|private)$/.test(r) && r !== 'api/private') each(f, r); return; }
+      if (e.isDirectory()) { if (!/^(art|paper|doodles|shelf|private)$/.test(r) && r !== 'api/private' && r !== 'api/main-private') each(f, r); return; }
       if (!/\.(html|js|css|php|txt|json|htaccess)$|^\.htaccess$/.test(e.name) || e.name === 'index.json') return;
       look(f, 'public/' + r, r.endsWith('.html') && !r.includes('/') ? R.html : R[r]);
     });
