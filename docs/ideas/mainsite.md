@@ -287,3 +287,39 @@ Each leg adds to this. What a leg tried is at its end. What the builder decided,
 26. THE FRONT DOOR HOLDS BOTH WORDINGS for four sentences (A5), as the small print does: today's, and the one that is true once the buttons are on. The new ones: "Your drawing stays on your device, and in your free account if you make one."; "An account is held by an adult."; "Nothing you draw is sent to us unless you make a free account: then up to three drawings are kept on our server as well, so that they open on any device you sign in on."; "A free account lets those three follow you from one device to another. A membership, when it opens, keeps many more." They are Clive's to change.
 27. THE WALK OF LEG A5 IS THE KEPT TEST, not a second script thrown away afterwards: whoever changes accounts later can walk it again by one command.
 28. THE SMALL PRINT IN A BOX (28 Dec 2026, after step one was live, on Clive's ask). The sign-up form's tick is given only by the tick at the end of the small print, in a box over the page. The box copies the words from the small print page itself (a hidden frame of that one page of the same site, read once and removed), so there is one small print and never two. If the words do not come, the box says so with a link, and the tick is still there, so nobody is stuck. A very old browser with no such box gets the page in a new tab and the tick on the form, as before.
+
+## Settled and proposed in chat, 28 Dec 2026 (for leg 4, membership, and leg 5, sharing). NOTES ONLY: NOTHING IS PLANNED OR BUILT FROM THIS
+Written 28 Dec 2026 from what Clive said in the chat that day. NO PRICES AND NO COMPANY OR TAX NOTES ARE WRITTEN HERE: this project is public, and Clive keeps those in his private plan. The relay `accounts` and its side line are not touched by this. Legs 4 and 5 are still "not started" (`docs/RELAY.md`).
+
+### Settled by Clive: Stripe
+- A SEPARATE STRIPE ACCOUNT FOR QRIOUS ART EXISTS, IN TEST MODE. (Test mode is Stripe's practice mode: made-up cards work and no money moves.)
+- PAYMENT IS BY STRIPE'S PREBUILT CHECKOUT, ON STRIPE'S OWN PAGE, NEVER EMBEDDED. The person leaves our site for Stripe's page and comes back afterwards. So the card is typed only there, and nothing is loaded into our pages from another site (rules 5 and 9 of the main site's own rules).
+- THE NAME ON A CARD STATEMENT IS "QRIOUS ART".
+- THE TEST SECRET KEY, if Clive has added it, is the GitHub secret `STRIPE_TEST_SECRET_KEY` (a locked setting, like the server's logins). NOT CHECKED: a session cannot see the list of locked settings, so whether it is there is Clive's to say.
+- THE WEBHOOK SECRET COMES LATER. (A webhook is the message Stripe sends our server when a payment happens. Its secret is how the server knows the message is really from Stripe.)
+- A KEY IS NEVER ASKED FOR IN THE CHAT, and never written in a file of the project.
+
+### Not settled: how the key reaches the server
+THE FACT: a GitHub secret is read only by the upload (`.github/workflows/publish.yml`), while it runs. The server's program needs the key where the program runs, at the first address. What the main site keeps is in a private folder of its own: `qriousart-main-private` beside the web folder, or `api/main-private/` inside it where the first cannot be made (`public/api/aj.php`). Which of the two the live site uses is Clive's to look at on the host.
+TWO WAYS. A SESSION'S ADVICE, WAITING FOR CLIVE'S WORD:
+1. BY HAND (advised). Clive makes one small file in that private folder with the host's file manager and pastes the key into it. The key goes from Stripe's page to the host's page and nowhere else: not through GitHub, the chat or the project. Nothing is added to the upload. A new key later is the same few clicks, and the exact clicks are given to him when the leg is planned. The GitHub secret is then not needed.
+2. BY THE UPLOAD. A new step writes the locked setting into a file and sends it to the server. It costs more than it saves: the upload is a held, SAFE recipe (the quick round fails if an upload step changes), so it needs Clive's yes and new checks; the upload's login may not reach a folder outside the web folder, and a key inside the web folder leans on one lock file alone; the key then lives in two places; and the run's own log must never show it.
+EITHER WAY, FOR THE BUILDER: the program reads the key from that one file only, and never puts it in an answer to a browser, a log or a letter. The quick round should fail on anything shaped like a Stripe key anywhere in the project. The test key is a secret too. A session tries paying with a pretend Stripe and made-up people only; the first try against Stripe itself, in test mode, is Clive's, on the server.
+
+### To settle before members' drawings are kept: the hosting
+Clive is asking the hosting company (20i) two things: (1) whether its policy allows the private folder, where accounts and drawings are kept on the server outside the pages; (2) whether its backups cover that folder. Until both are answered, no plan leans on a backup, and nothing on the site or in the small print promises one. Earlier the same day Clive said "the hosting company does backups"; how long they are kept was already his open question (`DECISIONS.md`).
+WATCH OUT (a session's reading): free accounts, live since 28 Dec 2026, already keep up to three drawings each in that same private folder. So the two answers matter for what is live today, not only for members later.
+
+### Proposed, NOT AGREED: for Clive to confirm before any plan is made
+1. DRAWING BUDDIES: one person buys and gifts places; the group shares a private timeline; up to six people.
+2. A PLACE CAN BE GIVEN AGAIN, BUT AN ACCOUNT CANNOT.
+3. A NAME SHOWN TO ANYONE ELSE IS PICKED FROM THE SITE'S OWN LISTS, NOT TYPED.
+4. A PIECE GOES PUBLIC ONLY BY A SUBMIT BUTTON AND APPROVAL, and Clive or the member can take it down.
+5. GROUPS ARE FOR ADULTS ONLY AT LAUNCH, and a child is only ever inside their own parent's account.
+6. GROUP SITES ON THEIR OWN DOMAIN COME LATER, BY APPOINTMENT.
+EACH OF THESE CHANGES RULE 4 (private from the start; sharing only by a private link), SO THE SMALL PRINT CHANGES FIRST (rule 10), with a new date, and the rule in `CLAUDE.md` and `docs/ideas/main-rules.md` changes with it, on Clive's word. UNTIL HE CONFIRMS, RULE 4 STANDS AS WRITTEN and nobody plans or builds from this list.
+WHAT A PLAN WOULD HAVE TO ANSWER (a session's reading, not Clive's words): (a) the numbers: a group of up to six beside rule 6's four sketchbooks in a family, and a gifted place beside rule 5's gift; (b) a timeline a group shares is people seeing each other's drawings, which brings the written safety checks leg 5 already carries; (c) when a place is given again, what becomes of the drawings of the person who had it (rule 7: nothing is lost without warning); (d) a name picked from a list beside the sketchbook's made-up name, which can be typed today; (e) who approves a piece that is submitted, and where a public piece is shown; (f) rule 1 already keeps a child inside an adult's account, so point 5 fits it.
+
+### Also from the chat that day, not agreed
+- A session offered its picks for a builder's other open questions (stopping a renewal on Stripe's own page, refunds done by Clive's hand in Stripe, receipts sent by Stripe, one sign-in for a family, what a shared page shows, how a report is dealt with, separate switches for paying and sharing). Clive has not answered them, and the proposals above overtake some (gifts, names). They are asked again when a plan is made.
+- A plan will need one daily timed job at the host, for the reminders and the yearly tidy of unused free accounts: Clive's hands, with exact clicks given then.
