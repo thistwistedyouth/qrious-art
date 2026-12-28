@@ -973,6 +973,26 @@ if [ -f main/index.html ]; then
     || say "The main site changed:$fr_bad Read docs/ideas/mainsite.md, and run node tools/tests/front.js."
 fi
 
+# ---------------------------------------------------------------- 3c. AJ's studio for AJ and her friends only (28 Dec 2026)
+# The switch friendsonly (Clive, 27 and 28 Dec 2026: "Yes", and "Just studio"). It counts only once the main site is
+# live: QA.MAIN is written by tools/address.js from the one setting, and is empty until the setting says "front".
+# Held here: the line is the setting's; only the studio's two doors to a NEW drawing are held; the server is asked
+# through QA.aj.me alone (a device that never signed in asks nothing); nobody is turned away when the server does
+# not answer; a drawing the device keeps is never held; and the notice has no link to the sign-in page (rule above).
+fo_bad=""
+fo_want=""; [ "$(node tools/address.js --plan 2>/dev/null | sed -n 's/^old_mode=//p')" = "front" ] && fo_want="$(node tools/address.js --plan | sed -n 's/^old=//p')"
+grep -qF "  QA.MAIN = \"${fo_want}\";" public/js/core.js || fo_bad="$fo_bad js/core.js does not say the main site's address as the setting has it (node tools/address.js --write);"
+grep -q '^    friendsonly: true' public/js/core.js \
+  && grep -qF 'QA.FRIENDS_ONLY = !QA.MOVED.mode && /^https?:\/\/[a-z0-9.:-]+$/.test(QA.MAIN) && QA.MAIN !== QA.ADDRESS && location.origin === QA.ADDRESS && QA.isOn("friendsonly");' public/js/core.js || fo_bad="$fo_bad when it counts changed in js/core.js;"
+[ "$(grep -l 'FRIENDS_ONLY' public/js/*.js | tr '\n' ' ')" = "public/js/core.js public/js/studio.js " ] || fo_bad="$fo_bad a script other than the studio's holds a door;"
+[ "$(grep -c 'QA.FRIENDS_ONLY' public/js/studio.js)" = "4" ] \
+  && grep -qF 'return QA.aj.me().then(function (m) { return !m || !m.ok || !!m.signedIn; }, function () { return true; });' public/js/studio.js \
+  && grep -qF 'if (QA.FRIENDS_ONLY && !showNew.friend) { friendRoom().then(function (ok) { if (!ok) { friendOnly(); return; }' public/js/studio.js \
+  && grep -qF 'if (QA.FRIENDS_ONLY && !fresh.friend) { friendRoom().then(function (ok) { if (!ok) { friendOnly(); return; }' public/js/studio.js || fo_bad="$fo_bad the studio's two doors, or who is let through, changed;"
+[ -f tools/tests/friendsonly.js ] || fo_bad="$fo_bad tools/tests/friendsonly.js is missing;"
+[ -z "$fo_bad" ] && ok "AJ's studio for AJ and her friends only (switch friendsonly): it counts only once the main site is live${fo_want:+ (it is: the setting says front)}, holds only a NEW studio drawing, never one the device keeps, and turns nobody away when the server does not answer." \
+  || say "AJ's studio for AJ and her friends only changed:$fo_bad Read docs/ideas/mainsite.md, and run node tools/tests/friendsonly.js."
+
 # ---------------------------------------------------------------- 4. the weight
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
 # efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the

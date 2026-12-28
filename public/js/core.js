@@ -134,6 +134,7 @@
     shape: true, // the studio: Move or resize in Layers (move, resize, turn, flip), the step "shape" with m (20 Dec 2026). Off, the button is gone
     move: true,  // "Move my things": one file of everything kept on this device, for every sketchbook on it, and opening it again (27 Dec 2026, move.html, js/move.js; the run newhome). Off, the page and its links are gone; a moved site still forwards
     front: true, // THE MAIN SITE (28 Dec 2026, the run mainsite; docs/ideas/mainsite.md): only counts at the first address, in a copy stamped "front" (the front door, main/, and a studio that keeps three drawings on the device). Off, that copy behaves as a "moved" one again: every page goes on to AJ's address
+    friendsonly: true, // AJ's studio is for AJ and her friends (28 Dec 2026, the run mainsite): only counts once the main site is live (QA.MAIN is set by tools/address.js). A new studio drawing is then started only for someone signed in; everyone else is shown the way to the main site. Off, anyone can start one, as before
     share: true, // Share this replay and Share this image, for drawings on show only (26 Dec 2026, js/share.js; the page WhatsApp reads is ?a=share in api/aj.php). Off, the buttons are gone
     warp: true // the studio: Warp in Layers and on the Move bar, the step "shape" with box and w (20 Dec 2026). Off, the button is gone
   };
@@ -152,10 +153,11 @@
   // The name a thing is kept under in this browser: its old name in the first sketchbook, name-dad in the second.
   QA.bookKey = function (name) { var b = QA.book(); return b ? name + "-" + b : name; };
   // ---------- the site's address, and a move to a new one (the run newhome, 27 Dec 2026; docs/ideas/newhome.md) ----------
-  // tools/address.js writes the next two lines from the one setting, tools/site.json: never by hand.
+  // tools/address.js writes the next three lines from the one setting, tools/site.json: never by hand.
   // QA.MOVED is empty where the site lives; at the OLD address it says "paused" or "moved" (docs/SCRIPT-NOTES.md, js/core.js).
   QA.ADDRESS = "https://aj.qriousart.com";
   QA.MOVED = { mode: "", to: "" };
+  QA.MAIN = "";
   QA.host = function (a) { return String(a || QA.ADDRESS).replace(/^https?:\/\//, ""); };
   // THE MAIN SITE (the run mainsite, 28 Dec 2026; docs/ideas/mainsite.md). At the first address a copy can say
   // "front": the front door and the pages named here work there; every other page goes on to QA.MOVED.to.
@@ -163,6 +165,12 @@
   QA.FRONT = QA.MOVED.mode === "front";
   QA.FRONT_PAGES = ["", "index.html", "studio.html", "replay.html", "steps.html", "lesson.html", "timeline.html", "move.html"];
   QA.frontPage = function (href) { return QA.FRONT_PAGES.indexOf(String(href || "").split(/[?#]/)[0].split("/").pop()) !== -1; };
+  // AJ AND HER FRIENDS ONLY (the switch `friendsonly`; Clive, 27 and 28 Dec 2026: "Yes", and "Just studio"). Where
+  // the site lives, ONCE THE MAIN SITE IS LIVE (QA.MAIN says its address), the studio starts a new drawing only for
+  // someone signed in: AJ, or a friend she invited. Everyone else is shown the way to the main site. A drawing the
+  // device already keeps still opens. Before the main site is live this is false and nothing changes. It counts only
+  // AT THE ADDRESS THE SITE LIVES AT: on a computer where the site is only being looked at or tested, anyone draws.
+  QA.FRIENDS_ONLY = !QA.MOVED.mode && /^https?:\/\/[a-z0-9.:-]+$/.test(QA.MAIN) && QA.MAIN !== QA.ADDRESS && location.origin === QA.ADDRESS && QA.isOn("friendsonly");
   QA.FRONT_KEEP = 3;   // how many studio drawings a device keeps at the main site before an account (Clive, 27 Dec 2026)
   // How many things of a person's own this device keeps, in every sketchbook on it. A store that is not there
   // is never made by looking. If the device will not say, the answer is -1, which counts as "something".

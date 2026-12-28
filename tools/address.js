@@ -27,7 +27,7 @@
 // THE PLACES (each a pattern, so a new page is covered without a new line here):
 //   public/*.html      the address and picture a message app shows (og:url, og:image), and any
 //                      <span class="qa-host">...</span>, which shows the address without its https://
-//   public/js/core.js  QA.ADDRESS and QA.MOVED, which every other script reads
+//   public/js/core.js  QA.ADDRESS, QA.MOVED and QA.MAIN, which every other script reads
 //   public/api/aj.php  SITE, MOVED_MODE and MOVED_TO
 'use strict';
 const fs = require('fs'), path = require('path');
@@ -73,7 +73,10 @@ function rules(a, m) {
     html: page,
     'js/core.js': [
       [/^(  QA\.ADDRESS = ")[^"]*(";)/m, '$1' + a + '$2'],
-      [/^(  QA\.MOVED = \{ mode: ")[^"]*(", to: ")[^"]*(" \};)/m, '$1' + m.mode + '$2' + m.to + '$3']
+      [/^(  QA\.MOVED = \{ mode: ")[^"]*(", to: ")[^"]*(" \};)/m, '$1' + m.mode + '$2' + m.to + '$3'],
+      // QA.MAIN: where the site lives, the address of the MAIN SITE once the first address is one ("front"); empty
+      // before that, and empty in every copy made for the first address itself.
+      [/^(  QA\.MAIN = ")[^"]*(";)/m, '$1' + (m.main || '') + '$2']
     ],
     'api/aj.php': [
       [/^(const SITE = ')[^']*(';)/m, '$1' + a + '$2'],
@@ -82,7 +85,7 @@ function rules(a, m) {
     ]
   };
 }
-const must = { 'js/core.js': 2, 'api/aj.php': 3 };   // how many of its lines each of these must have
+const must = { 'js/core.js': 3, 'api/aj.php': 3 };   // how many of its lines each of these must have
 // ONE ADDRESS IS NAMED ON PURPOSE AND NEVER CHANGES, wherever the site lives: the address sign-ins were made at
 // before their notes said where (public/api/aj.php, madeHere). After a move it must still say the first address.
 const FIRST = /^const FIRST_SITE = 'https:\/\/qriousart\.com';$/m;
@@ -184,23 +187,27 @@ if (args[0] === '--stamp') {
   if (mode && mode !== 'paused' && mode !== 'moved' && mode !== 'front') die('--mode is paused, moved or front.');
   if (mode && (!fine(to, true) || to === a)) die('--mode needs --to, the address the site lives at now, and it cannot be the same address.');
   if (!mode && to) die('--to goes with --mode.');
+  // --main <address>: for a TEST copy of the site where it lives, as it is once the main site is live at <address>.
+  const main = opt('--main');
+  if (main && (mode || !fine(main, true) || main === a)) die('--main is the main site\'s address, for a copy with no --mode, and not the same address.');
   if (mode === 'front') console.log(layFront(dir));
-  const r = walk(dir, a, { mode, to: mode ? to : '' }, true);
+  const r = walk(dir, a, { mode, to: mode ? to : '', main: main || '' }, true);
   if (r.wrong.length) die('The copy could not be stamped: ' + r.wrong.join('; '));
-  const again = walk(dir, a, { mode, to: mode ? to : '' }, false);
+  const again = walk(dir, a, { mode, to: mode ? to : '', main: main || '' }, false);
   if (again.wrong.length) die('The copy did not take the address: ' + again.wrong.join('; '));
   console.log('Stamped ' + dir + ' as ' + a + (mode ? ', ' + mode + ', now at ' + to : '') + ' (' + r.pages + ' pages).');
   process.exit(0);
 }
 
 const a = setting();
-move();   // (a setting that is half there stops everything here, before a check can pass)
+const mv = move();   // (a setting that is half there stops everything here, before a check can pass)
+const own = { mode: '', to: '', main: mv.mode === 'front' ? mv.old : '' };   // the project's own files: where the site lives
 if (args[0] === '--write') {
-  const r = walk(PUBLIC, a, { mode: '', to: '' }, true);
+  const r = walk(PUBLIC, a, own, true);
   if (r.wrong.length) die('Could not write the address: ' + r.wrong.join('; '));
 }
 if (args[0] && args[0] !== '--write') die('Not a choice: ' + args[0] + '. See the top of tools/address.js.');
-const r = walk(PUBLIC, a, { mode: '', to: '' }, false), s = strays(a);
+const r = walk(PUBLIC, a, own, false), s = strays(a);
 if (r.wrong.length) die('FAIL  The address is not the setting\'s (tools/site.json) in: ' + r.wrong.join('; ') + '. Run: node tools/address.js --write');
 if (s.length) die('FAIL  The address is written by hand in: ' + s.join(', ') + '. Read it from the setting instead (QA.ADDRESS in a page\'s script, SITE on the server, node tools/address.js --print in a tool).');
 if (r.pages < 8) die('FAIL  Only ' + r.pages + ' pages carry the address a message app shows. There were 8.');

@@ -2794,7 +2794,33 @@
     }
     if (d.showModal) d.showModal(); else d.setAttribute("open", "");
   }
+  // AJ AND HER FRIENDS ONLY (QA.FRIENDS_ONLY, js/core.js): where the site lives, once the main site is live, a new
+  // drawing is started only for someone signed in. The server is asked only on a device that has signed in before
+  // (QA.aj.me), and if it does not answer nobody is turned away. A drawing the device keeps is never held here.
+  function friendRoom() {
+    if (!QA.FRIENDS_ONLY || !QA.aj || !QA.aj.me) return Promise.resolve(true);
+    return QA.aj.me().then(function (m) { return !m || !m.ok || !!m.signedIn; }, function () { return true; });
+  }
+  function friendOnly() {
+    var d = $("onlyDlg"), main = QA.host(QA.MAIN);
+    if (!d) {
+      d = QA.el("dialog", { id: "onlyDlg", "aria-labelledby": "onlyH" }, [
+        QA.el("h2", { id: "onlyH", text: "This studio is for AJ and her friends" }),
+        QA.el("p", { class: "soft", text: "Anyone can draw at " + main + ", free, with the same pencils, inks and watercolours, and the same replay." }),
+        QA.el("p", { class: "soft", text: "If AJ invited you, sign in first: the Sign in button is at the top of her front page. Drawings this device already keeps are still on My timeline." }),
+        QA.el("div", { class: "dlg-acts" }, [
+          QA.el("a", { class: "btn", href: "index.html", text: "AJ's front page" }),
+          QA.el("a", { class: "btn", href: "timeline.html?who=mine", text: "My timeline" }),
+          QA.el("a", { class: "btn primary", href: QA.MAIN + "/studio.html", text: "Draw at " + main })
+        ])
+      ]);
+      document.body.appendChild(d);
+      d.addEventListener("cancel", function (e) { if (!doc) { e.preventDefault(); location.href = "index.html"; } });
+    }
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  }
   function showNew() {
+    if (QA.FRIENDS_ONLY && !showNew.friend) { friendRoom().then(function (ok) { if (!ok) { friendOnly(); return; } showNew.friend = true; showNew(); showNew.friend = false; }); return; }
     if (QA.FRONT && !showNew.asked) { frontRoom().then(function (ok) { if (!ok) { frontFull(); return; } showNew.asked = true; showNew(); showNew.asked = false; }); return; }
     $("newPrompt").textContent = pendingPrompt ? "Today's prompt: " + pendingPrompt : "Pick your paper. You can't change it once you start.";
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
@@ -2911,6 +2937,7 @@
   // With a lesson in the address and no saved drawing to open, a new drawing starts on that lesson.
   function fresh() {
     if (!along || !alongOn || ["demo", "art", "local"].indexOf(along) === -1) { showNew(); return; }
+    if (QA.FRIENDS_ONLY && !fresh.friend) { friendRoom().then(function (ok) { if (!ok) { friendOnly(); return; } fresh.friend = true; fresh(); }); return; }
     if (QA.FRONT && !fresh.asked) { frontRoom().then(function (ok) { if (!ok) { frontFull(); return; } fresh.asked = true; fresh(); }); return; }
     newAlong({ kind: along, ref: q.get("ref") || "" }).catch(function () {
       QA.toast("That lesson couldn't be opened. Here is a new drawing instead.");
