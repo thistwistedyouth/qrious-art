@@ -38,6 +38,8 @@
       var to = "info@" + QA.host();
       a.href = "mailto:" + to; a.textContent = to;
     });
+    // The small print (leg 2, the switch `smallprint`): what points at it is hidden in the page and shown only when it is on.
+    Array.prototype.forEach.call(document.querySelectorAll("[data-small]"), function (e) { e.hidden = !QA.isOn("smallprint"); });
   }
 
   // ---------- the drawing that draws itself ----------

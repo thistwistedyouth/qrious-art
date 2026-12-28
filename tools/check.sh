@@ -937,16 +937,24 @@ if [ -f main/index.html ]; then
   fr_bad=""
   head -n 30 main/index.html | grep -n '<script' | head -1 | grep -q 'src="js/core.js"' || fr_bad="$fr_bad the front door does not run js/core.js first;"
   grep -q 'content="BUILD_ID"' main/index.html && grep -q '<meta property="og:url" content="https://front.invalid/"' main/index.html || fr_bad="$fr_bad the front door has lost its build stamp or the line the upload reads its address from;"
-  grep -rnIE "XMLHttpRequest|sendBeacon|WebSocket|EventSource|api/|shelf/|\.php|document\.cookie|indexedDB|localStorage|sessionStorage" main/js main/index.html >/dev/null && fr_bad="$fr_bad the front door speaks of the server, a cookie or the device's stores;"
+  grep -rnIE "XMLHttpRequest|sendBeacon|WebSocket|EventSource|api/|shelf/|\.php|document\.cookie|indexedDB|localStorage|sessionStorage" main/js main/*.html >/dev/null && fr_bad="$fr_bad the front door speaks of the server, a cookie or the device's stores;"
   [ "$(grep -oE 'fetch\([^)]*\)' main/js/*.js | sort -u | tr '\n' ' ')" = 'fetch("art/dawg.qriousart.json") ' ] || fr_bad="$fr_bad the front door fetches something other than its one drawing;"
   [ "$(grep -oE 'QA\.settings\.set\([^)]*\)' main/js/*.js | sort -u | tr '\n' ' ')" = 'QA.settings.set("front", x[0]) ' ] || fr_bad="$fr_bad the front door writes something other than the look chosen;"
-  grep -rnIE "(https?:)?//[a-z0-9.-]+\.[a-z]{2,}" main/index.html main/css main/js | grep -vE 'https://front\.invalid/|^main/js/[a-z]+\.js:[0-9]+: *(//|/\*)' >/dev/null && fr_bad="$fr_bad an address of another site is written in the main site's files;"
+  grep -rnIE "(https?:)?//[a-z0-9.-]+\.[a-z]{2,}" main/*.html main/css main/js | grep -vE 'https://front\.invalid/|^main/js/[a-z]+\.js:[0-9]+: *(//|/\*)' >/dev/null && fr_bad="$fr_bad an address of another site is written in the main site's files;"
   for f in $(node tools/address.js --front-files); do case "$f" in index.html|art/index.json) ;; *) [ -e "public/$f" ] && fr_bad="$fr_bad main/$f has the name of a file of the site itself;" ;; esac; done
   [ -e public/js/front.js ] || [ -e public/css/front.css ] && fr_bad="$fr_bad the front door is in public/;"
   grep -qF 'QA.FRONT_PAGES = ["", "index.html", "studio.html", "replay.html", "steps.html", "lesson.html", "timeline.html", "move.html"];' public/js/core.js \
     && grep -qF 'QA.FRONT = QA.MOVED.mode === "front";' public/js/core.js && grep -qF 'QA.FRONT_KEEP = 3;' public/js/core.js \
     && grep -qF 'if (!shelfP && QA.FRONT) shelfP = Promise.resolve({});' public/js/core.js \
     && grep -q '^    front: true' public/js/core.js && grep -qF 'if (QA.MOVED.mode === "front" && !QA.isOn("front")) QA.MOVED.mode = "moved";' public/js/core.js || fr_bad="$fr_bad the pages of the main site, its three drawings or its empty shelf changed in js/core.js;"
+  # The small print (leg 2, the switch smallprint): a page of words. No form, nothing to type into; it is one of the
+  # main site's pages only while its switch is on; and it cannot be switched on with a blank left to fill in.
+  if [ -f main/smallprint.html ]; then
+    grep -n '<script' main/smallprint.html | head -1 | grep -q 'src="js/core.js"' && ! grep -qiE '<(form|input|textarea|select|button|iframe|img)[ >]' main/smallprint.html || fr_bad="$fr_bad the small print does not run js/core.js first, or holds a form, a picture or something to type into;"
+    grep -qF 'if (QA.isOn("smallprint")) QA.FRONT_PAGES.push("smallprint.html");' public/js/core.js && grep -qE '^    smallprint: (true|false),' public/js/core.js \
+      && grep -qF 'e.hidden = !QA.isOn("smallprint");' main/js/front.js && [ "$(grep -c 'smallprint.html' main/index.html)" = "$(grep -c 'data-small hidden' main/index.html)" ] || fr_bad="$fr_bad the small print's switch no longer decides whether it is a page of the main site, or the front door points at it without the switch;"
+    grep -q '^    smallprint: true,' public/js/core.js && grep -rq 'TO FILL IN' main && fr_bad="$fr_bad the small print is switched on with a blank still to fill in (TO FILL IN);"
+  fi
   grep -qF "const php = m.mode === 'front' ? 'moved' : m.mode;" tools/address.js || fr_bad="$fr_bad the server's program at the main site would no longer say moved;"
   [ "$(grep -c 'if (FRONT) return Promise.resolve' public/js/aj.js)" = "3" ] && grep -qF 'if (!hiddenP && FRONT) hiddenP = Promise.resolve(norm(null));' public/js/aj.js \
     && [ "$(grep -c 'if (FRONT || !QA.isOn' public/js/aj.js)" = "2" ] || fr_bad="$fr_bad the sign-in script is no longer silent at the main site;"

@@ -154,3 +154,16 @@ figcaption { display: grid; gap: .5rem; padding-top: .7rem; font-size: .95rem; }
   html { scroll-behavior: auto; }
   .btn { transition: none; }
 }
+
+/* The small print (smallprint.html; the run mainsite, leg 2). One column of words. */
+[hidden] { display: none !important; }
+.print { padding: 2.2rem 0 3rem; }
+.print > * { max-width: 46rem; }
+.print h1 { font-size: clamp(2rem, 6vw, 3rem); }
+.print h2 { margin-top: 2.4rem; padding-top: 1.6rem; border-top: 1px solid var(--rule); scroll-margin-top: 4.5rem; }
+.print h3 { margin-top: 1.6rem; }
+.print li { margin: .4rem 0; }
+.print nav { display: flex; flex-wrap: wrap; gap: .3rem 1.2rem; margin-top: 1rem; }
+.print .plan { border: 2px dashed var(--rule); border-radius: 14px; padding: .1rem 1.2rem 1rem; margin-top: 1.8rem; background: var(--bg2); }
+.print .plan h3 { margin-top: 1.1rem; }
+.print .fill { background: #ffe58a; color: #1d1b2f; padding: 0 .3em; border-radius: 4px; font-weight: 650; }

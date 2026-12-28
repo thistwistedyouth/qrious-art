@@ -13,6 +13,9 @@
 //      among it, and a device that keeps drawings is not held up on the way.
 //   6. THE SERVER'S PROGRAM there still says "moved": a share link is forwarded and a change is refused.
 //   7. THE SWITCH `front`, off: the same copy forwards every page again, the front door too.
+//   8. THE SMALL PRINT (leg 2, the switch `smallprint`). Off, as a draft is: the front door does not point at it and
+//      the page goes on to AJ's address like any other. On: the page opens, is words only, gives the address to
+//      write to, and asks the server nothing.
 // Run: node tools/tests/front.js        (SHOTS=/some/folder keeps pictures of the screen)
 const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
@@ -182,7 +185,7 @@ async function shot(pg, name) { if (SHOTS) await pg.screenshot({ path: path.join
 
   // ---------- 5. every other page still goes on to AJ's address ----------
   // (this device keeps three drawings: it must not be held up at "Move my things" on the way)
-  for (const [from, to] of [['locker.html#join=made-up-word', '/locker.html#join=made-up-word'], ['paper.html', '/paper.html'], ['pads.html?x=1', '/pads.html?x=1'], ['signin.html', '/signin.html'], ['doodles.html', '/doodles.html'], ['paper-replay.html?p=a.json', '/paper-replay.html?p=a.json']]) {
+  for (const [from, to] of [['locker.html#join=made-up-word', '/locker.html#join=made-up-word'], ['paper.html', '/paper.html'], ['pads.html?x=1', '/pads.html?x=1'], ['signin.html', '/signin.html'], ['smallprint.html', '/smallprint.html'], ['doodles.html', '/doodles.html'], ['paper-replay.html?p=a.json', '/paper-replay.html?p=a.json']]) {
     await pg.goto(BASE + from).catch(() => {});
     await pg.waitForURL(u => String(u).indexOf(AJ) === 0, { timeout: 8000 }).catch(() => {});
     ok(from.split(/[?#]/)[0] + ' goes on to the same place at AJ\'s address.', pg.url() === AJ + to, pg.url());
@@ -196,6 +199,38 @@ async function shot(pg, name) { if (SHOTS) await pg.screenshot({ path: path.join
   const j = await r.json().catch(() => ({}));
   ok('A sign-in there is refused before anything is looked at: "moved".', r.status === 410 && j.error === 'moved', [r.status, j]);
   ok('No private folder was made by any of this.', !fs.existsSync(path.join(WORK, 'qriousart-private')) && !fs.existsSync(path.join(SITE, 'api', 'private')));
+
+  // ---------- 8. the small print (the switch `smallprint`): off as it stands, then on ----------
+  {
+    const coreF = path.join(SITE, 'js', 'core.js'), before = fs.readFileSync(coreF, 'utf8');
+    const on = /^    smallprint: true,/m.test(before);
+    ({ ctx, pg, seen } = await fresh());
+    await pg.goto(BASE);
+    await pg.waitForTimeout(500);
+    if (!on) ok('With the small print\'s switch off, the front door does not point at it.', await pg.locator('[data-small]').count() === 2 && await pg.locator('[data-small]:visible').count() === 0);
+    await ctx.close();
+    fs.writeFileSync(coreF, before.replace(/^    smallprint: (true|false),/m, '    smallprint: true,'));
+    ({ ctx, pg, seen } = await fresh());
+    await pg.goto(BASE);
+    await pg.waitForTimeout(500);
+    ok('With it on, the foot of the front door links to the small print.', await pg.locator('.foot a[data-small]:visible').count() === 1);
+    await pg.click('.foot a[data-small]');
+    await pg.waitForTimeout(600);
+    ok('The small print opens at the first address.', pg.url() === BASE + 'smallprint.html' && /small print/i.test(await pg.title()), pg.url());
+    const sp = await pg.evaluate(() => document.body.innerText);
+    ok('It has its four parts.', ['The short version', 'Who we are', 'Your privacy', 'The terms'].every(h => sp.indexOf(h) !== -1));
+    ok('It gives the address to write to, made from the site\'s own address.', await pg.locator('#who a[data-mail], #main a[data-mail]').first().getAttribute('href') === 'mailto:info@localhost:' + PORT);
+    ok('It has no form and nothing to type into.', await pg.locator('form, input, textarea, select, iframe').count() === 0);
+    ok('It takes the look chosen.', ['paper', 'ink', 'pop'].indexOf(await pg.evaluate(() => document.documentElement.getAttribute('data-look'))) !== -1 && await pg.locator('#looks button').count() === 3);
+    ok('It asked the server nothing, loaded nothing from elsewhere, and has no fault.', seen.server.length === 0 && seen.away.length === 0 && seen.faults.length === 0, [seen.server, seen.away, seen.faults]);
+    await shot(pg, 'smallprint');
+    ({ ctx, pg, seen } = await fresh({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }));
+    await pg.goto(BASE + 'smallprint.html');
+    await pg.waitForTimeout(500);
+    ok('On a phone nothing on it is wider than the screen.', await pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), await pg.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]));
+    await ctx.close();
+    fs.writeFileSync(coreF, before);
+  }
 
   // ---------- 7. the switch `front`, off: the same copy forwards everything again, the front door too ----------
   const core = path.join(SITE, 'js', 'core.js'), was = fs.readFileSync(core, 'utf8');
