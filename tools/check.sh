@@ -1498,6 +1498,7 @@ pa=main/js/account.js; ph=main/account.html
   && grep -qF 'var buy = p.open && !p.member && (QA.isOn("payopen") || h === "#member"), any = buy || p.member || !!p.kind;' $pa \
   && [ "$(grep -o 'data-kind="' $ph | wc -l | tr -d ' ')" = "2" ] && grep -qF 'By paying you agree to <a href="smallprint.html">the small print</a>.' $ph \
   && [ "$(sed -n '/^<section id="vKid" hidden>$/,/^<\/section>$/p' $ph | grep -ciE 'mail|address|password')" = "0" ] \
+  && [ "$(sed -n '/^<section id="vKid" hidden>$/,/^<\/section>$/p' $ph | grep -cF '<p class="soft">The grown-up who set this up can see your drawings here.</p>')" = "1" ] \
   && grep -qF 'if (s.child) { $("kidName").textContent = s.name; show("kid"); return; }' $pa \
   || pay_bad="$pay_bad the account page must pay for nothing itself, go only to the address the server gave, show its membership and family parts only by what the server says, hold no price, say TEST with a test key, and oversee by four questions only;"
 for part in '<section id="vFam" hidden>' '<section id="vKid" hidden>' '<div id="payBox" hidden>' '<div id="payBuy" hidden>' '<p id="payMan" hidden>' '<div id="famBox" hidden>' '<form id="fFam" novalidate hidden>' '<div id="lookBox" hidden>'; do

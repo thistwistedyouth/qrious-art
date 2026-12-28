@@ -26,7 +26,8 @@
 //      child's sketchbook opens and is told nothing of the account; the child draws and it saves by itself.
 //   8. The adult oversees: the child's drawing in the list, saved as a file, moved to that sketchbook's bin.
 //   9. The device taken out: it shows Sign in again. Another device never shows the names.
-//  10. As a phone: the family's part fits.
+//  10. As a phone: the family's part fits; and the walk of a family's device again (leg P6): set up, the names, the
+//      child's sketchbook, closed, the adult back in, the device taken out.
 //  11. The small print in its box shows the wording for memberships.
 //  12. OPEN: the front door's buttons and its words; the account page's buttons without the way in.
 //  13. All the way through: only the account's, the drawings', the membership's and the family's questions were
@@ -287,6 +288,7 @@ function codeOf(name, mail) { const l = letters(name, mail).pop() || '', m = l.m
   await pg.waitForSelector('#vFam:not([hidden])');
   await keep(pg);
   ok('Signed out, the device shows the family\'s two names to choose from, and no address.', (await title(pg)) === 'Whose sketchbook?' && await pg.locator('#whoList button').count() === 2 && (await words(pg, '#whoList')) === 'Amber Heron Red Owl' && (await pg.content()).indexOf(fay.mail) === -1, [await words(pg, '#whoList'), (await pg.content()).indexOf(fay.mail) !== -1]);
+  await shot(pg, 'names');
   await pg.reload();
   await pg.waitForSelector('#vFam:not([hidden])');
   ok('Opened afresh, the same: the names.', await pg.locator('#whoList button').count() === 2);
@@ -299,6 +301,7 @@ function codeOf(name, mail) { const l = letters(name, mail).pop() || '', m = l.m
   await pg.waitForSelector('#vKid:not([hidden])');
   await keep(pg);
   ok('The new one opens the child\'s sketchbook: its name, My drawings, Draw now, Close my sketchbook.', (await title(pg)) === 'Your sketchbook' && (await words(pg, '#kidName')) === 'Red Owl' && await shown(pg, '#kidOut'));
+  await shot(pg, 'child');
   const kidState = await pg.evaluate(() => QA.aj.acct.state(true));
   ok('The child\'s sketchbook is told a name and nothing else of the account: no address.', kidState.signedIn === true && kidState.child === true && kidState.name === 'Red Owl' && kidState.email === '' && (await pg.content()).indexOf(fay.mail) === -1, kidState);
   const kidAsk = await pg.evaluate(pw => Promise.all([QA.aj.pay.state(), QA.aj.fam.add('X Y', 'abcd'), QA.aj.fam.device(pw), QA.aj.acct.pass(pw, 'another-one-9'), QA.aj.acct.close(pw), QA.aj.fam.list('a')]).then(r => r.map(x => x.status)), kidPw2);
@@ -358,6 +361,33 @@ function codeOf(name, mail) { const l = letters(name, mail).pop() || '', m = l.m
   await until(() => ph.pg.locator('#lookList li').count(), 8000);
   ok('As a phone: the membership and the family\'s part fit the screen, with nothing off its side.', await ph.pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1 && Array.from(document.querySelectorAll('#payBox, #famBox, #famBox button, #lookList li')).every(e => { const r = e.getBoundingClientRect(); return r.width === 0 || (r.left >= -1 && r.right <= window.innerWidth + 1); })));
   await shot(ph.pg, 'phone');
+  const fits = () => ph.pg.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
+  const phAct = t => ph.pg.locator('#famActs button', { hasText: t });
+  await phAct('Set this device up for our family').tap();
+  await ph.pg.fill('#fmOwn', fay.pw);
+  await ph.pg.locator('#fFam button[type=submit]').tap();
+  ok('As a phone: the phone is set up for the family.', !!await until(async () => /^1 device is set up for your family, and this is one of them\.$/.test(await words(ph.pg, '#famDevs')), 12000));
+  await ph.pg.locator('#meOut').tap();
+  await ph.pg.waitForSelector('#vFam:not([hidden])');
+  await keep(ph.pg);
+  ok('As a phone: signed out it shows the two names, each a button big enough for a finger, and no address.', (await title(ph.pg)) === 'Whose sketchbook?' && (await words(ph.pg, '#whoList')) === 'Amber Heron Red Owl' && await fits()
+    && await ph.pg.evaluate(() => Array.from(document.querySelectorAll('#whoList button')).every(b => b.getBoundingClientRect().height >= 40)) && (await ph.pg.content()).indexOf(fay.mail) === -1);
+  await shot(ph.pg, 'phone-names');
+  await ph.pg.locator('#whoList button', { hasText: 'Red Owl' }).tap();
+  await ph.pg.fill('#opWord', kidPw2);
+  await ph.pg.locator('#fOpen button[type=submit]').tap();
+  await ph.pg.waitForSelector('#vKid:not([hidden])');
+  ok('As a phone: the child\'s password opens the child\'s sketchbook, which fits the screen and says the adult can see the drawings.', (await title(ph.pg)) === 'Your sketchbook' && (await words(ph.pg, '#kidName')) === 'Red Owl' && await fits() && /can see/.test(await words(ph.pg, '#vKid')), await words(ph.pg, '#vKid'));
+  await shot(ph.pg, 'phone-child');
+  await ph.pg.locator('#kidOut').tap();
+  await ph.pg.waitForSelector('#vFam:not([hidden])');
+  await ph.pg.locator('#whoList button').first().tap();
+  await ph.pg.fill('#opWord', fay.pw);
+  await ph.pg.locator('#fOpen button[type=submit]').tap();
+  await ph.pg.waitForSelector('#vMe:not([hidden])');
+  await until(() => shown(ph.pg, '#famBox'), 8000);
+  await phAct('Take this device out').tap();
+  ok('As a phone: closed, the adult back in by the adult\'s own name, and the phone taken out of the family again.', !!await until(async () => /^0 devices are set up/.test(await words(ph.pg, '#famDevs')), 12000) && await phAct('Set this device up for our family').count() === 1);
   ok('As a phone: no fault.', ph.seen.faults.length === 0, ph.seen.faults);
   await ph.ctx.close();
 
