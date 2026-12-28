@@ -436,6 +436,12 @@ check "No letter holds a password, a made-up name, or anything else that was typ
 check "The only address in a letter is the one it goes to, and the site's own" '! grep -rhoE "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+" "$MP/acct-post" | grep -v "^info@127\.0\.0\.1$" | sort -u | while read -r a; do grep -rlF -- "$a" "$MP/acct-post" | while read -r f; do grep -qx "To: $a" "$f" || echo other; done; done | grep -q other'
 check "The only link in a letter is the site's own address" '! grep -rhoE "https?://[^ ]+" "$MP/acct-post" | grep -vx "http://127.0.0.1:8785" | grep -q .'
 check "Every letter says who it is from and how to answer" '[ "$(grep -Lx "From: QriousArt <info@127.0.0.1>" "$MP"/acct-post/*.txt | wc -l | tr -d " ")" = "0" ]'
+check "The five kinds are these, word for word" '[ "$(sed -n "s/^Subject: //p" "$MP"/acct-post/*.txt | sort -u | tr "\n" "|")" = "Getting back in to QriousArt|Your QriousArt account is closed|Your QriousArt code|Your QriousArt email address was changed|Your QriousArt password was changed|" ]'
+check "Every letter ends the same way: the site's name, its address, and how to answer" '[ "$(for f in "$MP"/acct-post/*.txt; do grep -A2 -x "QriousArt" "$f" | tr "\n" "|" | grep -qxF "QriousArt|    http://127.0.0.1:8785||" && tail -2 "$f" | grep -q "answer it" || echo bad; done | wc -l | tr -d " ")" = "0" ]'
+check "No line of a letter is longer than 78 characters" '! grep -rqE "^.{79,}$" "$MP/acct-post"'
+check "Only a letter with a code has a line of six numbers, and it has one such line" '[ "$(for f in "$MP"/acct-post/*.txt; do n="$(grep -cE "^ +[0-9]{6}$" "$f")"; if grep -qE "^Subject: (Your QriousArt code|Getting back in to QriousArt)$" "$f"; then [ "$n" = "1" ] || echo bad; else [ "$n" = "0" ] || echo bad; fi; done | wc -l | tr -d " ")" = "0" ]'
+check "Every letter says it was sent by a machine, so no out-of-office answers come back in a loop" '[ "$(grep -Lx "Auto-Submitted: auto-generated" "$MP"/acct-post/*.txt | wc -l | tr -d " ")" = "0" ]'
+check "No letter was written anywhere but that one folder" '[ "$(find "$W" -name "*.txt" -path "*acct-post*" | grep -vc "^$MP/acct-post/")" = "0" ]'
 EMD="$(printf '\xe2\x80\x94')"
 check "No letter has the long dash the house rules forbid" '! grep -rq "$EMD" "$MP/acct-post"'
 
@@ -451,6 +457,12 @@ check "THE OLD PRIVATE FOLDER IS AS IT WAS, BYTE FOR BYTE, after everything" '[ 
 check "Nothing of the main site's was written into it, or beside the site's pages" '! find "$OLDP" -name "acct*" | grep -q . && [ ! -e "$W/front/public/api/private" ] && [ ! -e "$W/front/public/api/main-private" ]'
 check "The site where it lives made no account folder through all of this" '[ ! -e "$W/home/qriousart-main-private" ]'
 
+# QA_LETTERS=<a folder>: one letter of each kind is copied there to be read (made-up addresses only), for Clive.
+if [ -n "${QA_LETTERS:-}" ]; then
+  mkdir -p "$QA_LETTERS" && for sub in "Your QriousArt code" "Getting back in to QriousArt" "Your QriousArt password was changed" "Your QriousArt email address was changed" "Your QriousArt account is closed"; do
+    f="$(grep -lx "Subject: $sub" "$MP"/acct-post/*.txt | head -1)"; [ -n "$f" ] && cp "$f" "$QA_LETTERS/$(echo "$sub" | tr 'A-Z ' 'a-z-').txt"
+  done
+fi
 echo
 echo "$pass passed, $fail failed."
 [ "$fail" -eq 0 ]

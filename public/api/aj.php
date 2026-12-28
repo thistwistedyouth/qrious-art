@@ -1369,6 +1369,7 @@ function acctMail($m): string
 function acctPost(string $to, string $subject, string $body): bool
 {
     if ($to === '' || acctMail($to) !== $to || preg_match('/[\r\n]/', $subject)) return false;
+    $body = wordwrap($body, 76, "\n", false);   // short lines, so every post program shows a letter as it was written
     $from = 'info@' . parse_url(SITE, PHP_URL_HOST);
     $head = ['From: QriousArt <' . $from . '>', 'Reply-To: ' . $from, 'MIME-Version: 1.0',
         'Content-Type: text/plain; charset=utf-8', 'Content-Transfer-Encoding: 8bit', 'Auto-Submitted: auto-generated'];
@@ -1668,11 +1669,11 @@ function acctLetter(string $kind, string $to, string $code = ''): bool
         case 'code':
             return acctPost($to, 'Your QriousArt code', "Hello,\n\nHere is your code for QriousArt:\n\n    " . $code . "\n\n"
                 . "Type it on the page that asked for it. It works for 30 minutes, and only once.\n\n"
-                . "If you did not ask for a code, you need do nothing. Without the code, nothing happens.\n" . $end);
+                . "If you did not ask for a code, there is nothing you need to do. Without the code, nothing happens.\n" . $end);
         case 'back':
             return acctPost($to, 'Getting back in to QriousArt', "Hello,\n\nSomeone asked to get back in to the QriousArt account that uses this email address. If that was you, here is your code:\n\n    " . $code . "\n\n"
                 . "Type it on the page that asked for it, and choose a new password. It works for 30 minutes, and only once.\n\n"
-                . "If it was not you, you need do nothing. Your password has not changed.\n" . $end);
+                . "If it was not you, there is nothing you need to do. Your password has not changed.\n" . $end);
         case 'pass':
             return acctPost($to, 'Your QriousArt password was changed', "Hello,\n\nThe password for your QriousArt account was changed just now, and your other devices were signed out.\n\n"
                 . "If that was you, there is nothing to do.\n\n"

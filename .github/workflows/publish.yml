@@ -280,6 +280,14 @@ jobs:
           if [ "$OLD_MODE" = "paused" ]; then want='"error":"moving"'; else want='"error":"moved"'; fi
           if echo "$answer" | grep -qF "$want"; then echo "::notice title=The old address::${OLD#https://} has this save, says ${OLD_MODE}, and refuses every change."
           else echo "::warning title=The old address's refusal was not seen::${OLD#https://} says ${OLD_MODE} on its pages, but GitHub did not get its server's refusal of a change (it answered $(echo "$answer" | tail -1)). The host may have turned GitHub away. Do not go on until a session has read it."; fi
+          # THE STATE "front" (the run accounts): only while the switch accounts is on does the main site's program answer
+          # an account question; with it off, it must refuse it as a moved address does. A read; it changes nothing.
+          acct="$(curl -sS --max-time 20 "$OLD/api/aj.php?a=acct" || true)"
+          if [ "$OLD_MODE" = "front" ] && grep -q '^    accounts: true,' public/js/core.js; then
+            if echo "$acct" | grep -qF '"acct":{"signedIn":false,"open":'; then echo "::notice title=The main site's accounts::${OLD#https://} answers an account question: a visitor is told they are not signed in, and nothing else."
+            else echo "::warning title=The main site's accounts did not answer::The switch accounts is on, but ${OLD#https://} did not answer an account question as a visitor should be answered. Open the site yourself before going on."; fi
+          elif echo "$acct" | grep -qF '"acct"'; then echo "::warning title=An account question was answered::${OLD#https://} answered an account question while the switch accounts is off. Stop and look: nothing should answer there yet."
+          fi
 
       # AJ's sign-in is the one piece of code that runs on the server. If the server ever stopped running it,
       # it would hand out the code as text and the sign-in would stop working. Never fails the run, like the read above.

@@ -1089,6 +1089,18 @@ grep -q '^const ACCT_SENT_ONE = 3; ' $A && grep -q '^const ACCT_SENT_ALL = 60; '
   && [ "$(grep -c "acctLetter('pass', (string) \$all\[\$id\]\['mail'\])" $A)" = "2" ] && [ "$(grep -c "acctLetter('mail', \$old)" $A)" = "1" ] && [ "$(grep -c "acctLetter('closed', \$mail)" $A)" = "1" ] \
   && [ "$(grep -c "acctLetter(" $A)" = "8" ] \
   || ac_bad="$ac_bad the letters: five, the same words for everyone, each sent from one place in the program (acctLetter), and nothing typed in one but the address it goes to;"
+# THE POST (leg A3): the five letters by their names, lines kept short, and the upload's last read knows the state.
+al="$(sed -n '/^function acctLetter/,/^}/p' $A)"
+for sub in 'Your QriousArt code' 'Getting back in to QriousArt' 'Your QriousArt password was changed' 'Your QriousArt email address was changed' 'Your QriousArt account is closed'; do
+  echo "$al" | grep -qF "return acctPost(\$to, '$sub', \"Hello,\\n\\n" || ac_bad="$ac_bad the letter \"$sub\" is missing or no longer starts Hello;"
+done
+echo "$po" | grep -qF "\$body = wordwrap(\$body, 76, \"\\n\", false);" && echo "$al" | grep -qF "\$site = \"    \" . SITE . \"\\n\";" \
+  && ! echo "$al" | grep -qE "\\\$(name|pw|in|_|w|c)\b" && [ "$(echo "$al" | grep -c 'SITE')" = "1" ] \
+  || ac_bad="$ac_bad a letter must be words only, the same for everyone: its lines kept short, the site's own address its only link, and nothing a person typed in it (acctLetter);"
+grep -qF 'acct="$(curl -sS --max-time 20 "$OLD/api/aj.php?a=acct" || true)"' .github/workflows/publish.yml \
+  && grep -qF "if [ \"\$OLD_MODE\" = \"front\" ] && grep -q '^    accounts: true,' public/js/core.js; then" .github/workflows/publish.yml \
+  && [ "$(grep -c "grep -q '^    accounts: true,' public/js/core.js" .github/workflows/publish.yml)" = "2" ] \
+  || ac_bad="$ac_bad the upload must tell the first address's program front only with the switch accounts on, and read an account question back after it uploads (.github/workflows/publish.yml);"
 # A sign-up's code works only with the password of its own sign-up, and one sign-up never takes another's place.
 jc="$(sed -n "/^    case 'acct-code':/,/^    case 'acct-in':/p" $A)"; jj="$(sed -n "/^    case 'acct-join':/,/^    case 'acct-code':/p" $A)"
 echo "$jc" | grep -qF "&& \$pw !== '' && length(\$pw) <= MAX_LEN && password_verify(\$pw, (string) (\$one['hash'] ?? ''))) \$at = \$i;" \
