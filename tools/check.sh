@@ -117,8 +117,18 @@ found="$(grep -lE "[\"'=]locker\.html" public/*.html public/js/*.js 2>/dev/null 
   || say "A link to locker.html is in: $found (or public/js/aj.js, public/js/signin.js or public/js/timeline.js links to it more than once, or not behind its switch). That needs Clive's yes first."
 found="$(scan -il 'api\.anthropic\.com|api\.openai\.com|generativelanguage\.googleapis|api\.mistral\.ai|openrouter\.ai|api\.replicate\.com|api-inference\.huggingface' public tools .github 2>/dev/null | grep -v '^tools/check.sh$' | tr '\n' ' ')"
 [ -z "$found" ] && ok "No AI is called." || say "An AI service is called in: $found"
-found="$(scan -il 'checkout|stripe|paypal|pay now|add to (cart|basket)|card number' public 2>/dev/null | tr '\n' ' ')"
-[ -z "$found" ] && ok "Nothing is sold." || say "A payment word is in: $found"
+# (28 Dec 2026, memberships at the main site, the run paying, Clive: "Yes to all seven"; docs/ideas/paying.md, THE
+# CONTRACT: "one program for the server still". The server's program is the one file that has to name the payment
+# company, and it may only in its own marked part: from its line "memberships at the main site (the run paying)" to
+# its line "the questions". That part answers only where PAYING is true, which it never is where the site lives
+# (rule 3e, and bash tools/paying-test.sh). Every other line of that file, and every other file in public/, is
+# looked through exactly as before: no page, script or style a browser is sent may hold a payment word.)
+sold='checkout|stripe|paypal|pay now|add to (cart|basket)|card number'
+found="$(scan -il "$sold" public 2>/dev/null | grep -v '^public/api/aj\.php$' | tr '\n' ' ')"
+sed '/^\/\/ -* memberships at the main site (the run paying)$/,/^\/\/ -* the questions$/d' public/api/aj.php | grep -qiE "$sold" && found="$found public/api/aj.php (outside its part for memberships)"
+[ "$(grep -c '^// -* memberships at the main site (the run paying)$' public/api/aj.php)" = "1" ] && [ "$(grep -c '^// -* the questions$' public/api/aj.php)" = "1" ] \
+  || found="$found public/api/aj.php (the two lines that mark its part for memberships must be there once each)"
+[ -z "$found" ] && ok "Nothing is sold where the site lives: no page, script or style holds a payment word, and the server's program names the payment company only in its one part for the main site's memberships." || say "A payment word is in: $found"
 
 # Nobody but AJ and Clive puts words or pictures in front of other people: no server code, no forms that send.
 # The one exception, with Clive's yes (8 Dec 2026): AJ's sign-in, public/api/aj.php, and the one script that talks to it, public/js/aj.js.
@@ -170,8 +180,12 @@ if [ -f public/api/aj.php ]; then
   # (24 Dec 2026, a friend suggests a timeline, Clive: "Build all three", the switch `suggest`: lockerBook() went
   # from 13 to 14. The fourteenth is friend-wish, for one of the signed-in sketchbook's own WAITING drawings, held
   # further down. It reads no drawing and no file was added to the readers.)
+  # (28 Dec 2026, memberships at the main site, the run paying: the count of readers went from 8 to 11. The three
+  # new ones read no drawing and no locker: the key file made by Clive's own hand (payKeys), the payment company's
+  # answer where the server has no curl (payStripe), and that company's message as it arrived (payHook). Each is
+  # held in rule 3e.)
   [ "$(grep -c "^    case 'locker-get':" public/api/aj.php)" = "1" ] && ! grep -qE "locker-(read|fetch|down)" public/api/aj.php public/js/*.js \
-    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "8" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "14" ] \
+    && [ "$(grep -c "file_get_contents(" public/api/aj.php)" = "11" ] && [ "$(grep -c 'lockerBook()' public/api/aj.php)" = "14" ] \
     && [ "$(grep -c 'lockerWhole(' public/api/aj.php)" = "2" ] && grep -q '^        \$doc = lockerWhole(\$book, \$id);' public/api/aj.php \
     && grep -A3 '^function lockerStepsFile' public/api/aj.php | grep -q "return privateDir() . '/' . \$book . '/' . \$id . '.steps.php';" \
     && grep -q "^        lockerBack(lockerBook(), \$id);" public/api/aj.php && grep -A8 '^function lockerBack' public/api/aj.php | grep -q "\$index\[\$id\]\['where'\] = '';" \
@@ -1051,18 +1065,20 @@ ac_get="$(grep -n "^if (\$method === 'GET' || \$method === 'HEAD') {" $A | cut -
   || ac_bad="$ac_bad where the site lives an acct question must be refused before every other question (the line after the move's block);"
 fb="$(sed -n "/^if (MOVED_MODE === 'front') {$/,/^}/p" $A)"
 grep -qF "const FRONT_LOCKER = ['locker-list', 'locker-thumb', 'locker-put', 'locker-add', 'locker-pic', 'locker-mark', 'locker-take', 'locker-get'];" $A \
-  && echo "$fb" | grep -qF "if (strncmp(\$a, 'acct', 4) !== 0 && !in_array(\$a, FRONT_LOCKER, true)) out(410, ['error' => 'moved', 'to' => MOVED_TO]);" \
+  && echo "$fb" | grep -qF "if (strncmp(\$a, 'acct', 4) !== 0 && !in_array(\$a, FRONT_LOCKER, true) && !\$paying) out(410, ['error' => 'moved', 'to' => MOVED_TO]);" \
+  && echo "$fb" | grep -qF "\$paying = PAYING && preg_match('/^(pay|fam)(-|\$)/D', \$a) === 1;" && [ "$(echo "$fb" | grep -c 'paying')" = "3" ] \
   && echo "$fb" | grep -qF "header('Location: ' . \$to, true, 302);" \
   && [ "$(grep -c "MOVED_MODE === 'front'" $A)" -ge 2 ] \
-  || ac_bad="$ac_bad in the state front everything but the acct questions and the locker's eight drawing questions must be refused as moved, and a share link forwarded;"
+  || ac_bad="$ac_bad in the state front everything but the acct questions, the locker's eight drawing questions and (only where PAYING is true) the questions that start pay or fam must be refused as moved, and a share link forwarded;"
 po="$(sed -n '/^function acctPost/,/^}/p' $A)"
-[ "$(grep -c "PHP_SAPI" $A)" = "1" ] && [ "$(grep -c "acct-post" $A)" = "1" ] && [ "$(grep -cE '(^|[^a-zA-Z_>])mail\(' $A)" = "1" ] \
+[ "$(grep -c "PHP_SAPI" $A)" = "2" ] && [ "$(grep -c "PHP_SAPI === 'cli-server'" $A)" = "2" ] && sed -n '/^function payKeys/,/^}/p' $A | grep -q "PHP_SAPI === 'cli-server' && preg_match(" \
+  && [ "$(grep -c "acct-post" $A)" = "1" ] && [ "$(grep -cE '(^|[^a-zA-Z_>])mail\(' $A)" = "1" ] \
   && echo "$po" | grep -qF "if (PHP_SAPI === 'cli-server') {" && echo "$po" | grep -qF "\$dir = privateDir() . '/acct-post';" \
   && echo "$po" | grep -qF "return @mail(\$to, \$subject, " && echo "$po" | grep -qF "\$from = 'info@' . parse_url(SITE, PHP_URL_HOST);" \
   && echo "$po" | grep -qF "if (\$to === '' || acctMail(\$to) !== \$to || preg_match('/[\\r\\n]/', \$subject)) return false;" \
   && [ "$(echo "$po" | grep -n "PHP_SAPI === 'cli-server'" | cut -d: -f1)" -lt "$(echo "$po" | grep -n "acct-post" | cut -d: -f1)" ] \
   && [ "$(echo "$po" | grep -n "^    }$" | head -1 | cut -d: -f1)" -lt "$(echo "$po" | grep -n "return @mail(" | cut -d: -f1)" ] \
-  && ! grep -qiE 'smtp|fsockopen|curl_|sendgrid|mailgun|postmark|api\.' $A \
+  && ! sed '/^function payStripe/,/^}/d' $A | grep -qiE 'smtp|fsockopen|curl_|sendgrid|mailgun|postmark|api\.' \
   || ac_bad="$ac_bad the post: a letter must be written into a folder only on PHP's own server (acctPost), sent by the server's own post otherwise, from the info address made from SITE, and never to an odd address;"
 # The small print says both wordings and shows the true one; accounts cannot be on with its date not set, and the
 # date the server notes with an account's ticks is the page's own.
@@ -1085,7 +1101,7 @@ echo "$lo" | sed -n 5p | grep -qF "    if (MOVED_MODE === 'front') return (strin
   || ac_bad="$ac_bad at the main site the sketchbook must be the signed-in account's own, found from its sign-in (lockerOwner, lockerBook, signedIn, acctId, acctBook);"
 [ "$(grep -A1 -E "^    case 'acct-(pass|mail|mail-code|name|tell|close)':" $A | grep -c "^        \$id = acctId();")" = "6" ] \
   && [ "$(grep -A2 -E "^    case 'acct-(pass|mail|mail-code|name|tell|close)':" $A | grep -c "^        if (\$id === '') out(401, \['error' => 'signed-out'\]);")" = "6" ] \
-  && [ "$(grep -c "^    case 'acct-" $A)" = "12" ] && [ "$(grep -c "acctId()" $A)" = "10" ] \
+  && [ "$(grep -c "^    case 'acct-" $A)" = "12" ] && [ "$(grep -c "acctId()" $A)" = "14" ] \
   || ac_bad="$ac_bad a question about an account must find the account from its sign-in, first thing (12 questions, six of them signed in);"
 [ "$(grep -c "sendCookie(\$t, \$until, ACCT_COOKIE);" $A)" = "1" ] && sed -n '/^function acctStart/,/^}/p' $A | grep -qF "sendCookie(\$t, \$until, ACCT_COOKIE);" \
   && [ "$(grep -c "acctStart(" $A)" = "4" ] && [ "$(grep -c "ACCT_COOKIE" $A)" = "5" ] \
@@ -1094,13 +1110,14 @@ echo "$lo" | sed -n 5p | grep -qF "    if (MOVED_MODE === 'front') return (strin
 grep -qF "\$all[\$id] = ['mail' => (string) \$w['mail'], 'hash' => (string) (\$w['hash'] ?? ''), 'name' => \$name === '' ? acctNameIdea() : \$name," $A \
   && grep -qF "'made' => acctDay(), 'ticks' => acctDay((int) \$w['made']), 'print' => ACCT_PRINT, 'last' => acctDay(), 'tell' => \$tell]" $A \
   && grep -qF "+ (\$tell ? ['told' => acctDay()] : []);" $A && [ "$(grep -c '^        \$all\[\$id\] = \[' $A)" = "1" ] \
-  && [ "$(grep -c "\$all\[\$id\]\['[a-z]*'\] = " $A)" = "9" ] && [ "$(grep -cE "\\\$all\[\\\$id\]\['(hash|last|mail|name|tell|told)'\] = " $A)" = "9" ] && [ "$(grep -c "REMOTE_ADDR" $A)" = "1" ] && grep -q "return gmdate('Y-m-d', " $A \
+  && [ "$(grep -c "\$all\[\$id\]\['[a-z]*'\] = " $A)" = "10" ] && [ "$(grep -c "^    \$all\[\$id\]\['pay'\] = \$new;$" $A)" = "1" ] && [ "$(grep -cE "\\\$all\[\\\$id\]\['(hash|last|mail|name|tell|told)'\] = " $A)" = "9" ] && [ "$(grep -c "REMOTE_ADDR" $A)" = "1" ] && grep -q "return gmdate('Y-m-d', " $A \
   || ac_bad="$ac_bad what is kept for an account changed (the contract's list: the address, the password scrambled, the name, three days, the small print's date, one tick and its day; the internet address only as a scrambled fingerprint). Ask Clive first, and change the small print first;"
 grep -q '^const ACCT_SENT_ONE = 3; ' $A && grep -q '^const ACCT_SENT_ALL = 60; ' $A && grep -q '^const ACCT_FROM_ONE = 20; ' $A && grep -q '^const ACCT_ALL_TRIES = 300; ' $A \
   && grep -q '^const ACCT_DEVICES = 5; ' $A && grep -q '^const ACCT_NAME = 30; ' $A && grep -q '^const ACCT_MAIL = 190; ' $A \
-  && grep -qF "if (MOVED_MODE === 'front' && !isset(\$index[\$id]) && acctCount(\$index, false) >= ACCT_KEEP) out(409, ['error' => 'full', 'max' => ACCT_KEEP]);" $A \
-  && grep -qF "if (\$where === 'bin' && !\$binned && acctCount(\$index, true) >= ACCT_BIN) out(409, ['error' => 'bin-full', 'max' => ACCT_BIN]);" $A \
-  && grep -qF "if (\$where !== 'bin' && \$binned && acctCount(\$index, false) >= ACCT_KEEP) out(409, ['error' => 'full', 'max' => ACCT_KEEP]);" $A \
+  && grep -qF "if (MOVED_MODE === 'front' && !isset(\$index[\$id]) && acctCount(\$index, false) >= acctKeep()) out(409, ['error' => 'full', 'max' => acctKeep()]);" $A \
+  && grep -qF "if (\$where === 'bin' && !\$binned && acctCount(\$index, true) >= acctKeep(true)) out(409, ['error' => 'bin-full', 'max' => acctKeep(true)]);" $A \
+  && grep -qF "if (\$where !== 'bin' && \$binned && acctCount(\$index, false) >= acctKeep()) out(409, ['error' => 'full', 'max' => acctKeep()]);" $A \
+  && grep -qF "return \$bin ? (\$member ? PAY_BIN : ACCT_BIN) : (\$member ? PAY_KEEP : ACCT_KEEP);" $A && [ "$(grep -c 'acctKeep(' $A)" = "5" ] && [ "$(grep -cE '\b(ACCT_KEEP|ACCT_BIN)\b' $A)" = "6" ] \
   && grep -qF "if (count(accts()) >= ACCT_MAX) out(403, ['error' => 'full']);" $A && grep -qF "if (count(\$all) >= ACCT_MAX) out(403, ['error' => 'full']);" $A \
   && [ "$(grep -c "if (!acctMaySend(" $A)" = "3" ] \
   || ac_bad="$ac_bad a limit changed (codes sent: 3 an address and 60 the site in an hour, 20 sign-ups from one place in a day; 300 wrong tries; five devices; three kept and three in the bin; 300 accounts at both halves of a sign-up);"
@@ -1226,7 +1243,7 @@ pay_front="$(grep -n "^if (MOVED_MODE === 'front') {$" $A | cut -d: -f1)"
 # there may be one line of code and no other: the door for Stripe's message, open only where paying is.
 pay_door="$(sed -n "/^if (\$method !== 'POST') out(405, \['error' => 'method'\]);$/,/^if ((\$_SERVER\['HTTP_X_QRIOUSART'\] ?? '') !== '1') out(403, \['error' => 'forbidden'\]);$/p" $A | sed '1d;$d' | grep -vE '^[[:space:]]*(//.*)?$')"
 [ "$(grep -c "HTTP_X_QRIOUSART" $A)" = "1" ] && [ "$(grep -cF "if ((\$_SERVER['HTTP_X_QRIOUSART'] ?? '') !== '1') out(403, ['error' => 'forbidden']);" $A)" = "1" ] \
-  && { [ -z "$pay_door" ] || [ "$pay_door" = "if (PAYING && \$a === 'pay-hook') payHook();" ]; } \
+  && [ "$pay_door" = "if (PAYING && \$a === 'pay-hook') payHook();" ] \
   && [ "$(grep -c "'pay-hook'" $A)" -le 1 ] \
   || pay_bad="$pay_bad Stripe's message must be the only question let past the site's own header, by one line and no other (if (PAYING && \$a === 'pay-hook') payHook(););"
 # NOTHING SHAPED LIKE A STRIPE KEY, A SIGNING SECRET OR A PRODUCT REFERENCE IS ANYWHERE IN THE PROJECT. The key file
@@ -1236,6 +1253,90 @@ pay_keys="$(grep -rIlE --exclude-dir=.git --exclude-dir=node_modules '(sk|rk|pk)
 [ -z "$(find . -name 'pay-key*' -not -path './.git/*' -not -path './node_modules/*' 2>/dev/null)" ] || pay_bad="$pay_bad a key file (pay-key) is in the project: it belongs only on the server, by Clive's hand;"
 # NO PRICE IS WRITTEN IN THE PROGRAM: the sums are set by Clive in Stripe, and shown on the site's own pages.
 grep -qE '£|&pound;|GBP|[0-9] *pounds' $A && pay_bad="$pay_bad a sum of money is written in the server's program: the prices are Clive's, set in Stripe;"
+# ---- the server's paying questions (leg P2)
+# THE KEY FILE IS READ IN ONE PLACE (payKeys), only at the main site with PAYING true, and never written by the program.
+pk="$(sed -n '/^function payKeys/,/^}/p' $A)"
+[ "$(grep -c "pay-key\.php'" $A)" = "1" ] && echo "$pk" | grep -qF "\$file = privateDir() . '/pay-key.php';" \
+  && echo "$pk" | grep -qF "if (MOVED_MODE !== 'front' || !PAYING) return \$k;" \
+  && echo "$pk" | grep -qF "if (trim((string) array_shift(\$lines)) !== '<?php http_response_code(404); exit; ?>') return \$k;" \
+  && echo "$pk" | grep -qF "|| \$got['one'] === \$got['family']) return \$k;" \
+  && [ "$(echo "$pk" | grep -c "PHP_SAPI === 'cli-server'")" = "1" ] && ! grep -E "(file_put_contents|writeData|putFile|unlink|rename|chmod|copy)\(.*pay-key" $A | grep -q . \
+  || pay_bad="$pay_bad the key file must be read in one place (payKeys), only at the main site with PAYING true, used only with its first line and all four of its lines, and never written by the program;"
+# NO KEY, SECRET OR PRODUCT REFERENCE IN AN ANSWER OR A LETTER: nothing read from the key file is ever handed to out() or to the post.
+grep -E "(^|[^a-zA-Z_])(out|acctPost|acctLetter|error_log|file_put_contents|writeData)\(.*(\\\$k\[|\\\$got\[|payKeys\(\)\[)" $A | grep -q . \
+  && pay_bad="$pay_bad something read from the key file is put in an answer, a letter or a file;"
+# THE ONE PLACE THE PROGRAM TALKS TO ANOTHER SERVER (payStripe): Stripe's, by four questions and no other.
+px="$(sed -n '/^function payStripe/,/^}/p' $A)"
+[ "$(grep -oE "https?://[A-Za-z0-9.-]+" $A | sort -u | grep -c .)" = "7" ] \
+  && [ "$(grep -oE "https?://[A-Za-z0-9.-]+" $A | sort -u | grep -vE "^https://([a-z]+\.)?$(node tools/address.js --print | sed -E 's#^https?://([a-z]+\.)?##; s#\.#\\.#g')\$" | tr '\n' ' ')" = "http://127 https://api.stripe.com https://billing.stripe.com https://checkout.stripe.com https://ogp.me " ] \
+  && [ "$(grep -c 'https://api\.stripe\.com' $A)" = "1" ] && echo "$px" | grep -qF "\$url = (\$k['at'] !== '' ? \$k['at'] : 'https://api.stripe.com') . \$path;" \
+  && echo "$px" | grep -qF "|| !preg_match('#^/v1/(checkout/sessions|billing_portal/sessions|subscriptions/sub_[A-Za-z0-9]{6,120})\$#D', \$path)) return [0, []];" \
+  && [ "$(grep -c 'curl_' $A)" = "$(echo "$px" | grep -c 'curl_')" ] && [ "$(grep -c 'stream_context_create' $A)" = "1" ] && echo "$px" | grep -q 'stream_context_create' \
+  && [ "$(grep -c 'payStripe(' $A)" = "4" ] && [ "$(grep -c 'payAsk(' $A)" = "4" ] && [ "$(grep -cE "pay(Stripe|Ask)\('(GET|POST|DELETE)', '/v1/" $A)" = "5" ] \
+  && [ "$(grep -c "payAsk('POST', '/v1/checkout/sessions', " $A)" = "1" ] && [ "$(grep -c "payAsk('POST', '/v1/billing_portal/sessions', \['customer' => \$cus, 'return_url' => SITE \. '/account.html'\]);" $A)" = "1" ] \
+  && [ "$(grep -cE "pay(Stripe|Ask)\('(GET|DELETE)', '/v1/subscriptions/' \. \\\$sub\)" $A)" = "3" ] \
+  || pay_bad="$pay_bad the program must talk to one other server only, Stripe's, in one place (payStripe), by four questions: a payment started, a membership read, a membership stopped, the page to manage one;"
+# A PAYMENT IS STARTED with the kind, the two addresses to come back to and our own reference: never an address or a name.
+ps="$(sed -n '/^function payStart/,/^}/p' $A)"
+echo "$ps" | grep -qF "[\$code, \$s] = payAsk('POST', '/v1/checkout/sessions', ['mode' => 'subscription', 'line_items[0][price]' => \$k[\$kind], 'line_items[0][quantity]' => 1," \
+  && echo "$ps" | grep -qF "'success_url' => SITE . '/account.html#thanks', 'cancel_url' => SITE . '/account.html#member'," \
+  && echo "$ps" | grep -qF "'client_reference_id' => \$ref, 'subscription_data[metadata][ref]' => \$ref]);" \
+  && echo "$ps" | grep -qF "\$ref = payRef(\$id);" && ! echo "$ps" | grep -qiE "mail|name|writeData" \
+  && echo "$ps" | grep -qF "\$url = \$code === 200 ? payUrl(\$s['url'] ?? null, 'https://checkout.stripe.com/') : '';" \
+  && grep -qF "\$url = \$code === 200 ? payUrl(\$s['url'] ?? null, 'https://billing.stripe.com/') : '';" $A \
+  && grep -qF "return 'q' . substr(hash_hmac('sha256', 'pay:' . \$id, \$salt), 0, 32);" $A \
+  || pay_bad="$pay_bad a payment must be started with the kind, the two addresses to come back to and our own reference and nothing else (never the email address or a name), nothing kept for it, and the browser sent only to Stripe's own pages (payStart, payManage, payRef);"
+# STRIPE'S MESSAGE: refused unless its secret checks, before anything in it is read; one same refusal; no cookie, no
+# sign-in; the account found from our own reference; Stripe asked for the membership as it is now.
+ph="$(sed -n '/^function payHook/,/^}/p' $A)"; pa="$(sed -n '/^function payApply/,/^}/p' $A)"
+[ "$pay_door" = "if (PAYING && \$a === 'pay-hook') payHook();" ] && [ "$(grep -c 'payHook(' $A)" = "2" ] && grep -q '^const PAY_HOOK_AGE = 300; ' $A \
+  && echo "$ph" | grep -qF "if (\$k && \$t > 0 && \$raw !== '' && strlen(\$raw) <= 262144 && abs(time() - \$t) <= PAY_HOOK_AGE) {" \
+  && echo "$ph" | grep -qF "\$want = hash_hmac('sha256', \$t . '.' . \$raw, \$k['hook']);" && echo "$ph" | grep -qF "foreach (\$sigs as \$sig) if (hash_equals(\$want, \$sig)) \$good = true;" \
+  && echo "$ph" | grep -qF "\$e = \$good ? json_decode(\$raw, true) : null;" && [ "$(echo "$ph" | grep -c 'json_decode')" = "1" ] && [ "$(echo "$ph" | grep -c '\$good = ')" = "2" ] \
+  && [ "$(grep -c "'error' => 'hook'" $A)" = "1" ] \
+  && [ "$(echo "$ph" | grep -n "out(400, \['error' => 'hook'\]);" | cut -d: -f1)" -lt "$(echo "$ph" | grep -n '\$o\[' | head -1 | cut -d: -f1)" ] \
+  && [ "$(echo "$ph" | grep -n '\$o = ' | cut -d: -f1)" -gt "$(echo "$ph" | grep -n "out(400, \['error' => 'hook'\]);" | cut -d: -f1)" ] \
+  && ! echo "$ph$pa" | grep -qE 'sendCookie|setcookie|acctStart|startSignin|lockerStart|acctId\(\)|_COOKIE|acctSignins' \
+  && ! echo "$ph$pa" | grep -qiE "mail|name" \
+  && echo "$pa" | grep -qF "foreach (\$all as \$i => \$c) if (hash_equals(payRef((string) \$i), \$ref)) \$id = (string) \$i;" \
+  && echo "$pa" | grep -qF "\$ref = \$s['metadata']['ref'] ?? '';" && [ "$(grep -c 'payApply(' $A)" = "2" ] \
+  && echo "$ph" | grep -qF "[\$code, \$s] = payStripe('GET', '/v1/subscriptions/' . \$sub);" && echo "$ph" | grep -qF "if (\$code === 200) payApply(\$s, \$k);" \
+  || pay_bad="$pay_bad Stripe's message must be refused unless its secret checks, before anything in it is read, by one same answer; set no cookie and sign nobody in; find the account from our own reference; and believe only what Stripe answers when asked for the membership (payHook, payApply);"
+# WHAT IS KEPT FOR A MEMBERSHIP is the contract's list; the founding count only goes up, to 100; a member is one paid until a day not yet past.
+echo "$pa" | grep -qF "\$new = ['kind' => \$kind, 'until' => acctDay(\$end), 'renews' => (\$s['cancel_at_period_end'] ?? false) !== true && empty(\$s['cancel_at']), 'cus' => \$cus, 'sub' => \$sub];" \
+  && echo "$pa" | grep -qF "if (\$n < PAY_FOUND) {" && echo "$pa" | grep -qF "writeData('pay-count', \$n + 1);" && [ "$(grep -c "'pay-count'" $A)" = "2" ] \
+  && [ "$(echo "$pa" | grep -oE "\\\$new\['[a-z0-9]+'\]" | sort -u | tr '\n' ' ')" = "\$new['found'] \$new['r30'] \$new['r7'] \$new['renews'] \$new['until'] " ] \
+  && grep -qF "return PAYING && is_array(\$p) && is_string(\$p['until'] ?? null) && \$p['until'] >= acctDay();" $A && grep -q '^const PAY_BIN = 50; ' $A \
+  && sed -n "/^    case 'acct-close':/,/^    case 'pay-start':/p" $A | grep -qF "payStop(\$all[\$id]);" \
+  && [ "$(sed -n "/^    case 'acct-close':/,/^    case 'pay-start':/p" $A | grep -n 'payStop(' | cut -d: -f1)" -lt "$(sed -n "/^    case 'acct-close':/,/^    case 'pay-start':/p" $A | grep -n 'acctBookGone(' | cut -d: -f1)" ] \
+  && sed -n '/^function payStop/,/^}/p' $A | grep -qF "if (\$code !== 200 && \$code !== 404) out(502, ['error' => 'stripe']);" \
+  || pay_bad="$pay_bad what is kept for a membership changed (the kind, paid until which day, whether it renews, Stripe's two codes, the founding number, the days the reminders went), or the founding count, or who counts as a member, or closing an account no longer stops its membership first. Ask Clive first, and change the small print first;"
+[ "$(grep -c "^    case 'pay-" $A)" = "2" ] && [ "$(grep -A2 -E "^    case 'pay-(start|manage)':" $A | grep -c "^        if (\$id === '') out(401, \['error' => 'signed-out'\]);")" = "2" ] \
+  && grep -A3 "^    if (\$a === 'pay') {" $A | grep -q "^        if (\$id === '') out(401, \['error' => 'signed-out'\]);" \
+  && [ "$(grep -c 'payStart(' $A)" = "2" ] && grep -q '^        payStart(\$id, \$in);$' $A && [ "$(grep -c 'payManage(' $A)" = "2" ] && grep -q '^        payManage(\$id);$' $A \
+  && grep -q "^        out(200, \['ok' => true, 'pay' => payState(\$id)\]);$" $A && [ "$(grep -c 'payState(' $A)" = "2" ] \
+  || pay_bad="$pay_bad a paying question must find the account from its sign-in, first thing (pay, pay-start, pay-manage);"
+# The rehearsal: tools/address.js writes PAYING true ONLY into a copy for the first address with accounts and paying
+# both on (and PAYOPEN only with payopen as well); such a copy differs from one with paying off by those lines and no other.
+grep -qF "const paying = accounts && /^    paying: true,/m.test(core), payopen = paying && /^    payopen: true,/m.test(core);" tools/address.js \
+  && grep -qF "[/^(const PAYING = )(?:true|false)(;)/m, '\$1' + (m.paying ? 'true' : 'false') + '\$2']," tools/address.js \
+  && grep -qF "const must = { 'js/core.js': 3, 'api/aj.php': 5 };" tools/address.js \
+  || pay_bad="$pay_bad tools/address.js must write PAYING and PAYOPEN from the copy's own switches, and only with accounts on;"
+pay_tmp="$(mktemp -d)"
+pay_set() { cp -a public "$pay_tmp/$1" && sed -i -E "s/^    accounts: (true|false),/    accounts: $2,/; s/^    paying: (true|false),/    paying: $3,/; s/^    payopen: (true|false),/    payopen: $4,/" "$pay_tmp/$1/js/core.js"; }
+pay_says() { grep -q "^const PAYING = $2;\$" "$pay_tmp/$1/api/aj.php" && grep -q "^const PAYOPEN = $3; " "$pay_tmp/$1/api/aj.php"; }
+pay_set off true false false && pay_set on true true false && pay_set open true true true && pay_set lone true false true && pay_set noacct false true true && pay_set home true true true && pay_set moved true true true && pay_set paused true true true \
+  && for v in off on open lone noacct; do node tools/address.js --stamp "$pay_tmp/$v" --as https://first.example --mode front --to https://second.example >/dev/null 2>&1 || echo bad; done | { ! grep -q bad; } \
+  && node tools/address.js --stamp "$pay_tmp/home" --as https://second.example --main https://first.example >/dev/null 2>&1 \
+  && node tools/address.js --stamp "$pay_tmp/moved" --as https://first.example --mode moved --to https://second.example >/dev/null 2>&1 \
+  && node tools/address.js --stamp "$pay_tmp/paused" --as https://first.example --mode paused --to https://second.example >/dev/null 2>&1 \
+  && pay_says off false false && pay_says on true false && pay_says open true true && pay_says lone false false && pay_says noacct false false \
+  && pay_says home false false && pay_says moved false false && pay_says paused false false \
+  && [ "$(diff -rq "$pay_tmp/off" "$pay_tmp/on" | sed -E "s#$pay_tmp/(off|on)/##g" | sort | tr '\n' ';')" = "Files api/aj.php and api/aj.php differ;Files js/core.js and js/core.js differ;" ] \
+  && [ "$(diff "$pay_tmp/off/api/aj.php" "$pay_tmp/on/api/aj.php" | grep -c '^[<>]')" = "2" ] && [ "$(diff "$pay_tmp/off/js/core.js" "$pay_tmp/on/js/core.js" | grep -c '^[<>]')" = "2" ] \
+  && [ "$(diff "$pay_tmp/on/api/aj.php" "$pay_tmp/open/api/aj.php" | grep -c '^[<>]')" = "2" ] \
+  || pay_bad="$pay_bad the copy for the first address must be told PAYING only with the switches accounts and paying both on (and PAYOPEN only with payopen too), differ from a copy with paying off by those lines and no other, and no other kind of copy may ever be told so (tools/address.js);"
+rm -rf "$pay_tmp"
 [ -x tools/paying-test.sh ] && [ -f tools/tests/pretend-stripe.js ] || pay_bad="$pay_bad tools/paying-test.sh or tools/tests/pretend-stripe.js is missing;"
 [ -z "$pay_bad" ] && ok "Memberships and the family account (switches paying and payopen, the run paying): 500 drawings, four sketchbooks, 100 founding marks; where the site lives every pay and fam question is refused; Stripe's message is the only question from outside a browser; nothing shaped like a Stripe key is in the project; paying cannot be on with the small print's date not set." \
   || say "Memberships and the family account changed:$pay_bad Read docs/ideas/paying.md (THE CONTRACT), ask Clive first, then run bash tools/paying-test.sh."

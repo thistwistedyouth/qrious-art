@@ -28,7 +28,8 @@
 //   public/*.html      the address and picture a message app shows (og:url, og:image), and any
 //                      <span class="qa-host">...</span>, which shows the address without its https://
 //   public/js/core.js  QA.ADDRESS, QA.MOVED and QA.MAIN, which every other script reads
-//   public/api/aj.php  SITE, MOVED_MODE and MOVED_TO
+//   public/api/aj.php  SITE, MOVED_MODE and MOVED_TO, and PAYING and PAYOPEN (the run paying: true only in a copy
+//                      for the first address with the switches on; false in the project, always)
 'use strict';
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), PUBLIC = path.join(ROOT, 'public');
@@ -83,11 +84,15 @@ function rules(a, m) {
     'api/aj.php': [
       [/^(const SITE = ')[^']*(';)/m, '$1' + a + '$2'],
       [/^(const MOVED_MODE = ')[^']*(';)/m, '$1' + php + '$2'],
-      [/^(const MOVED_TO = ')[^']*(';)/m, '$1' + m.to + '$2']
+      [/^(const MOVED_TO = ')[^']*(';)/m, '$1' + m.to + '$2'],
+      // MEMBERSHIPS (the run paying): true only in a copy for the first address whose own js/core.js has the switches
+      // `accounts` and `paying` on (and, for the second line, `payopen` too). Everywhere else, and in the project, false.
+      [/^(const PAYING = )(?:true|false)(;)/m, '$1' + (m.paying ? 'true' : 'false') + '$2'],
+      [/^(const PAYOPEN = )(?:true|false)(;)/m, '$1' + (m.payopen ? 'true' : 'false') + '$2']
     ]
   };
 }
-const must = { 'js/core.js': 3, 'api/aj.php': 3 };   // how many of its lines each of these must have
+const must = { 'js/core.js': 3, 'api/aj.php': 5 };   // how many of its lines each of these must have
 // ONE ADDRESS IS NAMED ON PURPOSE AND NEVER CHANGES, wherever the site lives: the address sign-ins were made at
 // before their notes said where (public/api/aj.php, madeHere). After a move it must still say the first address.
 const FIRST = /^const FIRST_SITE = 'https:\/\/qriousart\.com';$/m;
@@ -195,11 +200,14 @@ if (args[0] === '--stamp') {
   if (mode === 'front') console.log(layFront(dir));
   // The switch `accounts`, as the copy's own first script says it: only a line that says true counts.
   const accounts = mode === 'front' && /^    accounts: true,/m.test(fs.readFileSync(path.join(dir, 'js', 'core.js'), 'utf8'));
-  const r = walk(dir, a, { mode, to: mode ? to : '', main: main || '', accounts }, true);
+  const core = fs.readFileSync(path.join(dir, 'js', 'core.js'), 'utf8');
+  // The switches `paying` and `payopen` (the run paying), read the same way: paying only counts with accounts, payopen only with paying.
+  const paying = accounts && /^    paying: true,/m.test(core), payopen = paying && /^    payopen: true,/m.test(core);
+  const r = walk(dir, a, { mode, to: mode ? to : '', main: main || '', accounts, paying, payopen }, true);
   if (r.wrong.length) die('The copy could not be stamped: ' + r.wrong.join('; '));
-  const again = walk(dir, a, { mode, to: mode ? to : '', main: main || '', accounts }, false);
+  const again = walk(dir, a, { mode, to: mode ? to : '', main: main || '', accounts, paying, payopen }, false);
   if (again.wrong.length) die('The copy did not take the address: ' + again.wrong.join('; '));
-  console.log('Stamped ' + dir + ' as ' + a + (mode ? ', ' + mode + ', now at ' + to : '') + ' (' + r.pages + ' pages).' + (mode === 'front' ? ' The server\'s program there says ' + (accounts ? 'front: the switch accounts is on.' : 'moved: the switch accounts is off.') : ''));
+  console.log('Stamped ' + dir + ' as ' + a + (mode ? ', ' + mode + ', now at ' + to : '') + ' (' + r.pages + ' pages).' + (mode === 'front' ? ' The server\'s program there says ' + (accounts ? 'front: the switch accounts is on.' : 'moved: the switch accounts is off.') + (paying ? ' Paying is on there' + (payopen ? ', and its buttons.' : ', its buttons off.') : '') : ''));
   process.exit(0);
 }
 

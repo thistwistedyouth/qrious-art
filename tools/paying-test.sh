@@ -50,11 +50,11 @@ mkdir -p "$W/stripe"
 printf '{"key":"%s","hook":"%s","hookUrl":"%s?a=pay-hook","one":"%s","family":"%s"}' "$KEY" "$HOOK" "$F" "$P1" "$P4" > "$W/stripe/pretend.json"
 SLOG="$W/stripe/stripe-log.txt"; : > "$SLOG"
 # THE KEY FILE, as Clive's hand would make it in the main site's private folder: the line that shows nothing, then
-# four lines. (The fifth, api, is listened to on PHP's own server only: it says where the pretend Stripe is.)
+# four lines. (The fifth, pretend, is listened to on PHP's own server only: it says where the pretend Stripe is.)
 GUARD='<?php http_response_code(404); exit; ?>'
 keyfile() { # $1 the key, [$2 "noguard"]
   mkdir -p "$MP"
-  { [ "${2:-}" = "noguard" ] || echo "$GUARD"; echo "key = $1"; echo "hook = $HOOK"; echo "one = $P1"; echo "family = $P4"; echo "api = $PS"; } > "$MP/pay-key.php"
+  { [ "${2:-}" = "noguard" ] || echo "$GUARD"; echo "key = $1"; echo "hook = $HOOK"; echo "one = $P1"; echo "family = $P4"; echo "pretend = $PS"; } > "$MP/pay-key.php"
 }
 
 # The old private folder at the first address, as the pause left it. The main site must never open it.
@@ -215,7 +215,7 @@ keyfile "$KEY" noguard
 get pay "$J1";                                          want "A key file without its first line, the one that shows nothing, is not used: paying stays shut" 200 '"open":false'
 printf '%s\nkey = %s\n' "$GUARD" "$KEY" > "$MP/pay-key.php"
 get pay "$J1";                                          want "A key file with a line missing is not used either" 200 '"open":false'
-printf '%s\nkey = not a key\nhook = %s\none = %s\nfamily = %s\napi = %s\n' "$GUARD" "$HOOK" "$P1" "$P4" "$PS" > "$MP/pay-key.php"
+printf '%s\nkey = not a key\nhook = %s\none = %s\nfamily = %s\npretend = %s\n' "$GUARD" "$HOOK" "$P1" "$P4" "$PS" > "$MP/pay-key.php"
 get pay "$J1";                                          want "Nor one whose key is not shaped like a key" 200 '"open":false'
 keyfile "$LIVEKEY"
 get pay "$J1";                                          want "With a live key, the pages are not told it is a test" 200 '"open":true,"test":false'

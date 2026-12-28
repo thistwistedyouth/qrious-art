@@ -28,6 +28,10 @@ copy() { # $1 name: a copy of public/ with nothing a test left behind in it
 copy front; copy home; copy off
 # The switch `accounts`, on, in the FRONT copy only: tools/address.js gives the program the state "front" only then.
 sed -i -E 's/^    accounts: (true|false),/    accounts: true,/' "$W/front/public/js/core.js"
+# QA_PAYING=1 bash tools/accounts-test.sh: the same round with the switch `paying` on in the main site's copy (the run
+# paying). Every answer a free account gets must be the same with memberships switched on as with them off. No key
+# file is made, so paying itself is shut.
+[ -n "${QA_PAYING:-}" ] && sed -i -E 's/^    paying: (true|false),/    paying: true,/' "$W/front/public/js/core.js"
 node tools/address.js --stamp "$W/front/public" --as "http://127.0.0.1:$PF" --mode front --to "http://127.0.0.1:$PH" >/dev/null || { echo "The front copy could not be stamped."; exit 1; }
 node tools/address.js --stamp "$W/home/public" --as "http://127.0.0.1:$PH" --main "http://127.0.0.1:$PF" >/dev/null || { echo "The home copy could not be stamped."; exit 1; }
 sed -i -E 's/^    accounts: (true|false),/    accounts: false,/' "$W/off/public/js/core.js"

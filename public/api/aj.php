@@ -269,6 +269,8 @@ const PAYOPEN = false;         // the switch `payopen`, told the same way: the o
 const PAY_KEEP = 500;          // drawings a member's sketchbook keeps (a free one keeps ACCT_KEEP)
 const FAM_BOOKS = 4;           // sketchbooks in a family, the adult's own counted
 const PAY_FOUND = 100;         // founding marks: the first 100 memberships paid for
+const PAY_BIN = 50;            // a member's recycle bin (a free one keeps ACCT_BIN)
+const PAY_HOOK_AGE = 300;      // the payment company's message is refused when it was signed more than five minutes ago
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -699,7 +701,7 @@ function lockerBox(string $book): array
     usort($items, function ($a, $b) { return $b['sent'] <=> $a['sent']; });
     return ['name' => lockerOwner(), 'items' => $items, 'bytes' => lockerBytes($index),
         'max' => ['one' => LOCKER_ONE, 'count' => LOCKER_COUNT, 'total' => LOCKER_TOTAL]
-            + (MOVED_MODE === 'front' ? ['keep' => ACCT_KEEP, 'bin' => ACCT_BIN] : []) + ['unpacked' => unpackMax()]];
+            + (MOVED_MODE === 'front' ? ['keep' => acctKeep(), 'bin' => acctKeep(true)] : []) + ['unpacked' => unpackMax()]];
 }
 
 // The first line of a private file: it shows nothing if the file is ever asked for, and stops the server reading on.
@@ -1701,6 +1703,305 @@ function acctLetter(string $kind, string $to, string $code = ''): bool
     return false;
 }
 
+// ---------------------------------------------------------------- memberships at the main site (the run paying)
+// EVERYTHING FROM HERE TO "the questions" IS USED ONLY IN THE STATE 'front' WITH PAYING true (docs/ideas/paying.md,
+// THE CONTRACT). A card is typed on Stripe's own page and never here. ONLY STRIPE'S OWN MESSAGE TURNS A MEMBERSHIP
+// ON: a browser coming back from Stripe's page proves nothing and changes nothing. What is kept for a membership is
+// the contract's list and no more: the kind, the day it is paid until, whether it renews, Stripe's two reference
+// codes (for the member and for the membership), the founding number, and the days the reminders went.
+
+// THE KEY FILE, read HERE AND NOWHERE ELSE: pay-key.php in the main site's private folder, made BY CLIVE'S OWN HAND
+// and never by this program, which only reads it. Its first line is the line that shows nothing if the file is
+// ever asked for; without that line the file is not used. Then four lines, each a name, an equals sign and a value:
+//     key = (Stripe's secret key)    hook = (the signing secret of Stripe's messages)
+//     one = (the price reference of one sketchbook)    family = (the price reference of a family)
+// WITHOUT ALL FOUR, PAYING IS SHUT: [] comes back, and every paying question says so. None of the four is ever put
+// in an answer, a letter or a log. 'test' says only whether the key is one of Stripe's test keys.
+// (On PHP's own server, a session's computer and the tests, a fifth line says where a pretend Stripe listens on
+// that same computer. On the real server that line is never read.)
+function payKeys(): array
+{
+    static $k = null;
+    if ($k !== null) return $k;
+    $k = [];
+    if (MOVED_MODE !== 'front' || !PAYING) return $k;
+    $file = privateDir() . '/pay-key.php';
+    $lines = is_file($file) ? (array) preg_split('/\r\n|\r|\n/', (string) @file_get_contents($file, false, null, 0, 4096)) : [];
+    if (trim((string) array_shift($lines)) !== '<?php http_response_code(404); exit; ?>') return $k;
+    $got = [];
+    foreach ($lines as $l) if (preg_match('/^\s*(key|hook|one|family|pretend)\s*=\s*(\S{1,250})\s*$/D', (string) $l, $m)) $got[$m[1]] = $m[2];
+    if (!preg_match('/^[sr]k_(test|live)_[A-Za-z0-9]{8,240}$/D', $got['key'] ?? '') || !preg_match('/^whsec_[A-Za-z0-9+\/=_-]{8,240}$/D', $got['hook'] ?? '')
+        || !preg_match('/^price_[A-Za-z0-9]{6,240}$/D', $got['one'] ?? '') || !preg_match('/^price_[A-Za-z0-9]{6,240}$/D', $got['family'] ?? '')
+        || $got['one'] === $got['family']) return $k;
+    $at = PHP_SAPI === 'cli-server' && preg_match('#^http://127\.0\.0\.1:[0-9]{2,5}$#D', $got['pretend'] ?? '') ? $got['pretend'] : '';
+    return $k = ['key' => $got['key'], 'hook' => $got['hook'], 'one' => $got['one'], 'family' => $got['family'],
+        'test' => strpos($got['key'], '_test_') === 2, 'at' => $at];
+}
+
+// THE ONE PLACE THIS PROGRAM TALKS TO ANOTHER SERVER: Stripe's, and no other, with the key from the key file.
+// Only the four things the contract lists are ever asked (a payment started; a membership read; a membership
+// stopped; the page to manage one), and what is sent is only what each of those needs: never an email address,
+// never a name. Comes back as [the answer's number, the answer], or [0, []] when Stripe did not answer.
+// tools/check.sh holds that nothing outside this function names another server.
+function payStripe(string $method, string $path, array $fields = []): array
+{
+    $k = payKeys();
+    if (!$k || !in_array($method, ['GET', 'POST', 'DELETE'], true)
+        || !preg_match('#^/v1/(checkout/sessions|billing_portal/sessions|subscriptions/sub_[A-Za-z0-9]{6,120})$#D', $path)) return [0, []];
+    $url = ($k['at'] !== '' ? $k['at'] : 'https://api.stripe.com') . $path;
+    $head = ['Authorization: Bearer ' . $k['key'], 'Content-Type: application/x-www-form-urlencoded'];
+    $body = $method === 'POST' ? http_build_query($fields, '', '&') : '';
+    $raw = false;
+    $code = 0;
+    if (function_exists('curl_init')) {
+        $c = curl_init($url);
+        curl_setopt_array($c, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_HTTPHEADER => $head, CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_TIMEOUT => 20, CURLOPT_FOLLOWLOCATION => false]);
+        if ($method === 'POST') curl_setopt($c, CURLOPT_POSTFIELDS, $body);
+        $raw = curl_exec($c);
+        $code = (int) curl_getinfo($c, CURLINFO_RESPONSE_CODE);
+    } else {
+        $raw = @file_get_contents($url, false, stream_context_create(['http' => ['method' => $method, 'header' => implode("\r\n", $head),
+            'content' => $body, 'timeout' => 20, 'ignore_errors' => true, 'follow_location' => 0]]));
+        $hs = function_exists('http_get_last_response_headers') ? (array) http_get_last_response_headers() : ($http_response_header ?? []);
+        if (preg_match('#^HTTP/\S+ ([0-9]{3})#', (string) ($hs[0] ?? ''), $m)) $code = (int) $m[1];
+    }
+    $j = is_string($raw) ? json_decode($raw, true) : null;
+    return [$code, is_array($j) ? $j : []];
+}
+
+// Stripe may take some seconds to answer. The site's lock is let go while it is asked, so nobody's save waits on
+// it, and taken again before anything more is read or written. WHATEVER WAS READ BEFORE THIS MUST BE READ AGAIN.
+function payAsk(string $method, string $path, array $fields = []): array
+{
+    global $lock;
+    if ($lock) flock($lock, LOCK_UN);
+    $r = payStripe($method, $path, $fields);
+    if ($lock) flock($lock, LOCK_EX);
+    return $r;
+}
+
+// One of Stripe's own reference codes (cus_ for a member, sub_ for a membership), looked over: '' if it is not one.
+function payCode($v, string $kind): string
+{
+    return is_string($v) && preg_match('/^' . $kind . '_[A-Za-z0-9]{6,120}$/D', $v) ? $v : '';
+}
+
+// An address Stripe gave for the browser to go to: only ever a page of Stripe's own (or, on PHP's own server, the
+// pretend Stripe on the same computer). '' if it is anything else.
+function payUrl($url, string $start): string
+{
+    if (!is_string($url) || strlen($url) > 2000 || preg_match('/[\s"\'<>\\\\]/', $url)) return '';
+    $at = payKeys()['at'] ?? '';
+    if (strncmp($url, $start, strlen($start)) === 0 || ($at !== '' && strncmp($url, $at . '/', strlen($at) + 1) === 0)) return $url;
+    return '';
+}
+
+// OUR OWN REFERENCE FOR AN ACCOUNT'S PAYMENTS, the only thing of ours Stripe is given: q and 32 letters and numbers,
+// made from the account's id with the secret kept in the private folder, so it says nothing about anyone and
+// cannot be worked back. It is not kept: it is made again each time, and Stripe's message is matched against it.
+function payRef(string $id): string
+{
+    $salt = readData('acct-salt', null);
+    if (!is_string($salt) || strlen($salt) < 32) {
+        $salt = bin2hex(random_bytes(16));
+        writeData('acct-salt', $salt);
+    }
+    return 'q' . substr(hash_hmac('sha256', 'pay:' . $id, $salt), 0, 32);
+}
+
+// Is this account a member today? Only by what Stripe's own message had kept for it: paid until a day not yet past.
+function payMember(array $c): bool
+{
+    $p = $c['pay'] ?? null;
+    return PAYING && is_array($p) && is_string($p['until'] ?? null) && $p['until'] >= acctDay();
+}
+
+// How many drawings the sketchbook that is asking keeps, or ($bin) how many its recycle bin does: a member's keeps
+// 500 and 50, every other three and three. WHEN A MEMBERSHIP ENDS NOTHING IS REMOVED: this only says whether one
+// more may be added.
+function acctKeep(bool $bin = false): int
+{
+    $member = PAYING && payMember(accts()[acctId()] ?? []);
+    return $bin ? ($member ? PAY_BIN : ACCT_BIN) : ($member ? PAY_KEEP : ACCT_KEEP);
+}
+
+// What an account is told about its membership. Never a key, a price or one of Stripe's codes.
+function payState(string $id): array
+{
+    $k = payKeys();
+    $c = accts()[$id] ?? [];
+    $p = is_array($c['pay'] ?? null) ? $c['pay'] : [];
+    $member = payMember($c);
+    return ['open' => (bool) $k, 'test' => $k ? $k['test'] : false, 'member' => $member, 'kind' => (string) ($p['kind'] ?? ''),
+        'until' => (string) ($p['until'] ?? ''), 'renews' => $member && ($p['renews'] ?? false) === true, 'founding' => (int) ($p['found'] ?? 0),
+        'keep' => $member ? PAY_KEEP : ACCT_KEEP, 'manage' => $k && payCode($p['cus'] ?? null, 'cus') !== ''];
+}
+
+// A MEMBERSHIP AS STRIPE HAS IT NOW, laid on the account it belongs to. $s is what Stripe itself just answered when
+// asked for the membership, never what a message said. THE ACCOUNT IS FOUND FROM OUR OWN REFERENCE, which our
+// server put on the membership when the payment was started: never from an address or a name. Because it is always
+// the membership as it is NOW, the same message twice changes nothing and an old message never undoes a newer one.
+function payApply(array $s, array $k): void
+{
+    $ref = $s['metadata']['ref'] ?? '';
+    if (!is_string($ref) || !preg_match('/^q[0-9a-f]{32}$/D', $ref)) return;
+    $all = accts();
+    $id = '';
+    foreach ($all as $i => $c) if (hash_equals(payRef((string) $i), $ref)) $id = (string) $i;
+    if ($id === '') return;   // no such account (it may have been closed since)
+    $item = is_array($s['items']['data'][0] ?? null) ? $s['items']['data'][0] : [];
+    $price = $item['price']['id'] ?? '';
+    $kind = $price === $k['one'] ? 'one' : ($price === $k['family'] ? 'family' : '');
+    $sub = payCode($s['id'] ?? null, 'sub');
+    $cus = payCode($s['customer'] ?? null, 'cus');
+    if ($kind === '' || $sub === '' || $cus === '') return;   // not a membership of this site's
+    $p = is_array($all[$id]['pay'] ?? null) ? $all[$id]['pay'] : [];
+    $same = ($p['sub'] ?? '') === $sub;
+    $status = (string) ($s['status'] ?? '');
+    // The day the paid year ends: on the membership itself, or (in Stripe's newer shape) on its one item.
+    $end = (int) ($s['current_period_end'] ?? $item['current_period_end'] ?? 0);
+    if ($status === 'active' || $status === 'trialing') {
+        if ($end <= 0) return;
+        // A second membership for an account whose own is still running is not taken. (Clive gives it back in Stripe.)
+        if (!$same && is_string($p['until'] ?? null) && $p['until'] >= acctDay()) return;
+        $new = ['kind' => $kind, 'until' => acctDay($end), 'renews' => ($s['cancel_at_period_end'] ?? false) !== true && empty($s['cancel_at']), 'cus' => $cus, 'sub' => $sub];
+        if (isset($p['found'])) $new['found'] = (int) $p['found'];
+        // The days the reminders went stay only while it is the same paid year: a new year gets its own reminders.
+        if ($same && $new['until'] === ($p['until'] ?? '')) $new += array_intersect_key($p, ['r30' => 1, 'r7' => 1]);
+        // THE FOUNDING MARK: the first 100 memberships paid for, counted here. The count only ever goes up, so a
+        // number freed by a payment given back is never given out again.
+        if (!$same && !isset($new['found'])) {
+            $n = (int) readData('pay-count', 0);
+            if ($n < PAY_FOUND) {
+                writeData('pay-count', $n + 1);
+                $new['found'] = $n + 1;
+            }
+        }
+    } elseif ($same && in_array($status, ['canceled', 'incomplete_expired', 'unpaid'], true)) {
+        // It has ended: not a member from today. NOTHING IS REMOVED. The founding number stays with the account.
+        $new = $p;
+        $new['until'] = min((string) ($p['until'] ?? ''), acctDay(time() - 86400));
+        $new['renews'] = false;
+        unset($new['r30'], $new['r7']);
+    } else {
+        return;   // a payment that is late, or a membership that is not this account's own: nothing changes
+    }
+    if ($new == $p) return;
+    $all[$id]['pay'] = $new;
+    writeData('accts', $all);
+}
+
+// STRIPE'S MESSAGE: THE ONLY QUESTION THAT MAY COME FROM OUTSIDE A BROWSER (it has no cookie and not the site's own
+// header, and it comes from Stripe's computers). IT IS REFUSED UNLESS ITS SECRET CHECKS, BEFORE ANYTHING IN IT IS
+// READ: the header Stripe-Signature holds a time and a signature, which must be the message exactly as it came,
+// signed with the signing secret from the key file, and not more than five minutes old. Every refusal is the one
+// same answer. It never signs anyone in and never sets a cookie, and it can change one thing only: an account's
+// membership. Even a message that checks is not believed for what it says: it only names a membership, and Stripe
+// itself is then asked for that membership as it is now (payApply). This never comes back.
+function payHook(): void
+{
+    $k = payKeys();
+    $raw = (string) file_get_contents('php://input', false, null, 0, 262145);
+    $t = 0;
+    $sigs = [];
+    foreach (explode(',', (string) ($_SERVER['HTTP_STRIPE_SIGNATURE'] ?? '')) as $part) {
+        $kv = explode('=', trim($part), 2);
+        if (count($kv) !== 2) continue;
+        if ($kv[0] === 't' && preg_match('/^[0-9]{9,12}$/D', $kv[1])) $t = (int) $kv[1];
+        if ($kv[0] === 'v1' && preg_match('/^[a-f0-9]{64}$/D', $kv[1])) $sigs[] = $kv[1];
+    }
+    $good = false;
+    if ($k && $t > 0 && $raw !== '' && strlen($raw) <= 262144 && abs(time() - $t) <= PAY_HOOK_AGE) {
+        $want = hash_hmac('sha256', $t . '.' . $raw, $k['hook']);
+        foreach ($sigs as $sig) if (hash_equals($want, $sig)) $good = true;
+    }
+    $e = $good ? json_decode($raw, true) : null;   // only a message that checked is read at all
+    if (!is_array($e) || !is_string($e['type'] ?? null) || !is_array($e['data']['object'] ?? null)) out(400, ['error' => 'hook']);
+    $o = $e['data']['object'];
+    $sub = '';
+    $cus = '';
+    if ($e['type'] === 'checkout.session.completed' && ($o['mode'] ?? '') === 'subscription') $sub = payCode($o['subscription'] ?? null, 'sub');
+    if ($e['type'] === 'customer.subscription.updated' || $e['type'] === 'customer.subscription.deleted') $sub = payCode($o['id'] ?? null, 'sub');
+    if ($e['type'] === 'charge.refunded' && ($o['refunded'] ?? null) === true) $cus = payCode($o['customer'] ?? null, 'cus');
+    $mine = '';
+    if ($cus !== '') {
+        // ALL OF A PAYMENT WAS GIVEN BACK (Clive does that in Stripe). The membership it paid for is this member's.
+        foreach (accts() as $i => $c) if (($c['pay']['cus'] ?? '') === $cus) $mine = (string) $i;
+        $sub = $mine === '' ? '' : payCode(accts()[$mine]['pay']['sub'] ?? null, 'sub');
+    }
+    if ($sub === '') out(200, ['ok' => true]);   // a message about something else: nothing to do
+    [$code, $s] = payStripe('GET', '/v1/subscriptions/' . $sub);
+    if ($code === 404 && $mine === '') out(200, ['ok' => true]);   // Stripe has no such membership
+    if ($code !== 404 && ($code !== 200 || ($s['id'] ?? '') !== $sub)) out(502, ['error' => 'stripe']);   // Stripe did not answer: it sends the message again later
+    if ($code === 200 && $mine !== '' && !in_array($s['status'] ?? '', ['canceled', 'incomplete_expired'], true)) {
+        // Given back, and still running: it is stopped at Stripe, so that no renewal is left behind.
+        [$code, $s] = payStripe('DELETE', '/v1/subscriptions/' . $sub);
+        if ($code !== 200 || ($s['id'] ?? '') !== $sub) out(502, ['error' => 'stripe']);
+    }
+    $lock = @fopen(privateDir() . '/lock', 'c');   // one change at a time, as for every other question
+    if ($lock) flock($lock, LOCK_EX);
+    if ($code === 200) payApply($s, $k);
+    if ($mine !== '') {
+        // The membership ends today, whatever day it was paid until, and the founding number is taken off.
+        $all = accts();
+        if (($all[$mine]['pay']['cus'] ?? '') === $cus) {
+            $all[$mine]['pay']['until'] = min((string) ($all[$mine]['pay']['until'] ?? ''), acctDay(time() - 86400));
+            $all[$mine]['pay']['renews'] = false;
+            unset($all[$mine]['pay']['found'], $all[$mine]['pay']['r30'], $all[$mine]['pay']['r7']);
+            writeData('accts', $all);
+        }
+    }
+    out(200, ['ok' => true]);
+}
+
+// CLOSING AN ACCOUNT THAT HAS A MEMBERSHIP: the membership is stopped at Stripe FIRST, so that no renewal is ever
+// left running for an account that is gone. It comes back if there is nothing to stop, or it is stopped (or Stripe
+// no longer has it). If Stripe could not be asked or did not answer it never comes back: the account is NOT closed.
+function payStop(array $c): void
+{
+    $p = is_array($c['pay'] ?? null) ? $c['pay'] : [];
+    $sub = payCode($p['sub'] ?? null, 'sub');
+    if ($sub === '' || (!payMember($c) && ($p['renews'] ?? false) !== true)) return;
+    [$code] = payAsk('DELETE', '/v1/subscriptions/' . $sub);
+    if ($code !== 200 && $code !== 404) out(502, ['error' => 'stripe']);
+}
+
+// A PAYMENT IS STARTED (the question pay-start): Stripe is asked for a page of its own to pay on, and the answer is
+// that page's address, for the browser to go to. Stripe is told the kind of membership, where to send the person
+// back, and our own reference (payRef): NEVER THE EMAIL ADDRESS, a name or the account's id. Nothing is kept for a
+// payment that is only started, and coming back from Stripe's page changes nothing: only Stripe's message does
+// (payHook). This never comes back.
+function payStart(string $id, array $in): void
+{
+    $k = payKeys();
+    if (!$k) out(503, ['error' => 'shut']);
+    $kind = $in['kind'] ?? null;
+    if ($kind !== 'one' && $kind !== 'family') out(400, ['error' => 'kind']);
+    if (payMember(accts()[$id] ?? [])) out(409, ['error' => 'have']);
+    $ref = payRef($id);
+    [$code, $s] = payAsk('POST', '/v1/checkout/sessions', ['mode' => 'subscription', 'line_items[0][price]' => $k[$kind], 'line_items[0][quantity]' => 1,
+        'success_url' => SITE . '/account.html#thanks', 'cancel_url' => SITE . '/account.html#member',
+        'client_reference_id' => $ref, 'subscription_data[metadata][ref]' => $ref]);
+    $url = $code === 200 ? payUrl($s['url'] ?? null, 'https://checkout.stripe.com/') : '';
+    if ($url === '') out(502, ['error' => 'stripe']);
+    out(200, ['ok' => true, 'url' => $url]);
+}
+
+// "MANAGE MY MEMBERSHIP" (the question pay-manage): Stripe's own page, where renewing is stopped, the card changed
+// and receipts seen. Stripe is asked for it by the member's own reference code as kept here, never by one in the
+// question. This never comes back.
+function payManage(string $id): void
+{
+    if (!payKeys()) out(503, ['error' => 'shut']);
+    $cus = payCode(accts()[$id]['pay']['cus'] ?? null, 'cus');
+    if ($cus === '') out(409, ['error' => 'none']);
+    [$code, $s] = payAsk('POST', '/v1/billing_portal/sessions', ['customer' => $cus, 'return_url' => SITE . '/account.html']);
+    $url = $code === 200 ? payUrl($s['url'] ?? null, 'https://billing.stripe.com/') : '';
+    if ($url === '') out(502, ['error' => 'stripe']);
+    out(200, ['ok' => true, 'url' => $url]);
+}
+
 // ---------------------------------------------------------------- the questions
 $method = (string) ($_SERVER['REQUEST_METHOD'] ?? 'GET');
 $a = isset($_GET['a']) && is_string($_GET['a']) ? $_GET['a'] : '';
@@ -1747,7 +2048,9 @@ if (MOVED_MODE === 'front') {
         exit;
     }
     if ($read && $a === 'ping') out(200, ['ok' => true, 'app' => 'qriousart', 'moved' => MOVED_TO, 'front' => true]);
-    if (strncmp($a, 'acct', 4) !== 0 && !in_array($a, FRONT_LOCKER, true)) out(410, ['error' => 'moved', 'to' => MOVED_TO]);
+    // (the run paying) Only where PAYING is true do the questions that start pay or fam go on as well.
+    $paying = PAYING && preg_match('/^(pay|fam)(-|$)/D', $a) === 1;
+    if (strncmp($a, 'acct', 4) !== 0 && !in_array($a, FRONT_LOCKER, true) && !$paying) out(410, ['error' => 'moved', 'to' => MOVED_TO]);
 }
 
 if ($method === 'GET' || $method === 'HEAD') {
@@ -1755,6 +2058,13 @@ if ($method === 'GET' || $method === 'HEAD') {
     if ($a === 'share') sharePage($_GET['d'] ?? null);
     // (Only the main site gets this far with a question that starts acct.)
     if ($a === 'acct') out(200, ['ok' => true, 'acct' => acctState()]);
+    // (Only the main site with PAYING true gets this far with a question that starts pay or fam.)
+    // What the signed-in account is told about its membership. A visitor is told nothing.
+    if ($a === 'pay') {
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        out(200, ['ok' => true, 'pay' => payState($id)]);
+    }
     if ($a === 'locker') {
         $state = lockerState();
         if (signedIn()) $state['count'] = count(lockers());   // how many logins exist: only AJ's sign-in is told
@@ -1807,6 +2117,12 @@ if ($method === 'GET' || $method === 'HEAD') {
     out(404, ['error' => 'unknown']);
 }
 if ($method !== 'POST') out(405, ['error' => 'method']);
+
+// THE PAYMENT COMPANY'S MESSAGE (the run paying): THE ONE QUESTION LET PAST THE LINE BELOW, because it comes from
+// that company's computers and not from a page of the site. It is checked by its own secret instead (payHook,
+// which never comes back). tools/check.sh holds that this is the only line of code between the line above and
+// the one below.
+if (PAYING && $a === 'pay-hook') payHook();
 
 // Only the site's own pages may ask. Another site cannot send this header without the server's leave,
 // which is never given, and the cookie is never sent from another site (SameSite=Strict).
@@ -2039,7 +2355,7 @@ switch ($a) {
         $was = isset($index[$id]) ? (int) $index[$id]['bytes'] : 0;
         if (!isset($index[$id]) && count($index) >= LOCKER_COUNT) out(409, ['error' => 'full', 'max' => LOCKER_COUNT]);
         // THE MAIN SITE: a free account keeps three (My timeline and the scrapbook together). A new one would be a fourth.
-        if (MOVED_MODE === 'front' && !isset($index[$id]) && acctCount($index, false) >= ACCT_KEEP) out(409, ['error' => 'full', 'max' => ACCT_KEEP]);
+        if (MOVED_MODE === 'front' && !isset($index[$id]) && acctCount($index, false) >= acctKeep()) out(409, ['error' => 'full', 'max' => acctKeep()]);
         if (lockerBytes($index) - $was + strlen($raw) > LOCKER_TOTAL) out(409, ['error' => 'space', 'max' => LOCKER_TOTAL]);
         $dir = privateDir() . '/' . $book;
         if (!is_dir($dir) && !@mkdir($dir, 0700, true)) out(500, ['error' => 'store']);
@@ -2135,8 +2451,8 @@ switch ($a) {
         // THE MAIN SITE: three kept, three more in the bin, and that is all there is to a move: nothing there is on show.
         if (MOVED_MODE === 'front') {
             $binned = lockerWhere($index[$id]['where'] ?? '') === 'bin';
-            if ($where === 'bin' && !$binned && acctCount($index, true) >= ACCT_BIN) out(409, ['error' => 'bin-full', 'max' => ACCT_BIN]);
-            if ($where !== 'bin' && $binned && acctCount($index, false) >= ACCT_KEEP) out(409, ['error' => 'full', 'max' => ACCT_KEEP]);
+            if ($where === 'bin' && !$binned && acctCount($index, true) >= acctKeep(true)) out(409, ['error' => 'bin-full', 'max' => acctKeep(true)]);
+            if ($where !== 'bin' && $binned && acctCount($index, false) >= acctKeep()) out(409, ['error' => 'full', 'max' => acctKeep()]);
             $index[$id]['where'] = $where;
             writeData($book . '/index', $index);
             out(200, ['ok' => true, 'box' => lockerBox($book)]);
@@ -2798,6 +3114,15 @@ switch ($a) {
         if ($wait > 0) out(429, ['error' => 'paused', 'wait' => $wait]);
         if (!acctPassGood($all[$id], passwordFrom($in))) acctWrong($tries, $tk, 'wrong');
         if (($in['sure'] ?? null) !== 'close') out(400, ['error' => 'sure']);
+        // (the run paying) A membership that is still running is stopped at the payment company first (payStop). If
+        // that company does not answer, the account is NOT closed: a renewal is never left running for an account
+        // that is gone. It is asked with the site's lock let go, so everything is read again after it.
+        if (PAYING) {
+            payStop($all[$id]);
+            $all = accts();
+            $tries = acctTries();
+            if (!isset($all[$id])) out(401, ['error' => 'signed-out']);
+        }
         acctBookGone($id);
         unset($all[$id]);
         writeData('accts', $all);
@@ -2809,5 +3134,18 @@ switch ($a) {
         sendCookie('', time() - 3600, ACCT_COOKIE);
         acctLetter('closed', $mail);
         out(200, ['ok' => true, 'closed' => true, 'acct' => acctState('')]);
+
+    // ============================================================ MEMBERSHIPS AT THE MAIN SITE (the run paying)
+    // Every question below starts pay, and gets here only at the main site with PAYING true. The account is found
+    // from its sign-in, never from the question. What each does is written with payStart and payManage, above.
+    case 'pay-start':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        payStart($id, $in);
+
+    case 'pay-manage':
+        $id = acctId();
+        if ($id === '') out(401, ['error' => 'signed-out']);
+        payManage($id);
 }
 out(404, ['error' => 'unknown']);
