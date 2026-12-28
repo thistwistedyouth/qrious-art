@@ -17,6 +17,10 @@ function wipe() {
   for (const d of ['art', 'retired']) fs.rmSync(path.join(ROOT, 'public', 'shelf', d), { recursive: true, force: true });
   fs.rmSync(path.join(ROOT, 'public', 'shelf', 'index.json'), { force: true });
 }
+// A form on the sign-in pages puts the cursor in a box by itself, 50 to 60 thousandths of a second after it shows.
+// A robot that starts typing inside that moment has its typing land in the wrong box (found 28 Dec 2026: this test
+// failed about one run in three at its start). So wait until the cursor is where the page puts it, then type.
+const settled = (pg, id) => pg.waitForFunction(i => document.activeElement && document.activeElement.id === i, id, { timeout: 3000 }).catch(() => {});
 async function page(ctx) { const p = await ctx.newPage(); p.on('pageerror', e => { console.log('PAGEERR', e.message); fail++; }); return p; }
 async function draw(ctx, title) {
   const pg = await page(ctx);
@@ -52,7 +56,7 @@ const card = (pg, title) => pg.locator('#timeline > *', { hasText: title }).firs
   const aj = await br.newContext(view), fr = await br.newContext(view), vis = await br.newContext(view);
   // AJ chooses her password and makes an invitation
   const a = await page(aj);
-  await a.goto(B + 'signin.html'); await a.waitForSelector('#paneFirst:not([hidden])');
+  await a.goto(B + 'signin.html'); await a.waitForSelector('#paneFirst:not([hidden])'); await settled(a, 'newPw');
   await a.fill('#newPw', pw); await a.fill('#newPw2', pw); await a.click('#paneFirst button[type=submit]');
   await a.waitForSelector('#paneDone:not([hidden])');
   await a.fill('#wordNote', 'for Sam'); await a.click('#wordForm button[type=submit]'); await a.waitForSelector('#wordNew:not([hidden])');
@@ -60,7 +64,7 @@ const card = (pg, title) => pg.locator('#timeline > *', { hasText: title }).firs
   ok('The invitation says a friend can suggest a new timeline', /you can suggest a new timeline for it/.test(inv));
   // the friend joins by its link, and draws two drawings
   const f = await page(fr);
-  await f.goto((inv.match(/http\S+/) || [''])[0]); await f.waitForSelector('#paneJoin:not([hidden])');
+  await f.goto((inv.match(/http\S+/) || [''])[0]); await f.waitForSelector('#paneJoin:not([hidden])'); await settled(f, 'joinName');
   await f.fill('#joinName', 'Sam Sketch'); await f.fill('#joinPw', fpw); await f.fill('#joinPw2', fpw); await f.click('#paneJoin button[type=submit]');
   await f.waitForSelector('#paneDone:not([hidden])', { timeout: 8000 }).catch(async () => { console.log('JOIN', await f.textContent('#joinMsg'), await f.inputValue('#joinInvite')); }); await f.close();
   await draw(fr, 'Face one'); await draw(fr, 'Hills two');

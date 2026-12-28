@@ -14,6 +14,10 @@ const B = 'http://127.0.0.1:8791/';
   p.on('pageerror', e => { fail++; console.log('FAIL  page error', e.message); });
   await p.goto(B + 'signin.html');
   await p.waitForSelector('#paneFirst:not([hidden])');
+  // The form puts the cursor in a box by itself a moment after it shows; typing inside that moment lands in the
+  // wrong box (found 28 Dec 2026, see suggest.js). Wait until the cursor is where the page puts it, then type.
+  const settled = (pg, id) => pg.waitForFunction(i => document.activeElement && document.activeElement.id === i, id, { timeout: 3000 }).catch(() => {});
+  await settled(p, 'newPw');
   await p.fill('#newPw', pw); await p.fill('#newPw2', pw); await p.click('#paneFirst button[type=submit]');
   await p.waitForSelector('#paneDone:not([hidden])');
   await p.fill('#wordNote', 'for Sam'); await p.click('#wordForm button[type=submit]');
@@ -44,6 +48,7 @@ const B = 'http://127.0.0.1:8791/';
   ok('the hello shows', await q.isVisible('#joinHello'));
   if (process.env.SHOTS) await q.screenshot({ path: process.env.SHOTS + '/leg1-friend.png', fullPage: true });
   const fpw = 'f-' + Math.random().toString(36).slice(2) + 'Xy7';
+  await settled(q, 'joinName');
   await q.fill('#joinName', 'Sam Sketch'); await q.fill('#joinPw', fpw); await q.fill('#joinPw2', fpw);
   await q.click('#paneJoin button[type=submit]');
   await q.waitForSelector('#paneDone:not([hidden])');
