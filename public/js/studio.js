@@ -2774,16 +2774,28 @@
   // THE MAIN SITE (QA.FRONT, js/core.js; the run mainsite, 28 Dec 2026): until there are accounts, a device keeps
   // QA.FRONT_KEEP studio drawings there. A new one past that is not started, and nothing kept is touched or hidden.
   // It is a nudge on this device, not a lock: the real number is kept by the server when accounts come.
+  // SIGNED IN TO A FREE ACCOUNT (the switch `accounts`): the three are the account's and this device's together,
+  // so a drawing is not started that the account then has no room to keep. The server keeps the real number.
+  var frontAcct = false;
   function frontRoom() {
     if (!QA.FRONT) return Promise.resolve(true);
-    return QA.store.list().then(function (l) { return l.length < QA.FRONT_KEEP; }, function () { return true; });   // (what My timeline shows)
+    var A = QA.aj && QA.aj.acct, asked = A && A.on && QA.aj.locker.remembered() ? A.room().catch(function () { return null; }) : Promise.resolve(null);
+    return Promise.all([QA.store.list(), asked]).then(function (r) {   // (the device's list is what My timeline shows)
+      var ids = {};
+      r[0].forEach(function (m) { ids[m.id] = true; });
+      frontAcct = !!(r[1] && r[1].ok);
+      if (frontAcct) r[1].items.forEach(function (it) { if (it.where !== "bin") ids[it.id] = true; });
+      return Object.keys(ids).length < QA.FRONT_KEEP;
+    }, function () { return true; });
   }
   function frontFull() {
     var d = $("frontDlg");
     if (!d) {
       d = QA.el("dialog", { id: "frontDlg", "aria-labelledby": "frontH" }, [
         QA.el("h2", { id: "frontH", text: "Three drawings are kept here for now" }),
-        QA.el("p", { class: "soft", text: "This device is keeping " + QA.FRONT_KEEP + " drawings, which is as many as it keeps until memberships open. Carry on with one of them, or save one as a file and delete it to make room." }),
+        QA.el("p", { class: "soft", text: frontAcct
+          ? "Your free account and this device are keeping " + QA.FRONT_KEEP + " drawings between them, which is as many as a free account keeps until memberships open. Carry on with one of them, or save one as a file and delete it to make room."
+          : "This device is keeping " + QA.FRONT_KEEP + " drawings, which is as many as it keeps until memberships open. Carry on with one of them, or save one as a file and delete it to make room." }),
         QA.el("div", { class: "dlg-acts" }, [
           QA.el("a", { class: "btn", href: "index.html", text: "Back to the front door" }),
           QA.el("a", { class: "btn primary", href: "timeline.html?who=mine", text: "My drawings" })

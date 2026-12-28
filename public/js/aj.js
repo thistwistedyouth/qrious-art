@@ -34,6 +34,15 @@
   var hiddenP = null;
   // AT THE MAIN SITE (QA.FRONT, js/core.js) there is no sign-in yet: the server is never asked, by any of these.
   var FRONT = !!QA.FRONT;
+  // THE MAIN SITE'S FREE ACCOUNTS (the run accounts, the switch `accounts`; docs/ideas/mainsite.md, THE CONTRACT).
+  // With the switch OFF the line above stands as written: QUIET, nothing is asked there. With it ON, an account's
+  // sign-in stands where the sketchbook login stands at AJ's address, and ONLY these questions are ever asked at the
+  // main site: the ones that start acct, and the locker's eight drawing questions, which the server answers for the
+  // signed-in account's one sketchbook. Nothing of AJ's is asked there: not her sign-in, not what is hidden or on
+  // show, not friends, names or invite words.
+  var ACCT = FRONT && !!QA.isOn && QA.isOn("accounts");
+  var QUIET = FRONT && !ACCT;
+  function mayAsk(action) { return !FRONT || (ACCT && /^(acct(-[a-z-]+)?|locker-(list|thumb|put|add|pic|mark|take|get))(&|$)/.test(action)); }
   function hidden() {
     if (!hiddenP && FRONT) hiddenP = Promise.resolve(norm(null));
     if (!hiddenP) {
@@ -76,7 +85,7 @@
   // type: a file sent as it is (a packed drawing, a picture), with that type. Otherwise body is sent as JSON.
   // stop: an AbortSignal, or nothing. It can only cut a sending short (akStop, below); it sends nothing.
   function ask(action, body, type, stop) {
-    if (FRONT) return Promise.resolve({ status: 0, error: "offline" });
+    if (!mayAsk(action)) return Promise.resolve({ status: 0, error: "offline" });
     var h = { "Content-Type": type || "application/json", "X-QriousArt": "1" };
     if (type === GZ) { h["Content-Type"] = "application/octet-stream"; h["X-QA-Pack"] = "gzip"; }
     var o = {
@@ -88,6 +97,7 @@
       return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return j; });
     }, function () { return { status: 0, error: "offline" }; }).then(function (j) {
       if (j.locker) lockerP = Promise.resolve(lockerNorm(j.locker));
+      if (j.acct && ACCT) lockerP = Promise.resolve(acctNorm(j.acct));   // the main site: an account's sign-in, as the server now says it is
       learnTop(j);
       if (j.hidden) hiddenP = Promise.resolve(norm(j.hidden));
       if (typeof j.signedIn === "boolean") stateP = Promise.resolve({ ok: true, ready: true, signedIn: j.signedIn });
@@ -184,7 +194,9 @@
   function lockerNorm(l) {
     l = l || {};
     try {
-      if (l.signedIn && typeof l.name === "string" && l.name) localStorage.setItem(WHO, l.name.toLowerCase());
+      // (At the main site two accounts may have the same made-up name, so the key is one the server made: l.who.)
+      if (ACCT) { if (l.signedIn && /^[0-9a-f]{16}$/.test(l.who || "")) localStorage.setItem(WHO, l.who); }
+      else if (l.signedIn && typeof l.name === "string" && l.name) localStorage.setItem(WHO, l.name.toLowerCase());
     } catch (e) {}
     // Only a device that has signed in to a sketchbook ever asks what is in a locker.
     if (l.signedIn) {
@@ -212,14 +224,23 @@
       return { ok: r[0].ok && r[1].ok, aj: aj, signedIn: aj || !!r[1].signedIn, name: aj ? "AJ" : r[1].name || "", reset: aj ? 0 : r[1].reset || 0 };
     });
   }
+  // An account's sign-in at the main site, in the shape the sketchbook login has everywhere else (so My timeline,
+  // the studio and the menu need no second way of asking), with the two things only an account has: its own
+  // address, told back to it, and its tick "Tell me when memberships open".
+  function acctNorm(a) {
+    a = a || {};
+    var s = lockerNorm({ signedIn: !!a.signedIn, name: a.name, open: !!a.open, who: a.who });
+    s.acct = true; s.email = typeof a.email === "string" ? a.email : ""; s.tell = a.tell === true;
+    return s;
+  }
   function lockerState(fresh) {
-    if (FRONT) return Promise.resolve({ ok: false, signedIn: false, open: false, name: "", count: null });
+    if (QUIET) return Promise.resolve({ ok: false, signedIn: false, open: false, name: "", count: null });
     if (!lockerP || fresh) {
-      lockerP = fetch(API + "?a=locker", { credentials: "same-origin", cache: "no-store" })
+      lockerP = fetch(API + (ACCT ? "?a=acct" : "?a=locker"), { credentials: "same-origin", cache: "no-store" })
         .then(function (r) { return r.json(); })
         .then(function (j) {
           if (!j || j.ok !== true) throw new Error("no answer");
-          return lockerNorm(j.locker);
+          return ACCT ? acctNorm(j.acct) : lockerNorm(j.locker);
         })
         .catch(function () { return { ok: false, signedIn: false, open: false, name: "", count: null }; });
     }
@@ -230,7 +251,7 @@
   function boxNorm(j) {
     var b = j && j.box;
     if (!j || j.ok !== true || !b || !Array.isArray(b.items) || !b.max) { j = j || {}; j.ok = false; return j; }
-    if (typeof b.name === "string" && b.name) { try { localStorage.setItem(WHO, b.name.toLowerCase()); } catch (e) {} }
+    if (!ACCT && typeof b.name === "string" && b.name) { try { localStorage.setItem(WHO, b.name.toLowerCase()); } catch (e) {} }
     j.box = {
       name: String(b.name || ""),
       items: b.items.filter(function (it) { return it && typeof it.id === "string"; }).map(function (it) {
@@ -241,11 +262,14 @@
           created: Number(it.created) || 0, w: Number(it.w) || 0, h: Number(it.h) || 0 };
       }),
       bytes: Number(b.bytes) || 0,
-      max: { one: Number(b.max.one) || LOCKER_ONE, count: Number(b.max.count) || 0, total: Number(b.max.total) || 0 }
+      // keep, bin: at the main site a free account keeps this many drawings, and this many more in its bin (0 elsewhere)
+      max: { one: Number(b.max.one) || LOCKER_ONE, count: Number(b.max.count) || 0, total: Number(b.max.total) || 0,
+        keep: Number(b.max.keep) || 0, bin: Number(b.max.bin) || 0 }
     };
     return j;
   }
   function lockerBox() {
+    if (!mayAsk("locker-list")) return Promise.resolve({ ok: false, status: 0, error: "offline" });
     return fetch(API + "?a=locker-list", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return boxNorm(j); });
     }, function () { return { ok: false, status: 0, error: "offline" }; });
@@ -327,7 +351,7 @@
   // The small picture the server holds of a drawing in this sketchbook's own locker, as the card keeps it: the
   // same address the timeline already shows it from, so it is usually to hand. "" if it will not come.
   function lockerSmall(id, pic) {
-    if (!QA.isOn("calm") || !pic || !window.FileReader) return Promise.resolve("");
+    if (!QA.isOn("calm") || !pic || !window.FileReader || !mayAsk("locker-thumb")) return Promise.resolve("");
     return fetch(API + "?a=locker-thumb&id=" + encodeURIComponent(id) + "&v=" + (Number(pic) || 0), { credentials: "same-origin" }).then(function (r) {
       if (!r.ok || !/^image\/jpeg/.test(r.headers.get("Content-Type") || "")) return "";
       return r.blob().then(function (b) {
@@ -573,6 +597,7 @@
     return j;
   }
   function postList() {
+    if (FRONT) return Promise.resolve({ ok: false, status: 0, error: "offline" });
     return fetch(API + "?a=post-list", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return postNorm(j); });
     }, function () { return { ok: false, status: 0, error: "offline" }; });
@@ -688,6 +713,7 @@
     return j;
   }
   function friendList() {
+    if (FRONT) return Promise.resolve({ ok: false, status: 0, error: "offline" });
     return fetch(API + "?a=friend-list", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; learnTop(j); return friendNorm(j); });
     }, function () { return { ok: false, status: 0, error: "offline" }; });
@@ -723,11 +749,14 @@
   // `friends`). Signed in, it shows the sketchbook's name. The server is asked only on a device that has signed in
   // to a sketchbook before; for everyone else it is a plain link.
   function mountLockerButton() {
-    if (FRONT || !QA.isOn || !QA.isOn("friends") || !QA.isOn("locker")) return;
+    if (QUIET || !QA.isOn || !QA.isOn("friends") || !QA.isOn("locker")) return;
+    // At the main site the button opens the account page. Until the front door's own buttons are switched on
+    // (`joinopen`), it shows only on a device that has signed in to an account before.
+    if (ACCT && !QA.isOn("joinopen") && !lockerRemembered()) return;
     var head = document.querySelector(".site-head .wrap");
     if (!head || head.querySelector(".lk-btn")) return;
     var word = QA.el("span", { class: "aj-word", text: "Sign in" });
-    var b = lkBtn = QA.el("a", { class: "aj-btn lk-btn", href: "locker.html", "aria-label": "Sign in to your sketchbook" }, [word]);
+    var b = lkBtn = QA.el("a", { class: "aj-btn lk-btn", href: ACCT ? "account.html" : "locker.html", "aria-label": ACCT ? "Sign in to your account" : "Sign in to your sketchbook" }, [word]);
     head.insertBefore(b, head.querySelector(".aj-btn") || head.querySelector("details.settings"));
     if (ONE() && button && !button.hidden && button.classList.contains("in")) b.hidden = true;
     // The menu (below) says who is signed in, so the button is not shown then. On a device that was signed in when
@@ -739,7 +768,7 @@
       if (MENU()) b.hidden = true;
       word.textContent = s.name;
       b.classList.add("in");
-      b.setAttribute("aria-label", "Signed in as " + s.name + ". Open your sketchbook login");
+      b.setAttribute("aria-label", "Signed in as " + s.name + (ACCT ? ". Open your account" : ". Open your sketchbook login"));
     });
   }
   document.addEventListener("DOMContentLoaded", mountLockerButton);
@@ -778,6 +807,9 @@
           top.appendChild(row("timeline.html?who=mine&backup=open", "Open a drawing file"));
         }
       }
+      // The main site (the switch `accounts`): the account page, for whoever is signed in, and for a visitor once
+      // the front door's buttons are on.
+      if (ACCT && (inn || QA.isOn("joinopen"))) top.appendChild(row("account.html", inn ? "My account" : "Sign in, or make a free account"));
       // On a narrow screen the header's own links move in here, so the header stays one short line.
       Array.prototype.forEach.call(document.querySelectorAll(".site-head .navlink"), function (a) {
         var sw = a.getAttribute("data-switch");
@@ -789,7 +821,7 @@
       var out = QA.el("button", { class: "menu-item", type: "button", text: "Sign out" });
       out.addEventListener("click", function () {
         out.disabled = true;
-        (m.aj ? QA.aj.signOut() : QA.aj.locker.signOut()).then(function (r) {
+        (m.aj ? QA.aj.signOut() : ACCT ? QA.aj.acct.signOut() : QA.aj.locker.signOut()).then(function (r) {
           if (!r || !r.ok) { out.disabled = false; QA.toast("That didn't work. Try again in a moment."); return; }
           location.href = "index.html";
         }, function () { out.disabled = false; QA.toast("That didn't work. Try again in a moment."); });
@@ -841,6 +873,7 @@
       seen: function () { return ask("locker-seen"); },
       // AJ's sign-in only (the switch `names`): the sketchbook logins by name, and a new password for one.
       names: function () {
+        if (FRONT) return Promise.resolve({ status: 0 });
         return fetch(API + "?a=locker-names", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (j) { j = j || {}; j.status = r.status; return j; });
         }, function () { return { status: 0 }; });
@@ -853,6 +886,7 @@
       // AJ's invite words (switch `invites`), her sign-in only: the list (never a word), make one (its word is in
       // this one answer only), cancel one.
       invites: function () {
+        if (FRONT) return Promise.resolve({ status: 0 });
         return fetch(API + "?a=invite-list", { credentials: "same-origin", cache: "no-store" }).then(function (r) {
           return r.json().catch(function () { return {}; }).then(function (j) { j.status = r.status; return j; });
         }, function () { return { status: 0 }; });
@@ -877,6 +911,35 @@
       lineDrop: function (id) { return ask("line-drop", { id: id }).then(postNorm); },
       pics: postPics,  // a friend's drawing AJ said yes to gets its pictures this way (js/timeline.js only)
       sharp: postSharp // the sharp picture alone, for an older public drawing (js/timeline.js only)
+    },
+    // THE MAIN SITE'S FREE ACCOUNTS (the switch `accounts`). Only the account page (account.html, a file of the
+    // main site) asks these, each by a tap. on: false everywhere but the main site with the switch on, and then
+    // every one of them answers "offline" without asking. A password is sent once, in the question that needs it,
+    // and kept nowhere on the device. web: a box no person sees; a robot that fills it is told nothing.
+    acct: {
+      on: ACCT,
+      state: lockerState,   // {ok, signedIn, open, name, email, tell}
+      join: function (email, pw, o) { o = o || {}; return ask("acct-join", { email: email, password: pw, adult: o.adult === true, terms: o.terms === true, name: o.name || "", tell: o.tell === true, web: o.web || "" }); },
+      code: function (email, code, pw) { return ask("acct-code", { email: email, code: code, password: pw }); },
+      signIn: function (email, pw) { return ask("acct-in", { email: email, password: pw }); },
+      signOut: function () { return ask("acct-out").then(whoOut); },
+      forgot: function (email, web) { return ask("acct-forgot", { email: email, web: web || "" }); },
+      fresh: function (email, code, pw) { return ask("acct-new", { email: email, code: code, password: pw }); },
+      pass: function (pw, next) { return ask("acct-pass", { password: pw, next: next }); },
+      mail: function (pw, email) { return ask("acct-mail", { password: pw, email: email }); },
+      mailCode: function (code) { return ask("acct-mail-code", { code: code }); },
+      name: function (name) { return ask("acct-name", { name: name }); },
+      tell: function (yes) { return ask("acct-tell", { tell: yes === true }); },
+      close: function (pw) { return ask("acct-close", { password: pw, sure: "close" }).then(function (r) { return r && r.closed ? whoOut(r) : r; }); },
+      // How many more drawings the signed-in account can keep: {ok, room, keep, kept, bin, binned}. Asks the list.
+      room: function () {
+        return lockerBox().then(function (r) {
+          if (!r.ok) return { ok: false, status: r.status };
+          var kept = 0, binned = 0;
+          r.box.items.forEach(function (it) { if (it.where === "bin") binned++; else kept++; });
+          return { ok: true, keep: r.box.max.keep, kept: kept, room: Math.max(0, r.box.max.keep - kept), bin: r.box.max.bin, binned: binned, items: r.box.items };
+        });
+      }
     },
     sizeOf: sizeOf,    // a drawing measured as the server measures it (js/slim.js, js/studio.js)
     // Her friends (the switch `friends`). ask: a friend's own drawing, by their tap only. The rest are AJ's.

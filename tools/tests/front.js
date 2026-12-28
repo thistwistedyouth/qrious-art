@@ -163,7 +163,11 @@ async function shot(pg, name) { if (SHOTS) await pg.screenshot({ path: path.join
   await pg.waitForTimeout(800);
   const words = await pg.evaluate(() => document.body.innerText);
   ok('My timeline shows the three drawings.', (await pg.locator('#tlCount').textContent()) === '3 pieces' && /Draw along: Apple/.test(await pg.locator('#timeline').innerText()), await pg.locator('#tlCount').textContent());
-  ok('It speaks of this device and a backup file, and does not offer a sign-in.', /Kept on this device/.test(words) && !/Sign in|not signed in|have a login/i.test(words));
+  // (With BOTH switches of the run accounts on, the front door points at accounts, and so does this box: one link, to the account page.)
+  const joinOpen = await pg.evaluate(() => QA.isOn('accounts') && QA.isOn('joinopen'));
+  const offers = await pg.evaluate(() => Array.from(document.querySelectorAll('#backupBox a, .tl-backup a')).map(a => a.getAttribute('href')));
+  ok(joinOpen ? 'It speaks of this device and a backup file, and the only sign-in it offers is the main site\'s own account page.' : 'It speaks of this device and a backup file, and does not offer a sign-in.',
+    /Kept on this device/.test(words) && !/not signed in|have a login|locker|sketchbook login/i.test(words) && (joinOpen ? /make a free account/.test(words) && offers.every(h => h === 'account.html') : !/Sign in/i.test(words)), offers);
   ok('Its header drops "by AJ" and the parts that live only at AJ\'s address.', await pg.evaluate(() => ['.site-head .byline', '.site-head .navlink[href="paper.html"]', '.site-head .navlink[href="doodles.html"]', '.site-head .navlink[href="pads.html"]'].every(s => { const e = document.querySelector(s); return !e || getComputedStyle(e).display === 'none'; })));
   await shot(pg, 'mine');
   await pg.goto(BASE + 'timeline.html?line=main');

@@ -379,6 +379,7 @@ grep -q 'if (ONE && name === "paneIn") { location.replace("locker.html"); return
 grep -q 'if (ONE() && who && own && own !== who) return Promise.resolve({ ok: false, status: 409, error: "other" });' public/js/aj.js \
   && grep -q 'signOut: function () { return ask("signout").then(whoOut); },' public/js/aj.js \
   && grep -q 'signOut: function () { return ask("locker-out").then(whoOut); },' public/js/aj.js \
+  && grep -q 'signOut: function () { return ask("acct-out").then(whoOut); },' public/js/aj.js \
   && grep -q 'return !o || typeof o !== "string" || o === who;' public/js/core.js \
   && ok "On a shared device one sketchbook's drawings are not shown to or saved into another, and Sign out puts them out of sight." \
   || say "The shared-device rule: lockerPut in public/js/aj.js refuses another sketchbook's drawing, both sign-outs go through whoOut, and QA.store.list in public/js/core.js leaves out another sketchbook's drawings."
@@ -421,11 +422,12 @@ grep -q 'function MENU() { return ONE() && QA.isOn("menu"); }' public/js/aj.js \
   && grep -q 'if (!MENU() || !sum || menuDone) return;' public/js/aj.js \
   && grep -q 'sum.textContent = inn ? "Hi " + m.name : "Menu";' public/js/aj.js \
   && grep -q 'if (!inn && QA.isOn("backup")) {' public/js/aj.js \
-  && grep -q '(m.aj ? QA.aj.signOut() : QA.aj.locker.signOut()).then(function (r) {' public/js/aj.js \
+  && grep -q '(m.aj ? QA.aj.signOut() : ACCT ? QA.aj.acct.signOut() : QA.aj.locker.signOut()).then(function (r) {' public/js/aj.js \
+  && [ "$(grep -c 'ask("acct-out")' public/js/aj.js)" = "1" ] \
   && [ "$(grep -c 'ask("signout")' public/js/aj.js)" = "1" ] && [ "$(grep -c 'lockerAsk("signout")\|lockerAsk("out")\|"locker-out"' public/js/aj.js)" -le "1" ] \
   && [ "$(grep -c 'row("http\|row("//' public/js/aj.js)" = "0" ] \
-  && ok "The menu (switch menu): a name only for who is signed in, this site's pages only, the same two sign-outs, backup rows only when not signed in." \
-  || say "public/js/aj.js: the menu must stay behind MENU(), show a name only when signed in, link only to this site's pages, sign out through QA.aj.signOut or QA.aj.locker.signOut, and offer the backup rows only when not signed in."
+  && ok "The menu (switch menu): a name only for who is signed in, this site's pages only, the same sign-outs (AJ's, a sketchbook's, and an account's at the main site), backup rows only when not signed in." \
+  || say "public/js/aj.js: the menu must stay behind MENU(), show a name only when signed in, link only to this site's pages, sign out through QA.aj.signOut, QA.aj.locker.signOut or (at the main site) QA.aj.acct.signOut, and offer the backup rows only when not signed in."
 grep -q 'if (ONE()) { button.hidden = !on || MENU(); if (lkBtn) lkBtn.hidden = on; }' public/js/aj.js && grep -q 'if (MENU()) b.hidden = true;' public/js/aj.js \
   && ok "Signed in, the Sign in button is not shown (switch menu)." || say "public/js/aj.js: with the switch menu on, the Sign in button must not show for someone who is signed in."
 
@@ -939,8 +941,8 @@ if [ -f main/index.html ]; then
   head -n 30 main/index.html | grep -n '<script' | head -1 | grep -q 'src="js/core.js"' || fr_bad="$fr_bad the front door does not run js/core.js first;"
   grep -q 'content="BUILD_ID"' main/index.html && grep -q '<meta property="og:url" content="https://front.invalid/"' main/index.html || fr_bad="$fr_bad the front door has lost its build stamp or the line the upload reads its address from;"
   grep -rnIE "XMLHttpRequest|sendBeacon|WebSocket|EventSource|api/|shelf/|\.php|document\.cookie|indexedDB|localStorage|sessionStorage" main/js main/*.html >/dev/null && fr_bad="$fr_bad the front door speaks of the server, a cookie or the device's stores;"
-  [ "$(grep -oE 'fetch\([^)]*\)' main/js/*.js | sort -u | tr '\n' ' ')" = 'fetch("art/dawg.qriousart.json") ' ] || fr_bad="$fr_bad the front door fetches something other than its one drawing;"
-  [ "$(grep -oE 'QA\.settings\.set\([^)]*\)' main/js/*.js | sort -u | tr '\n' ' ')" = 'QA.settings.set("front", x[0]) ' ] || fr_bad="$fr_bad the front door writes something other than the look chosen;"
+  [ "$(grep -ohE 'fetch\([^)]*\)' main/js/*.js | sort -u | tr '\n' ' ')" = 'fetch("art/dawg.qriousart.json") ' ] || fr_bad="$fr_bad the front door fetches something other than its one drawing;"
+  [ "$(grep -ohE 'QA\.settings\.set\([^)]*\)' main/js/*.js | sort -u | tr '\n' ' ')" = 'QA.settings.set("front", x[0]) ' ] || fr_bad="$fr_bad the front door writes something other than the look chosen;"
   grep -rnIE "(https?:)?//[a-z0-9.-]+\.[a-z]{2,}" main/*.html main/css main/js | grep -vE 'https://front\.invalid/|^main/js/[a-z]+\.js:[0-9]+: *(//|/\*)' >/dev/null && fr_bad="$fr_bad an address of another site is written in the main site's files;"
   for f in $(node tools/address.js --front-files); do case "$f" in index.html|art/index.json) ;; *) [ -e "public/$f" ] && fr_bad="$fr_bad main/$f has the name of a file of the site itself;" ;; esac; done
   [ -e public/js/front.js ] || [ -e public/css/front.css ] && fr_bad="$fr_bad the front door is in public/;"
@@ -958,8 +960,20 @@ if [ -f main/index.html ]; then
   fi
   grep -qF "const php = m.mode === 'front' ? (m.accounts ? 'front' : 'moved') : m.mode;" tools/address.js && grep -qF "const accounts = mode === 'front' && /^    accounts: true,/m.test(fs.readFileSync(path.join(dir, 'js', 'core.js'), 'utf8'));" tools/address.js \
     || fr_bad="$fr_bad the server's program at the main site would no longer say moved while the switch accounts is off;"
-  [ "$(grep -c 'if (FRONT) return Promise.resolve' public/js/aj.js)" = "3" ] && grep -qF 'if (!hiddenP && FRONT) hiddenP = Promise.resolve(norm(null));' public/js/aj.js \
-    && [ "$(grep -c 'if (FRONT || !QA.isOn' public/js/aj.js)" = "2" ] || fr_bad="$fr_bad the sign-in script is no longer silent at the main site;"
+  # THE SIGN-IN SCRIPT AT THE MAIN SITE (reshaped by the run accounts, leg A4). With the switch accounts OFF it is
+  # silent there (QUIET), as before. With it on, only the acct questions and the locker's eight drawing questions
+  # are ever asked there (mayAsk); everything of AJ's stays silent (FRONT): her state, what is hidden, what is on
+  # show, friends, names, invite words. Ten places in the script can ask the server; an eleventh fails here.
+  [ "$(grep -c 'if (FRONT) return Promise.resolve' public/js/aj.js)" = "5" ] && grep -qF 'if (!hiddenP && FRONT) hiddenP = Promise.resolve(norm(null));' public/js/aj.js \
+    && [ "$(grep -c 'if (FRONT || !QA.isOn' public/js/aj.js)" = "1" ] && [ "$(grep -c 'if (QUIET || !QA.isOn' public/js/aj.js)" = "1" ] \
+    && grep -qF 'var ACCT = FRONT && !!QA.isOn && QA.isOn("accounts");' public/js/aj.js && grep -qF 'var QUIET = FRONT && !ACCT;' public/js/aj.js \
+    && grep -qF 'function mayAsk(action) { return !FRONT || (ACCT && /^(acct(-[a-z-]+)?|locker-(list|thumb|put|add|pic|mark|take|get))(&|$)/.test(action)); }' public/js/aj.js \
+    && grep -qF 'if (!mayAsk(action)) return Promise.resolve({ status: 0, error: "offline" });' public/js/aj.js \
+    && grep -qF 'if (QUIET) return Promise.resolve({ ok: false, signedIn: false, open: false, name: "", count: null });' public/js/aj.js \
+    && grep -qF 'if (!mayAsk("locker-list")) return Promise.resolve({ ok: false, status: 0, error: "offline" });' public/js/aj.js \
+    && grep -qF '|| !mayAsk("locker-thumb")) return Promise.resolve("");' public/js/aj.js \
+    && [ "$(grep -c 'fetch(' public/js/aj.js)" = "10" ] && [ "$(grep -c 'API + (ACCT ? "?a=acct" : "?a=locker")' public/js/aj.js)" = "1" ] \
+    || fr_bad="$fr_bad the sign-in script is no longer silent at the main site (with the switch accounts off it asks nothing there; with it on, only the account's own questions);"
   fr_big="$(find main -type f ! -path 'main/art/*' ! -path 'main/img/*' -exec cat {} + | tr -d '\r' | wc -c | tr -d ' ')"
   [ "$fr_big" -le 102400 ] || fr_bad="$fr_bad the front door's own files are over 100 KB;"
   [ -z "$(find main/art main/img -type f -size +12M 2>/dev/null)" ] || fr_bad="$fr_bad a piece of the main site is over 12 MB;"
@@ -970,12 +984,18 @@ if [ -f main/index.html ]; then
     && node tools/address.js --stamp "$fr_tmp/front" --as https://first.example --mode front --to https://second.example >/dev/null 2>&1 \
     || fr_bad="$fr_bad a copy could not be stamped as the main site;"
   fr_diff="$(diff -rq "$fr_tmp/moved" "$fr_tmp/front" 2>/dev/null | sed -E "s#$fr_tmp/(moved|front)/?##g" | sort | tr '\n' ';')"
+  # (With the switch accounts ON the server's program differs too, by its one line: "front" in place of "moved". Rule 3d.)
+  fr_acct=""; grep -q '^    accounts: true,' public/js/core.js && fr_acct="yes"
+  [ -z "$fr_acct" ] || [ "$(diff "$fr_tmp/moved/api/aj.php" "$fr_tmp/front/api/aj.php" | grep '^[<>]' | tr '\n' ';')" = "< const MOVED_MODE = 'moved';;> const MOVED_MODE = 'front';;" ] \
+    || fr_bad="$fr_bad with accounts on, the server's program in the main site's copy may differ from the moved copy by its one line only;"
   fr_want="$( { echo "Files index.html and index.html differ"; echo "Files art/index.json and art/index.json differ"; echo "Files js/core.js and js/core.js differ"; \
+    [ -n "$fr_acct" ] && echo "Files api/aj.php and api/aj.php differ"; \
     for f in $(node tools/address.js --front-files); do case "$f" in index.html|art/index.json) ;; */*) d="${f%/*}"; [ -d "public/$d" ] && echo "Only in $d: ${f##*/}" || echo "Only in : ${d%%/*}" ;; *) echo "Only in : $f" ;; esac; done; } | sort -u | tr '\n' ';')"
   [ "$fr_diff" = "$fr_want" ] || fr_bad="$fr_bad a copy stamped front differs from one stamped moved by more than the main site's own files ($fr_diff);"
   [ "$(diff "$fr_tmp/moved/js/core.js" "$fr_tmp/front/js/core.js" 2>/dev/null | grep -c '^[<>]')" = "2" ] || fr_bad="$fr_bad the first script of a front copy differs from a moved one by more than its one line;"
-  grep -q "^const MOVED_MODE = 'moved';" "$fr_tmp/front/api/aj.php" 2>/dev/null && grep -q 'src="js/front.js"' "$fr_tmp/front/index.html" 2>/dev/null \
-    && grep -q '<meta property="og:url" content="https://first.example/"' "$fr_tmp/front/index.html" 2>/dev/null || fr_bad="$fr_bad a front copy does not have the front door as its front page, or its server program does not say moved;"
+  fr_says="moved"; [ -n "$fr_acct" ] && fr_says="front"   # (what the server's program in that copy says: "front" only with the switch accounts on)
+  grep -q "^const MOVED_MODE = '$fr_says';" "$fr_tmp/front/api/aj.php" 2>/dev/null && grep -q 'src="js/front.js"' "$fr_tmp/front/index.html" 2>/dev/null \
+    && grep -q '<meta property="og:url" content="https://first.example/"' "$fr_tmp/front/index.html" 2>/dev/null || fr_bad="$fr_bad a front copy does not have the front door as its front page, or its server program does not say $fr_says (moved, or front once the switch accounts is on);"
   rm -rf "$fr_tmp"
   grep -q "^const MOVED_MODE = '';" public/api/aj.php && grep -qF 'QA.MOVED = { mode: "", to: "" };' public/js/core.js || fr_bad="$fr_bad the project's own files say paused, moved or front;"
   [ -f tools/tests/front.js ] || fr_bad="$fr_bad tools/tests/front.js is missing;"
@@ -1118,6 +1138,40 @@ cp -a public "$ac_tmp/off" && cp -a public "$ac_tmp/on" && sed -i -E 's/^    acc
   && [ "$(diff "$ac_tmp/off/api/aj.php" "$ac_tmp/on/api/aj.php" | grep -c '^[<>]')" = "2" ] && [ "$(diff "$ac_tmp/off/js/core.js" "$ac_tmp/on/js/core.js" | grep -c '^[<>]')" = "2" ] \
   || ac_bad="$ac_bad the copy for the first address must be told front only with the switch accounts on, and differ from today's copy by nothing else (tools/address.js);"
 rm -rf "$ac_tmp"
+# THE PAGES (leg A4). The account page is one of the main site's own files and one of its pages only while the
+# switch accounts is on. It asks the server nothing itself: every question goes through the one sign-in script
+# (QA.aj.acct), which rule 3b holds silent with the switch off. It loads five scripts of this site and nothing else.
+# The front door's buttons are hidden in the page and shown only with both switches on, and are plain links.
+# A drawing goes up from the account page only by the tap on "Save the chosen drawings to my account" (the same one
+# line of copies My timeline's "Save them now" uses). A password is put in a question and nowhere else. At the main
+# site My timeline offers nothing of AJ's (her sign-in, what is on show, friends).
+if [ -f main/account.html ]; then
+  [ "$(grep -o '<script[^>]*>' main/account.html | tr '\n' ' ')" = '<script src="js/core.js"> <script src="js/aj.js"> <script src="js/front.js"> <script src="js/engine.js"> <script src="js/account.js"> ' ] \
+    && ! grep -qiE '<(iframe|img|link[^>]*href="(https?:)?//|form[^>]*action)' main/account.html && grep -q '<meta name="robots" content="noindex">' main/account.html \
+    || ac_bad="$ac_bad the account page loads something other than its five scripts, or a form there has somewhere to send itself;"
+  grep -qF 'if (QA.isOn("accounts")) QA.FRONT_PAGES.push("account.html");' public/js/core.js && [ "$(grep -c 'account\.html' public/js/core.js)" = "1" ] \
+    || ac_bad="$ac_bad the account page must be one of the main site's pages only while the switch accounts is on (js/core.js);"
+  grep -qF 'if (!A || !A.on) { location.replace("index.html"); return; }' main/js/account.js \
+    && ! grep -qE 'fetch\(|\.cookie|QA\.settings\.set|QA\.store\.(save|put|remove|delete|clear)|QA\.bin\.|innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function' main/js/account.js \
+    && [ "$(grep -c 'LK\.keepMany(' main/js/account.js)" = "1" ] && grep -qF 'saving = LK.keepMany(ids);' main/js/account.js && grep -qF 'go.onclick = function () {' main/js/account.js \
+    && [ "$(grep -c 'LK\.' main/js/account.js)" = "2" ] && grep -qF 'var states = ids.map(function (id) { return LK.autoState(id); });' main/js/account.js \
+    || ac_bad="$ac_bad the account page's script must ask only through QA.aj.acct, send a drawing only by the tap on Save the chosen drawings, and change nothing the device keeps;"
+  ! grep -qE 'console\.|history\.|location\.(hash|search|href) *=|setItem|\.name *=|postMessage|navigator\.(clipboard|sendBeacon)|\.textContent = [^;]*(pw|Pass)' main/js/account.js \
+    && grep -qF 'if (view !== "code") held = null;' main/js/account.js && grep -qF 'function clear() { Array.prototype.forEach.call(arguments, function (id) { $(id).value = ""; }); }' main/js/account.js \
+    || ac_bad="$ac_bad the account page's script may put a password in the question that needs it and nowhere else: not in the address bar, a note on the device, the page's words or anywhere it could be read later;"
+  [ "$(grep -c 'data-join hidden' main/index.html)" = "3" ] && [ "$(grep -c 'data-join' main/index.html)" = "3" ] && [ "$(grep -c 'account\.html' main/index.html)" = "2" ] \
+    && grep -qF 'function (e) { e.hidden = !(QA.isOn("accounts") && QA.isOn("joinopen")); });' main/js/front.js \
+    || ac_bad="$ac_bad the front door's two buttons must be hidden in the page, shown only with both switches on, and lead only to the account page;"
+  grep -qF 'var AJ = QA.aj && QA.isOn("signin") && !QA.FRONT ? QA.aj : null;' public/js/timeline.js \
+    && grep -qF 'var PO = QA.aj && !second && !QA.FRONT && QA.isOn("signin") && QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;' public/js/timeline.js \
+    && grep -qF 'var FR = QA.aj && !second && !QA.FRONT && QA.isOn("friends") && QA.isOn("locker") ? QA.aj.friend : null;' public/js/timeline.js \
+    || ac_bad="$ac_bad at the main site My timeline must offer nothing of AJ's (her sign-in, what is on show, friends);"
+  [ "$(grep -c 'ask("acct-' public/js/aj.js)" = "12" ] && grep -qF 'on: ACCT,' public/js/aj.js \
+    && grep -qF 'if (ACCT) { if (l.signedIn && /^[0-9a-f]{16}$/.test(l.who || "")) localStorage.setItem(WHO, l.who); }' public/js/aj.js \
+    && ! grep -E 'ask\("acct-' public/js/aj.js | grep -qE 'localStorage|sessionStorage' \
+    || ac_bad="$ac_bad the account questions in the sign-in script changed (twelve doors, each asked in one place; the shared-device key is the server's own);"
+  [ -f tools/tests/accounts.js ] || ac_bad="$ac_bad tools/tests/accounts.js is missing;"
+fi
 [ -x tools/accounts-test.sh ] || ac_bad="$ac_bad tools/accounts-test.sh is missing;"
 [ -z "$ac_bad" ] && ok "The main site's free accounts (switches accounts and joinopen, the run accounts): 300 accounts, three drawings and three in the bin; the state front opens only the main site's own private folder and refuses everything of AJ's; where the site lives every acct question is refused; a letter is written to a folder only on PHP's own server." \
   || say "The main site's free accounts changed:$ac_bad Read docs/ideas/mainsite.md (THE CONTRACT), ask Clive first, then run bash tools/accounts-test.sh."

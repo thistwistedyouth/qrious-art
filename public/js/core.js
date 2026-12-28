@@ -168,6 +168,7 @@
   QA.FRONT = QA.MOVED.mode === "front";
   QA.FRONT_PAGES = ["", "index.html", "studio.html", "replay.html", "steps.html", "lesson.html", "timeline.html", "move.html"];
   if (QA.isOn("smallprint")) QA.FRONT_PAGES.push("smallprint.html");   // (the switch `smallprint`: the main site's small print, leg 2)
+  if (QA.isOn("accounts")) QA.FRONT_PAGES.push("account.html");        // (the switch `accounts`: the main site's account page, leg 3)
   QA.frontPage = function (href) { return QA.FRONT_PAGES.indexOf(String(href || "").split(/[?#]/)[0].split("/").pop()) !== -1; };
   // AJ AND HER FRIENDS ONLY (the switch `friendsonly`; Clive, 27 and 28 Dec 2026: "Yes", and "Just studio"). Where
   // the site lives, ONCE THE MAIN SITE IS LIVE (QA.MAIN says its address), the studio starts a new drawing only for

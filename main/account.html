@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your account: QriousArt</title>
+<meta name="description" content="Sign in to QriousArt, or make a free account that keeps three drawings.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="QriousArt">
+<meta property="og:title" content="Your account: QriousArt">
+<meta property="og:url" content="https://front.invalid/account.html">
+<link rel="stylesheet" href="css/front.css">
+<script src="js/core.js"></script>
+<script src="js/aj.js"></script>
+<script src="js/front.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="mark" href="index.html">Qrious<span>Art</span></a>
+    <span class="grow"></span>
+    <div class="looks" role="group" aria-label="The look of this page" id="looks"></div>
+    <a class="btn go small" href="studio.html">Draw now</a>
+  </div>
+</header>
+
+<main id="main" class="print wrap acct">
+
+<p class="kicker">Your account</p>
+<h1 id="acTitle" tabindex="-1">Your account</h1>
+<p class="says" id="acSays" role="status" aria-live="polite" hidden></p>
+<p class="soft" id="acWait">One moment.</p>
+
+<!-- Not signed in: sign in -->
+<section id="vIn" hidden>
+  <form id="fIn" novalidate>
+    <label>Email address <input type="email" id="inMail" autocomplete="username" inputmode="email" maxlength="190"></label>
+    <label>Password <input type="password" id="inPass" autocomplete="current-password" maxlength="200"></label>
+    <p><button class="btn go" type="submit">Sign in</button></p>
+  </form>
+  <p><button class="linkish" type="button" id="toForgot">I forgot my password</button></p>
+  <div id="joinOffer" hidden>
+    <h2>No account yet?</h2>
+    <p>A free account keeps three drawings safe, and opens them on any device you sign in on. It is held by an adult.</p>
+    <p><button class="btn line" type="button" id="toJoin">Make a free account</button></p>
+  </div>
+  <p class="soft" id="joinShut" hidden>Every free place is taken for now. More will open. You can still draw and keep three drawings on this device.</p>
+</section>
+
+<!-- Make an account, the first half -->
+<section id="vJoin" hidden>
+  <p>A free account keeps <strong>three drawings</strong> safe on our server, and opens them on any device you sign in on. It is free, and stays free.</p>
+  <p><strong>An account is held by an adult.</strong> A child draws in its sketchbook under a made-up name. We ask nothing about a child, and nobody else can see the sketchbook.</p>
+  <form id="fJoin" novalidate>
+    <label>Your email address <span class="hint">For signing in and getting back in. Never shown, never passed on, never used for adverts.</span>
+      <input type="email" id="jnMail" autocomplete="username" inputmode="email" maxlength="190"></label>
+    <label>Choose a password <span class="hint">At least 8 letters. One you use nowhere else is best.</span>
+      <input type="password" id="jnPass" autocomplete="new-password" maxlength="200"></label>
+    <label>A name for the sketchbook <span class="hint">A made-up name, never a real one. Only you see it.</span>
+      <input type="text" id="jnName" autocomplete="off" maxlength="30"></label>
+    <p><button class="linkish" type="button" id="jnAnother">Suggest another name</button></p>
+    <div class="hp" aria-hidden="true"><label>Website <input type="text" id="jnWeb" tabindex="-1" autocomplete="off"></label></div>
+    <label class="tick"><input type="checkbox" id="jnAdult"> <span>I am 18 or over.</span></label>
+    <label class="tick"><input type="checkbox" id="jnTerms"> <span>I have read <a class="plain" href="smallprint.html" target="_blank" rel="noopener">the small print</a> and agree to it.</span></label>
+    <label class="tick"><input type="checkbox" id="jnTell"> <span>Tell me when memberships open. <span class="hint">One letter, when they do. You can untick this at any time.</span></span></label>
+    <p><button class="btn go" type="submit">Send me a code</button></p>
+  </form>
+  <p><button class="linkish" type="button" data-to="in">I have an account: sign in</button></p>
+</section>
+
+<!-- Make an account, the second half: the code -->
+<section id="vCode" hidden>
+  <p>A letter with a code of six numbers is on its way to <strong id="cdMail"></strong>. It can take a minute or two. If it is not there, look in the spam folder.</p>
+  <p class="soft">The code works for 30 minutes. Keep this page open while you fetch it.</p>
+  <form id="fCode" novalidate>
+    <label>The code <input type="text" id="cdCode" inputmode="numeric" autocomplete="one-time-code" maxlength="9"></label>
+    <p><button class="btn go" type="submit">Make my account</button></p>
+  </form>
+  <p><button class="linkish" type="button" data-to="join">Start again</button></p>
+</section>
+
+<!-- Getting back in, the first half -->
+<section id="vForgot" hidden>
+  <p>Type the email address of your account. We will send it a code, and with the code you choose a new password.</p>
+  <form id="fForgot" novalidate>
+    <label>Email address <input type="email" id="fgMail" autocomplete="username" inputmode="email" maxlength="190"></label>
+    <div class="hp" aria-hidden="true"><label>Website <input type="text" id="fgWeb" tabindex="-1" autocomplete="off"></label></div>
+    <p><button class="btn go" type="submit">Send me a code</button></p>
+  </form>
+  <p><button class="linkish" type="button" data-to="in">Back to sign in</button></p>
+</section>
+
+<!-- Getting back in, the second half -->
+<section id="vNew" hidden>
+  <p>If <strong id="nwMail"></strong> has an account, a letter with a code of six numbers is on its way to it. It can take a minute or two. If it is not there, look in the spam folder.</p>
+  <form id="fNew" novalidate>
+    <label>The code <input type="text" id="nwCode" inputmode="numeric" autocomplete="one-time-code" maxlength="9"></label>
+    <label>A new password <span class="hint">At least 8 letters.</span>
+      <input type="password" id="nwPass" autocomplete="new-password" maxlength="200"></label>
+    <p><button class="btn go" type="submit">Set my new password</button></p>
+  </form>
+  <p><button class="linkish" type="button" data-to="forgot">Send another code</button></p>
+</section>
+
+<!-- Signed in -->
+<section id="vMe" hidden>
+  <p>Signed in as <strong id="meName"></strong>, with the address <strong id="meMail"></strong>.</p>
+  <p class="acts"><a class="btn go" href="timeline.html?who=mine">My drawings</a> <a class="btn line" href="studio.html">Draw now</a> <button class="btn line" type="button" id="meOut">Sign out</button></p>
+
+  <h2 id="hKeep">The drawings your account keeps</h2>
+  <p id="keepWords">One moment.</p>
+  <div id="chooseBox" hidden>
+    <p id="chooseWords"></p>
+    <ul class="choose" id="chooseList"></ul>
+    <p><button class="btn go" type="button" id="chooseGo" disabled>Save the chosen drawings to my account</button></p>
+    <p class="soft">Nothing on this device is removed or changed. A drawing you do not choose stays on this device, as it is now.</p>
+  </div>
+
+  <h2>The sketchbook's name</h2>
+  <form id="fName" novalidate>
+    <label>A made-up name <span class="hint">Never a real one. Only you see it.</span>
+      <input type="text" id="meNewName" autocomplete="off" maxlength="30"></label>
+    <p><button class="btn line" type="submit">Change the name</button></p>
+  </form>
+
+  <h2>Memberships</h2>
+  <p>Paid memberships, which keep many more drawings, are not open yet.</p>
+  <label class="tick"><input type="checkbox" id="meTell"> <span>Tell me when memberships open. <span class="hint">One letter, when they do.</span></span></label>
+
+  <h2>Change your password</h2>
+  <form id="fPass" novalidate>
+    <label>Your password now <input type="password" id="pwNow" autocomplete="current-password" maxlength="200"></label>
+    <label>A new password <span class="hint">At least 8 letters.</span>
+      <input type="password" id="pwNext" autocomplete="new-password" maxlength="200"></label>
+    <p><button class="btn line" type="submit">Change my password</button></p>
+  </form>
+
+  <h2>Change your email address</h2>
+  <form id="fMail" novalidate>
+    <label>The new address <input type="email" id="mlMail" autocomplete="off" inputmode="email" maxlength="190"></label>
+    <label>Your password <input type="password" id="mlPass" autocomplete="current-password" maxlength="200"></label>
+    <p><button class="btn line" type="submit">Send a code to the new address</button></p>
+  </form>
+  <form id="fMailCode" novalidate hidden>
+    <p>A letter with a code is on its way to <strong id="mlTo"></strong>. Until you type the code here, nothing changes.</p>
+    <label>The code <input type="text" id="mlCode" inputmode="numeric" autocomplete="one-time-code" maxlength="9"></label>
+    <p><button class="btn line" type="submit">Change my address</button></p>
+  </form>
+
+  <h2>Close your account</h2>
+  <p>Closing removes the account from our server: your address, the sketchbook's name and every drawing the account keeps. It cannot be undone. Drawings saved on your own devices stay where they are. Save any drawing you want as a file first, on My drawings.</p>
+  <form id="fClose" novalidate>
+    <label>Your password <input type="password" id="clPass" autocomplete="current-password" maxlength="200"></label>
+    <p><button class="btn line" type="submit" id="clAsk">Close my account</button>
+      <button class="btn line" type="button" id="clSure" hidden>Yes, close it and remove its drawings</button>
+      <button class="linkish" type="button" id="clNo" hidden>No, keep my account</button></p>
+  </form>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <span class="mark">Qrious<span>Art</span></span>
+    <span>Questions: <a class="plain" data-mail href="#main">write to us</a></span>
+    <a class="plain" href="index.html">The front door</a>
+    <a class="plain" data-small hidden href="smallprint.html">The small print</a>
+    <a class="plain" href="move.html">Move my things</a>
+  </div>
+</footer>
+
+<script src="js/engine.js"></script>
+<script src="js/account.js"></script>
+</body>
+</html>

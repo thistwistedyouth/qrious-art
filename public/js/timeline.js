@@ -30,7 +30,10 @@
     if (SUGGEST) ((pub && pub.lines && pub.lines.length ? pub.lines : lines) || []).forEach(function (l) { if (l.id === id) b = l.by || ""; });
     return b;
   }
-  var AJ = QA.aj && QA.isOn("signin") ? QA.aj : null;
+  // AT THE MAIN SITE (QA.FRONT) nothing of AJ's is offered or asked: not her sign-in, not what is on show, not her
+  // friends. With the switch `accounts` on, a free account's sign-in stands there where a sketchbook login stands
+  // here (LK, js/aj.js): its one sketchbook, three drawings kept, three more in its bin.
+  var AJ = QA.aj && QA.isOn("signin") && !QA.FRONT ? QA.aj : null;
   // In the second sketchbook (the switch `books`) nothing is offered that sends a drawing to the server:
   // only AJ's work is public, and the locker on this device is the first sketchbook's.
   var second = !!QA.book();
@@ -40,7 +43,7 @@
     box = b || null; inBox = {};
     if (box) box.items.forEach(function (it) { inBox[it.id] = it; });
   }
-  var PO = QA.aj && !second && QA.isOn("signin") && QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;
+  var PO = QA.aj && !second && !QA.FRONT && QA.isOn("signin") && QA.isOn("shelf") && QA.isOn("post") ? QA.aj.post : null;
   var pub = null, isPub = {};   // what the server says is public (AJ signed in only), and the same by drawing id
   function setPub(p) {
     pub = p || null; isPub = {};
@@ -48,7 +51,7 @@
   }
   function canPost(e) { return !!(PO && pub && ajIn && who === "mine" && place === "" && e.local && !e.snap && e.kind === "studio"); }
   // Her friends (15 Dec 2026, the switch `friends`). frMine: a friend's own drawings by state; frWait: what AJ has waiting.
-  var FR = QA.aj && !second && QA.isOn("friends") && QA.isOn("locker") ? QA.aj.friend : null;
+  var FR = QA.aj && !second && !QA.FRONT && QA.isOn("friends") && QA.isOn("locker") ? QA.aj.friend : null;
   var frMine = null, frWait = null;
   function setFriend(r) {
     if (!r || !r.ok) return;
@@ -426,7 +429,13 @@
     if (LINES) $("ajNote").textContent = "You're signed in, AJ. Under each drawing here: Edit it, change its name or day, move it to another public timeline, or take it off so only you see it.";
     var ln = $("lockerNote");
     ln.hidden = !(box && who === "mine");
-    if (!ln.hidden && ONE) {
+    if (!ln.hidden && box.max.keep) {
+      // The main site: a free account keeps three drawings (My timeline and the scrapbook together), and three more in its bin.
+      var keptN = box.items.filter(function (it) { return it.where !== "bin"; }).length;
+      ln.textContent = "Signed in as " + box.name + ". Only you can see this. Your free account keeps " + box.max.keep + " drawings on the server, and they open on any device you sign in on: it is keeping " +
+        keptN + " of " + box.max.keep + ". A drawing you carry on with is saved there by itself." +
+        (others ? " " + (others === 1 ? "1 drawing on this device belongs" : others + " drawings on this device belong") + " to another account, so " + (others === 1 ? "it is" : "they are") + " not shown here." : "");
+    } else if (!ln.hidden && ONE) {
       ln.textContent = "Signed in as " + (ajIn ? "AJ" : box.name) + ". Only you can see this. Your studio drawings are saved on the server by themselves, and open on any device you sign in on: " +
         box.items.length + " of " + box.max.count + " drawings, " + mb(box.bytes) + " of " + (box.max.total >= 1073741824 ? Math.round(box.max.total / 1073741824) + " GB" : mb(box.max.total)) + ". Paper pieces stay on this device." +
         (others ? " " + (others === 1 ? "1 drawing on this device belongs" : others + " drawings on this device belong") + " to another sketchbook, so " + (others === 1 ? "it is" : "they are") + " not shown here." : "");
@@ -869,6 +878,8 @@
   function oneTrouble(r) {
     if (r.status === 401) { setBox(null); return "You've been signed out. Sign in again with the Sign in button at the top."; }
     if (r.status === 413 || r.error === "big") return "This drawing is too big to save on the server. The most is " + mb(LK.ONE) + " for one drawing.";
+    if (r.error === "bin-full") return "The recycle bin of your account is keeping " + (r.max || 3) + " drawings, which is as many as it keeps. Open the recycle bin and delete one for good first.";
+    if (r.error === "full" && box && box.max.keep) return "Your free account is keeping " + box.max.keep + " drawings, which is as many as it keeps. Move one to the recycle bin first.";
     if (r.error === "full" || r.error === "space") return "Your sketchbook on the server is full. Empty your recycle bin, or delete drawings you no longer want.";
     if (r.error === "drawing") return "The server couldn't read this drawing, so it wasn't saved there.";
     if (r.status === 404) return "That drawing is no longer on the server.";
@@ -1423,6 +1434,7 @@
     AUTO_WHY.out = "Not saved on the server: this device is signed out. Sign in again with the Sign in button at the top.";
     AUTO_WHY.big = "Not saved on the server: it is too big. The most is " + mb(LK ? LK.ONE : 10485760) + " for one drawing.";
     AUTO_WHY.full = "Not saved on the server: your sketchbook there is full. Empty your recycle bin, or delete drawings you no longer want.";
+    if (QA.FRONT) AUTO_WHY.full = "Not saved on the server: your free account is keeping as many drawings as it keeps. It is safe on this device. Move one to the recycle bin to make room.";
     AUTO_WHY.guard = "Not saved on the server yet: the hosting company's guard turned it away. It will try again by itself. Tell Clive: it is a setting at the host.";
     AUTO_WHY.offline = "Not saved on the server yet: the site couldn't be reached. It will try again by itself.";
     AUTO_WHY.other = "Not saved on the server yet: the site said no. It will try again by itself.";
@@ -1763,8 +1775,8 @@
       var back = QA.el("button", { class: "btn small primary", type: "button", text: "Restore" });
       back.addEventListener("click", function () {
         back.disabled = true;
-        (it.srv ? LK.mark(it.id, "").then(function (r) { if (!r.ok) throw new Error("no"); setBox(r.box); }) : BIN.restore(it.key)).then(function () { QA.toast("\u201c" + it.title + "\u201d is back on your timeline."); refresh(); },
-          function () { back.disabled = false; QA.toast("That didn't work. Try again."); });
+        (it.srv ? LK.mark(it.id, "").then(function (r) { if (!r.ok) { var no = new Error("no"); no.why = r.error === "full" ? oneTrouble(r) : ""; throw no; } setBox(r.box); }) : BIN.restore(it.key)).then(function () { QA.toast("\u201c" + it.title + "\u201d is back on your timeline."); refresh(); },
+          function (no) { back.disabled = false; QA.toast((no && no.why) || "That didn't work. Try again."); });
       });
       list.appendChild(QA.el("article", { class: "tl-bin" }, [pic, QA.el("div", { class: "tl-binbody" }, [
         QA.el("h3", { text: it.title }),
@@ -1823,7 +1835,9 @@
     if (new URLSearchParams(location.search).get("who") === "scrap") { who = "mine"; place = "scrap"; }
     // From the header's menu (the switch `menu`): the recycle bin opens straight away.
     if (BIN && new URLSearchParams(location.search).get("who") === "bin") { who = "mine"; inBin = true; }
-    $("footMine").textContent = "My timeline and My scrapbook are yours alone. " + (QA.FRONT ? "Your drawings are saved in this browser on this device only, so download a backup now and then. "
+    $("footMine").textContent = "My timeline and My scrapbook are yours alone. " + (QA.FRONT && QA.isOn("accounts") && LK && LK.remembered() ? "Signed in to a free account, three drawings are saved on the server and open on any device you sign in on. " +
+      "Any others, and everything when you are not signed in, are saved in this browser on this device only, so download a backup now and then. "
+      : QA.FRONT ? "Your drawings are saved in this browser on this device only, so download a backup now and then. "
       : "Signed in, your studio drawings are saved on the server and open on any device you sign in on. " +
       "Not signed in, they are saved in this browser on this device only, so download a backup now and then. ") +
       (QA.isOn("editcopy") ? "Tap a picture, or Edit picture, to carry on with it. Edit as a new copy leaves it as it is and opens a copy to draw on."
@@ -1970,7 +1984,11 @@
       // At the main site (QA.FRONT) there is no sign-in yet, so the words do not offer one.
       el.appendChild(QA.FRONT ? QA.el("p", null, [
         QA.el("strong", { text: "Kept on this device. " }),
-        "Your drawings are saved in this browser, on this device only. If this browser's saved data is cleared, or the device is lost or broken, they are gone. Keep a backup file: one file with every drawing on this device, which opens again here or on another device."
+        "Your drawings are saved in this browser, on this device only. If this browser's saved data is cleared, or the device is lost or broken, they are gone. Keep a backup file: one file with every drawing on this device, which opens again here or on another device.",
+        // (the switches `accounts` and `joinopen`: the front door's buttons are on, so the way to an account is offered here too)
+        QA.isOn("accounts") && QA.isOn("joinopen") ? " Or " : "",
+        QA.isOn("accounts") && QA.isOn("joinopen") ? QA.el("a", { href: "account.html", text: "sign in, or make a free account" }) : "",
+        QA.isOn("accounts") && QA.isOn("joinopen") ? ", which keeps three drawings on our server." : ""
       ]) : QA.el("p", null, [
         QA.el("strong", { text: "You're not signed in. " }),
         "Your drawings are saved in this browser, on this device only. If this browser's saved data is cleared, or the device is lost or broken, they are gone. ",
