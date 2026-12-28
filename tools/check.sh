@@ -926,6 +926,53 @@ known="qa-aj-key qa-autokeep qa-backup-at qa-blendset qa-book qa-brush qa-copied
   && ok "Move my things (switch move) sends nothing, never carries a sign-in, never removes anything, and knows every store and note a device keeps." \
   || say "Move my things changed, or a device keeps something new (stores: $stores notes: $notes). Say in public/js/move.js and docs/SCRIPT-NOTES.md whether the new thing travels, add its name here, and run node tools/tests/move.js. The page may send nothing and remove nothing."
 
+# ---------------------------------------------------------------- 3b. the main site (the run mainsite, 28 Dec 2026)
+# docs/ideas/mainsite.md. The main site is a copy of the site stamped "front" for the first address, with its own
+# files (main/) laid over it. These hold what Clive was told: the main site's files never live in public/; the front
+# door sends nothing, asks the server nothing and loads nothing from another site; only the pages named in
+# js/core.js work at the first address and every other page still goes on to AJ's address; the server's program
+# there still says "moved" (it forwards a share link and changes nothing); the sign-in script is silent there; and
+# a copy stamped "front" differs from a copy stamped "moved" ONLY by the main site's own files and one line.
+if [ -f main/index.html ]; then
+  fr_bad=""
+  head -n 30 main/index.html | grep -n '<script' | head -1 | grep -q 'src="js/core.js"' || fr_bad="$fr_bad the front door does not run js/core.js first;"
+  grep -q 'content="BUILD_ID"' main/index.html && grep -q '<meta property="og:url" content="https://front.invalid/"' main/index.html || fr_bad="$fr_bad the front door has lost its build stamp or the line the upload reads its address from;"
+  grep -rnIE "XMLHttpRequest|sendBeacon|WebSocket|EventSource|api/|shelf/|\.php|document\.cookie|indexedDB|localStorage|sessionStorage" main/js main/index.html >/dev/null && fr_bad="$fr_bad the front door speaks of the server, a cookie or the device's stores;"
+  [ "$(grep -oE 'fetch\([^)]*\)' main/js/*.js | sort -u | tr '\n' ' ')" = 'fetch("art/dawg.qriousart.json") ' ] || fr_bad="$fr_bad the front door fetches something other than its one drawing;"
+  [ "$(grep -oE 'QA\.settings\.set\([^)]*\)' main/js/*.js | sort -u | tr '\n' ' ')" = 'QA.settings.set("front", x[0]) ' ] || fr_bad="$fr_bad the front door writes something other than the look chosen;"
+  grep -rnIE "(https?:)?//[a-z0-9.-]+\.[a-z]{2,}" main/index.html main/css main/js | grep -vE 'https://front\.invalid/|^main/js/[a-z]+\.js:[0-9]+: *(//|/\*)' >/dev/null && fr_bad="$fr_bad an address of another site is written in the main site's files;"
+  for f in $(node tools/address.js --front-files); do case "$f" in index.html|art/index.json) ;; *) [ -e "public/$f" ] && fr_bad="$fr_bad main/$f has the name of a file of the site itself;" ;; esac; done
+  [ -e public/js/front.js ] || [ -e public/css/front.css ] && fr_bad="$fr_bad the front door is in public/;"
+  grep -qF 'QA.FRONT_PAGES = ["", "index.html", "studio.html", "replay.html", "steps.html", "lesson.html", "timeline.html", "move.html"];' public/js/core.js \
+    && grep -qF 'QA.FRONT = QA.MOVED.mode === "front";' public/js/core.js && grep -qF 'QA.FRONT_KEEP = 3;' public/js/core.js \
+    && grep -qF 'if (!shelfP && QA.FRONT) shelfP = Promise.resolve({});' public/js/core.js \
+    && grep -q '^    front: true' public/js/core.js && grep -qF 'if (QA.MOVED.mode === "front" && !QA.isOn("front")) QA.MOVED.mode = "moved";' public/js/core.js || fr_bad="$fr_bad the pages of the main site, its three drawings or its empty shelf changed in js/core.js;"
+  grep -qF "const php = m.mode === 'front' ? 'moved' : m.mode;" tools/address.js || fr_bad="$fr_bad the server's program at the main site would no longer say moved;"
+  [ "$(grep -c 'if (FRONT) return Promise.resolve' public/js/aj.js)" = "3" ] && grep -qF 'if (!hiddenP && FRONT) hiddenP = Promise.resolve(norm(null));' public/js/aj.js \
+    && [ "$(grep -c 'if (FRONT || !QA.isOn' public/js/aj.js)" = "2" ] || fr_bad="$fr_bad the sign-in script is no longer silent at the main site;"
+  fr_big="$(find main -type f ! -path 'main/art/*' ! -path 'main/img/*' -exec cat {} + | tr -d '\r' | wc -c | tr -d ' ')"
+  [ "$fr_big" -le 102400 ] || fr_bad="$fr_bad the front door's own files are over 100 KB;"
+  [ -z "$(find main/art main/img -type f -size +12M 2>/dev/null)" ] || fr_bad="$fr_bad a piece of the main site is over 12 MB;"
+  # The rehearsal: two copies of public/, one stamped "moved", one "front". They may differ only as said above.
+  fr_tmp="$(mktemp -d)"
+  cp -a public "$fr_tmp/moved" && cp -a public "$fr_tmp/front" \
+    && node tools/address.js --stamp "$fr_tmp/moved" --as https://first.example --mode moved --to https://second.example >/dev/null 2>&1 \
+    && node tools/address.js --stamp "$fr_tmp/front" --as https://first.example --mode front --to https://second.example >/dev/null 2>&1 \
+    || fr_bad="$fr_bad a copy could not be stamped as the main site;"
+  fr_diff="$(diff -rq "$fr_tmp/moved" "$fr_tmp/front" 2>/dev/null | sed -E "s#$fr_tmp/(moved|front)/?##g" | sort | tr '\n' ';')"
+  fr_want="$( { echo "Files index.html and index.html differ"; echo "Files art/index.json and art/index.json differ"; echo "Files js/core.js and js/core.js differ"; \
+    for f in $(node tools/address.js --front-files); do case "$f" in index.html|art/index.json) ;; */*) d="${f%/*}"; [ -d "public/$d" ] && echo "Only in $d: ${f##*/}" || echo "Only in : ${d%%/*}" ;; *) echo "Only in : $f" ;; esac; done; } | sort -u | tr '\n' ';')"
+  [ "$fr_diff" = "$fr_want" ] || fr_bad="$fr_bad a copy stamped front differs from one stamped moved by more than the main site's own files ($fr_diff);"
+  [ "$(diff "$fr_tmp/moved/js/core.js" "$fr_tmp/front/js/core.js" 2>/dev/null | grep -c '^[<>]')" = "2" ] || fr_bad="$fr_bad the first script of a front copy differs from a moved one by more than its one line;"
+  grep -q "^const MOVED_MODE = 'moved';" "$fr_tmp/front/api/aj.php" 2>/dev/null && grep -q 'src="js/front.js"' "$fr_tmp/front/index.html" 2>/dev/null \
+    && grep -q '<meta property="og:url" content="https://first.example/"' "$fr_tmp/front/index.html" 2>/dev/null || fr_bad="$fr_bad a front copy does not have the front door as its front page, or its server program does not say moved;"
+  rm -rf "$fr_tmp"
+  grep -q "^const MOVED_MODE = '';" public/api/aj.php && grep -qF 'QA.MOVED = { mode: "", to: "" };' public/js/core.js || fr_bad="$fr_bad the project's own files say paused, moved or front;"
+  [ -f tools/tests/front.js ] || fr_bad="$fr_bad tools/tests/front.js is missing;"
+  [ -z "$fr_bad" ] && ok "The main site (a copy stamped front): its files live in main/ and are only laid over a copy; the front door sends nothing, asks the server nothing and loads nothing from elsewhere; every page but its own still goes on to AJ's address; the server's program there still says moved." \
+    || say "The main site changed:$fr_bad Read docs/ideas/mainsite.md, and run node tools/tests/front.js."
+fi
+
 # ---------------------------------------------------------------- 4. the weight
 # What a visitor's browser can download. Since 15 Dec 2026 (Clive: "Can go whatever size is needed but keep
 # efficient") the server's own program, public/api/, is not counted (no browser ever downloads it), nor anything the

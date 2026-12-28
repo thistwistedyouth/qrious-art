@@ -471,11 +471,12 @@
     if (!entries.length) {
       list.appendChild(QA.el("p", { class: "empty", text: who === "aj"
         ? "AJ's first pieces are on their way. Every one she finishes, in the studio or on paper, will be kept here in order. The old ones stay too."
+        : QA.FRONT ? "Nothing here yet. Draw something in the studio, and your own timeline starts here."
         : "Nothing here yet. Finish a drawing in the studio or make a paper piece on the paper desk, and your own timeline starts here." }));
       if (who === "mine") {
         list.appendChild(QA.el("p", { class: "tl-start" }, [
           QA.el("a", { class: "btn primary", href: "studio.html", text: "Open the studio" }), " ",
-          QA.el("a", { class: "btn", href: "paper.html", text: "Open the paper desk" })
+          QA.FRONT ? "" : QA.el("a", { class: "btn", href: "paper.html", text: "Open the paper desk" })   // (the main site has no paper desk)
         ]));
       }
       return;
@@ -1822,8 +1823,9 @@
     if (new URLSearchParams(location.search).get("who") === "scrap") { who = "mine"; place = "scrap"; }
     // From the header's menu (the switch `menu`): the recycle bin opens straight away.
     if (BIN && new URLSearchParams(location.search).get("who") === "bin") { who = "mine"; inBin = true; }
-    $("footMine").textContent = "My timeline and My scrapbook are yours alone. Signed in, your studio drawings are saved on the server and open on any device you sign in on. " +
-      "Not signed in, they are saved in this browser on this device only, so download a backup now and then. " +
+    $("footMine").textContent = "My timeline and My scrapbook are yours alone. " + (QA.FRONT ? "Your drawings are saved in this browser on this device only, so download a backup now and then. "
+      : "Signed in, your studio drawings are saved on the server and open on any device you sign in on. " +
+      "Not signed in, they are saved in this browser on this device only, so download a backup now and then. ") +
       (QA.isOn("editcopy") ? "Tap a picture, or Edit picture, to carry on with it. Edit as a new copy leaves it as it is and opens a copy to draw on."
         : "Tap a picture, or Edit, to carry on with it: the old version is kept first, so nothing is lost.");
   }
@@ -1965,7 +1967,11 @@
       last = QA.el("p", { class: "tl-backup-last" });
       hid = QA.el("p", { class: "soft", hidden: "" });
       keepWords = QA.el("span", { class: "soft" });
-      el.appendChild(QA.el("p", null, [
+      // At the main site (QA.FRONT) there is no sign-in yet, so the words do not offer one.
+      el.appendChild(QA.FRONT ? QA.el("p", null, [
+        QA.el("strong", { text: "Kept on this device. " }),
+        "Your drawings are saved in this browser, on this device only. If this browser's saved data is cleared, or the device is lost or broken, they are gone. Keep a backup file: one file with every drawing on this device, which opens again here or on another device."
+      ]) : QA.el("p", null, [
         QA.el("strong", { text: "You're not signed in. " }),
         "Your drawings are saved in this browser, on this device only. If this browser's saved data is cleared, or the device is lost or broken, they are gone. ",
         QA.el("a", { href: "locker.html", text: "Sign in" }),

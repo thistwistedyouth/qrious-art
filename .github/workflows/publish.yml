@@ -13,7 +13,8 @@
 # What goes where is decided by ONE setting, tools/site.json (node tools/address.js --plan prints it):
 #   no "old" in the setting      public/, the site itself, goes to the space of "address". Nothing goes anywhere else.
 #   "old" and "old_mode" there   a move is on. public/ goes to the space of "address". The space of "old" gets a
-#                                stamped COPY that says "paused" or "moved" (the old_mode).
+#                                stamped COPY that says "paused" or "moved" (the old_mode), or "front": the main
+#                                site, whose own files (main/) are laid over the copy (docs/ideas/mainsite.md).
 # WHICH LOGIN OPENS WHICH SPACE IS NEVER TAKEN ON TRUST. Before anything is uploaded each login is asked which address
 # its space serves (.github/scripts/which-space.sh: it reads the front page there, and changes nothing). The site
 # goes to the login whose space serves "address", the copy to the one whose space serves "old". If that cannot be
@@ -70,7 +71,9 @@ jobs:
 
       # A move is on: the first address's space gets a COPY that says "paused" or "moved". Only the copy is changed,
       # never public/. Both are looked at before anything is uploaded.
-      - name: Make the old address's copy (paused or moved)
+      # "front" (the main site, docs/ideas/mainsite.md): the copy's pages say "front", the main site's own files (main/)
+      # are laid over it, its front page is the front door, and the SERVER'S PROGRAM in it still says "moved".
+      - name: Make the old address's copy (paused, moved, or the main site)
         if: steps.plan.outputs.old != ''
         env:
           SITE: ${{ steps.plan.outputs.site }}
@@ -79,8 +82,15 @@ jobs:
         run: |
           cp -a public old-site
           node tools/address.js --stamp old-site --as "$OLD" --mode "$OLD_MODE" --to "$SITE"
+          PHP_MODE="$OLD_MODE"
+          if [ "$OLD_MODE" = "front" ]; then
+            PHP_MODE="moved"
+            bash tools/stamp.sh "${GITHUB_SHA}" old-site
+            grep -q 'src="js/front.js' old-site/index.html && grep -q "<meta property=\"og:url\" content=\"${OLD}/\"" old-site/index.html || { echo "::error::The main site's front door is not the front page of its copy, or does not say its address."; exit 1; }
+            ! grep -q 'src="js/front.js' public/index.html && [ ! -e public/js/front.js ] || { echo "::error::The main site's front door is in the site's own files."; exit 1; }
+          fi
           grep -q "^const SITE = '${OLD}';" old-site/api/aj.php       || { echo "::error::The old address's copy does not say the old address."; exit 1; }
-          grep -q "^const MOVED_MODE = '${OLD_MODE}';" old-site/api/aj.php || { echo "::error::The old address's copy does not say ${OLD_MODE}."; exit 1; }
+          grep -q "^const MOVED_MODE = '${PHP_MODE}';" old-site/api/aj.php || { echo "::error::The old address's server program does not say ${PHP_MODE}."; exit 1; }
           grep -q "^const MOVED_TO = '${SITE}';" old-site/api/aj.php  || { echo "::error::The old address's copy does not say where the site lives now."; exit 1; }
           grep -qF "QA.MOVED = { mode: \"${OLD_MODE}\", to: \"${SITE}\" };" old-site/js/core.js || { echo "::error::The old address's pages do not say ${OLD_MODE}."; exit 1; }
           [ -f old-site/move.html ] && [ -f old-site/js/move.js ]     || { echo "::error::The old address's copy has no Move my things page."; exit 1; }

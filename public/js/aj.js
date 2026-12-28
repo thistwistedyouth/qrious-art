@@ -32,7 +32,10 @@
 
   // ---------- what is hidden (every visitor) ----------
   var hiddenP = null;
+  // AT THE MAIN SITE (QA.FRONT, js/core.js) there is no sign-in yet: the server is never asked, by any of these.
+  var FRONT = !!QA.FRONT;
   function hidden() {
+    if (!hiddenP && FRONT) hiddenP = Promise.resolve(norm(null));
     if (!hiddenP) {
       hiddenP = fetch("api/hidden.json", { cache: "no-cache" })
         .then(function (r) { if (!r.ok) throw new Error("none"); return r.json(); })
@@ -55,6 +58,7 @@
   // ---------- AJ's questions to the server ----------
   var stateP = null;
   function state(fresh) {
+    if (FRONT) return Promise.resolve({ ok: false, ready: false, signedIn: false });
     if (!stateP || fresh) {
       stateP = fetch(API + "?a=state", { credentials: "same-origin", cache: "no-store" })
         .then(function (r) { return r.json(); })
@@ -72,6 +76,7 @@
   // type: a file sent as it is (a packed drawing, a picture), with that type. Otherwise body is sent as JSON.
   // stop: an AbortSignal, or nothing. It can only cut a sending short (akStop, below); it sends nothing.
   function ask(action, body, type, stop) {
+    if (FRONT) return Promise.resolve({ status: 0, error: "offline" });
     var h = { "Content-Type": type || "application/json", "X-QriousArt": "1" };
     if (type === GZ) { h["Content-Type"] = "application/octet-stream"; h["X-QA-Pack"] = "gzip"; }
     var o = {
@@ -208,6 +213,7 @@
     });
   }
   function lockerState(fresh) {
+    if (FRONT) return Promise.resolve({ ok: false, signedIn: false, open: false, name: "", count: null });
     if (!lockerP || fresh) {
       lockerP = fetch(API + "?a=locker", { credentials: "same-origin", cache: "no-store" })
         .then(function (r) { return r.json(); })
@@ -701,7 +707,7 @@
     });
   }
   function mountButton() {
-    if (!QA.isOn || !QA.isOn("signin") || !remembered()) return;
+    if (FRONT || !QA.isOn || !QA.isOn("signin") || !remembered()) return;
     var head = document.querySelector(".site-head .wrap");
     if (!head || head.querySelector(".aj-btn")) return;
     button = QA.el("a", { class: "aj-btn", href: "signin.html" }, [
@@ -717,7 +723,7 @@
   // `friends`). Signed in, it shows the sketchbook's name. The server is asked only on a device that has signed in
   // to a sketchbook before; for everyone else it is a plain link.
   function mountLockerButton() {
-    if (!QA.isOn || !QA.isOn("friends") || !QA.isOn("locker")) return;
+    if (FRONT || !QA.isOn || !QA.isOn("friends") || !QA.isOn("locker")) return;
     var head = document.querySelector(".site-head .wrap");
     if (!head || head.querySelector(".lk-btn")) return;
     var word = QA.el("span", { class: "aj-word", text: "Sign in" });
@@ -775,7 +781,7 @@
       // On a narrow screen the header's own links move in here, so the header stays one short line.
       Array.prototype.forEach.call(document.querySelectorAll(".site-head .navlink"), function (a) {
         var sw = a.getAttribute("data-switch");
-        if (!sw || QA.isOn(sw)) top.appendChild(row(a.getAttribute("href"), a.textContent, "menu-nav"));
+        if ((!sw || QA.isOn(sw)) && (!FRONT || QA.frontPage(a.getAttribute("href")))) top.appendChild(row(a.getAttribute("href"), a.textContent, "menu-nav"));
       });
       top.appendChild(QA.el("p", { class: "menu-head", text: "Settings" }));
       if (!inn) return;

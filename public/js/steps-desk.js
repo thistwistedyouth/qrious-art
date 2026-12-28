@@ -282,7 +282,8 @@
   });
   document.addEventListener("visibilitychange", function () { if (document.hidden && doc && saveTimer) save(); });
 
-  if (!id) { fail("Choose a drawing first: on the front page, in My sketchbook, press Step cards on one of your drawings."); return; }
+  if (!id) { fail(QA.FRONT ? "Choose a drawing first: on My timeline press Replay on one of your drawings, then Step cards, then Change the step cards."   // (the main site has no sketchbook on its front page)
+    : "Choose a drawing first: on the front page, in My sketchbook, press Step cards on one of your drawings."); return; }
   Promise.all([QA.store.get(id), QA.store.list()]).then(function (r) {
     var m = null;
     (r[1] || []).forEach(function (x) { if (x.id === id) m = x; });

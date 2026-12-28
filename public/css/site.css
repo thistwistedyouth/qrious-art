@@ -756,3 +756,8 @@ html.pic-open, html.pic-open body { overflow: hidden; }
 .mv-did { font-weight: 700; }
 .mv-did.warn { color: var(--accent); }
 #qa-moving { margin: 0; padding: 8px 14px; background: var(--accent); color: var(--bg); font-weight: 700; text-align: center; }
+
+/* AT THE MAIN SITE (a copy stamped "front": js/core.js sets data-front; docs/ideas/mainsite.md): the header drops
+   "by AJ" and the links to the parts that live only at AJ's address. */
+html[data-front] .site-head .byline, html[data-front] .site-head .navlink[href="paper.html"],
+html[data-front] .site-head .navlink[href="doodles.html"], html[data-front] .site-head .navlink[href="pads.html"] { display: none; }

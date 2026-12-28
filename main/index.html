@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="build" content="BUILD_ID">
+<title>QriousArt: every drawing remembers how it was made</title>
+<meta name="description" content="Draw in your browser, then watch your drawing draw itself, stroke by stroke. Nothing to install, and no sign-up to try.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="QriousArt">
+<meta property="og:title" content="QriousArt: every drawing remembers how it was made">
+<meta property="og:description" content="Draw in your browser, then watch your drawing draw itself, stroke by stroke.">
+<meta property="og:url" content="https://front.invalid/">
+<meta property="og:image" content="https://front.invalid/img/dawg.jpg">
+<meta property="og:image:alt" content="A watercolour dog, drawn on QriousArt">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="css/front.css">
+<script src="js/core.js"></script>
+<script src="js/front.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the page</a>
+
+<header class="top">
+  <div class="wrap top-in">
+    <a class="mark" href="index.html">Qrious<span>Art</span></a>
+    <span class="grow"></span>
+    <div class="looks" role="group" aria-label="The look of this page" id="looks"></div>
+    <a class="plain" data-aj href="#aj">AJ's gallery</a>
+    <a class="btn go small" href="studio.html">Draw now</a>
+  </div>
+</header>
+
+<main id="main">
+
+<section class="hero wrap">
+  <div class="hero-words">
+    <p class="kicker">A drawing studio in your browser</p>
+    <h1>Every drawing <span class="squig">remembers</span> how it was made.</h1>
+    <p class="lead">Draw with pencil, ink and watercolour. Then watch your drawing draw itself again, stroke by stroke.</p>
+    <p class="acts">
+      <a class="btn go big" href="studio.html">Draw something now</a>
+      <a class="btn line big" href="#along">Or draw along with the Apple</a>
+    </p>
+    <p class="small-print">No sign-up to try. Nothing to install. Works on a phone, a tablet or a computer.</p>
+  </div>
+  <figure class="sheet" id="hero">
+    <div class="sheet-pic" id="heroBox"><img src="img/dawg.jpg" width="600" height="800" alt="A dog painted in watercolour"></div>
+    <figcaption>
+      <span class="cap"><strong>Dawg, in watercolour</strong>, by AJ. More than 1,600 strokes, every one kept.</span>
+      <span class="cap-acts">
+        <button class="btn line small" id="heroWatch" type="button">Watch it being drawn</button>
+        <a class="btn line small" href="replay.html?art=dawg.qriousart.json&amp;quick=1">Full replay</a>
+      </span>
+    </figcaption>
+  </figure>
+</section>
+
+<section class="mine wrap" id="mine" hidden>
+  <h2>Carry on drawing</h2>
+  <p class="soft">Kept in this browser, on this device only.</p>
+  <div class="mine-strip" id="mineStrip"></div>
+  <p><a class="plain" href="timeline.html?who=mine">All my drawings</a></p>
+</section>
+
+<section class="three wrap" aria-label="How it works">
+  <div class="step"><span class="num">1</span><h2>Draw</h2><p>Pencil, ink pen, watercolour, charcoal, an airbrush, layers and more. Every tool is free to try.</p></div>
+  <div class="step"><span class="num">2</span><h2>Watch it draw itself</h2><p>Every stroke is kept. Play your drawing back, pause it, slow it down, or drag to any moment of it.</p></div>
+  <div class="step"><span class="num">3</span><h2>Keep it</h2><p>Save the picture, or the drawing file that replays anywhere. Your drawing stays on your device.</p></div>
+</section>
+
+<section class="along wrap" id="along">
+  <div class="along-pic"><img src="img/apple.jpg" width="600" height="800" alt="An apple core, painted in red and cream on green" loading="lazy"></div>
+  <div class="along-words">
+    <p class="kicker">Not sure where to start?</p>
+    <h2>Draw along with the Apple</h2>
+    <p>AJ's apple is cut into steps. Her lines lie faintly on your paper for each step, and you draw over them in your own way. "Show me" plays a step whenever you are stuck.</p>
+    <p class="acts">
+      <a class="btn go" href="studio.html?along=art&amp;ref=apple.qriousart.json">Draw along</a>
+      <a class="btn line" href="lesson.html?art=apple.qriousart.json">See the steps first</a>
+    </p>
+  </div>
+</section>
+
+<section class="why wrap">
+  <h2>More than a paintbox</h2>
+  <div class="cards">
+    <div class="card"><h3>A replay, not a video</h3><p>It is the drawing itself, drawn again. Slow it down at the tricky part and see how the eye was done.</p></div>
+    <div class="card"><h3>Proof you drew it</h3><p>Every stroke was made by a hand, and the replay shows each one. No AI draws anything here.</p></div>
+    <div class="card"><h3>Any drawing can teach</h3><p>Step cards turn a drawing into a lesson, and anyone can draw along with it.</p></div>
+    <div class="card"><h3>Works on anything</h3><p>A school laptop, a phone, a tablet. It opens in the browser you already have.</p></div>
+    <div class="card"><h3>Saved as you go</h3><p>Each stroke is saved as it is drawn, and deleted drawings wait in a recycle bin.</p></div>
+    <div class="card"><h3>Safe by design</h3><p>No adverts, no tracking, no comments and no messages from strangers.</p></div>
+  </div>
+</section>
+
+<section class="price wrap" id="join">
+  <h2>What it costs</h2>
+  <p class="soon" role="note">Founding memberships open soon. Today everything on this page is free to use.</p>
+  <div class="plans">
+    <div class="plan">
+      <h3>Free</h3>
+      <p class="cost">£0</p>
+      <ul><li>Every tool and the replay</li><li>Three drawings kept at a time</li><li>Save any drawing as a picture or a file</li></ul>
+      <a class="btn go" href="studio.html">Draw something now</a>
+    </div>
+    <div class="plan best">
+      <h3>One sketchbook</h3>
+      <p class="cost">£12 <span>a year</span></p>
+      <ul><li>500 drawings kept safe</li><li>Your sketchbook on every device you sign in on</li><li>Share a replay by a private link</li></ul>
+      <span class="btn off" aria-disabled="true">Opening soon</span>
+    </div>
+    <div class="plan">
+      <h3>Family</h3>
+      <p class="cost">£25 <span>a year</span></p>
+      <ul><li>Four sketchbooks in one account</li><li>Held by an adult, with a sketchbook for each child</li><li>Everything in One sketchbook, for each of them</li></ul>
+      <span class="btn off" aria-disabled="true">Opening soon</span>
+    </div>
+  </div>
+  <p class="soft centre">The first 100 members are founding members, and keep the founding price for as long as they stay.</p>
+</section>
+
+<section class="promise wrap">
+  <h2>For parents and carers</h2>
+  <ul class="ticks">
+    <li>No adverts, and nothing is tracked.</li>
+    <li>What a child draws is private. Nobody else can see it.</li>
+    <li>No comments, no messages and no way for a stranger to get in touch.</li>
+    <li>Accounts, when they open, are held by an adult. A child's sketchbook needs only a made-up name.</li>
+    <li>Nothing loads from any other website.</li>
+  </ul>
+</section>
+
+<section class="aj wrap" id="aj">
+  <div class="aj-pics">
+    <img src="img/dawg-s.jpg" width="270" height="360" alt="" loading="lazy">
+    <img src="img/apple-s.jpg" width="270" height="360" alt="" loading="lazy">
+  </div>
+  <div>
+    <h2>It began with one young artist</h2>
+    <p>QriousArt was first built for AJ, who wanted to show how a picture is drawn. Her gallery has every drawing she has put on show, each one ready to draw itself again.</p>
+    <p><a class="btn line" data-aj href="#aj">Visit AJ's gallery</a></p>
+  </div>
+</section>
+
+<section class="asks wrap">
+  <h2>Honest answers</h2>
+  <details><summary>Where are my drawings kept?</summary><p>In this browser, on this device, and nowhere else. Nothing you draw is sent to us. Clearing the browser's data removes them, so save a drawing you love as a file: "Save file", on "All my drawings".</p></details>
+  <details><summary>Do I need an app, or a special pencil?</summary><p>No. It runs in the browser. A finger or a mouse is enough, and a pencil for a tablet makes it better: it feels how hard you press.</p></details>
+  <details><summary>Is it really free?</summary><p>Yes. Every tool is free, and three drawings are kept at a time. A membership, when it opens, keeps many more and lets your sketchbook follow you from one device to another.</p></details>
+  <details><summary>What happens to my drawings if I stop paying?</summary><p>They stay yours. The plan is that you can still see them and save them as files, and a membership is only needed to add more. The full terms will be on this site before memberships open.</p></details>
+  <details><summary>Who can see what I draw?</summary><p>Only you. There is no public gallery of visitors' drawings, and no way for anyone to comment or write to you.</p></details>
+</section>
+
+</main>
+
+<footer class="foot">
+  <div class="wrap foot-in">
+    <span class="mark">Qrious<span>Art</span></span>
+    <span>Questions: <a class="plain" data-mail href="#main">write to us</a></span>
+    <a class="plain" href="move.html">Move my things</a>
+  </div>
+</footer>
+
+<script src="js/engine.js"></script>
+</body>
+</html>

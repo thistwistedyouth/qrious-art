@@ -5,7 +5,7 @@ Purpose: the plan for one relay that builds infinite zoom in the studio and the 
 BUILT AND LIVE (8 Dec 2026, Clive: "Yes, go live"). What was tried and not tried is in `STATUS.md`. Where the build differs from this plan is listed at the foot, with ONE CHECKLIST for Clive and AJ.
 
 ## What Clive said (8 Dec 2026)
-"Can we make an infinite zoom feature in qrious art where my daughter say zooms into a dog's eye she has started to draw and selects an area and then expands that to a new canvas? So on playback it zooms into that area and the new picture." Then: "Plan this as a one shot for after the current session."
+"Can we make an infinite zoom feature in qrious art where [AJ] say zooms into a dog's eye she has started to draw and selects an area and then expands that to a new canvas? So on playback it zooms into that area and the new picture." Then: "Plan this as a one shot for after the current session."
 
 ## What exists today (read from the code, 8 Dec 2026)
 - A drawing is a list of strokes (`public/js/engine.js`, the top). `QA.newDoc` makes one, `QA.renderFinal` draws it all at once, `QA.Player` replays it onto a canvas.

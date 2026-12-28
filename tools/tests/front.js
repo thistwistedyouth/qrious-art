@@ -1,0 +1,219 @@
+// THE MAIN SITE (the run mainsite, leg 1, 28 Dec 2026; docs/ideas/mainsite.md).
+// ON THIS COMPUTER ONLY. Needs nothing started first: it starts its own server (port 8797) in a folder of its own,
+// on the very copy the upload makes for the first address when the setting says "front": the project's files
+// stamped "front", with the main site's own files (main/) laid over them. Everything drawn is made up.
+//
+// It walks the main site as a visitor's device meets it:
+//   1. THE FRONT DOOR: it opens, in three looks, with no fault on the page; it asks the server nothing and loads
+//      nothing from another address; on a computer the demo drawing draws itself, on a pretend phone only after a tap.
+//   2. A TEST DRAWING: Draw something now, a few strokes, Saved; the front door then offers to carry on with it.
+//   3. THREE AT A TIME: with three drawings kept, a new one is not started, and the three still open.
+//   4. THE PAGES OF THE MAIN SITE: My timeline (no word of signing in), a replay of a demo piece, its step cards.
+//   5. EVERY OTHER PAGE STILL GOES ON to AJ's address with the rest of its address whole, an invitation's word
+//      among it, and a device that keeps drawings is not held up on the way.
+//   6. THE SERVER'S PROGRAM there still says "moved": a share link is forwarded and a change is refused.
+//   7. THE SWITCH `front`, off: the same copy forwards every page again, the front door too.
+// Run: node tools/tests/front.js        (SHOTS=/some/folder keeps pictures of the screen)
+const { chromium } = require('playwright');
+const { spawn, execFileSync } = require('child_process');
+const fs = require('fs'), path = require('path'), os = require('os');
+const ROOT = path.join(__dirname, '..', '..');
+const PORT = 8797, HERE = 'http://localhost:' + PORT, BASE = HERE + '/', AJ = 'http://aj.localhost:8798';
+const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-front-')), SITE = path.join(WORK, 'public');
+const SHOTS = process.env.SHOTS || '';
+let pass = 0, fail = 0, server = null;
+function ok(what, good, extra) { console.log((good ? 'PASS  ' : 'FAIL  ') + what + (extra !== undefined && !good ? '  (' + JSON.stringify(extra).slice(0, 500) + ')' : '')); good ? pass++ : fail++; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function shot(pg, name) { if (SHOTS) await pg.screenshot({ path: path.join(SHOTS, 'front-' + name + '.png') }); }
+
+(async () => {
+  fs.cpSync(path.join(ROOT, 'public'), SITE, { recursive: true, filter: s => !/[\\/]api[\\/]private/.test(s) && !/[\\/]shelf[\\/](art|index\.json)/.test(s) });
+  execFileSync('node', [path.join(ROOT, 'tools', 'address.js'), '--stamp', SITE, '--as', HERE, '--mode', 'front', '--to', AJ], { stdio: 'pipe' });
+  server = spawn('php', ['-d', 'memory_limit=1024M', '-S', '127.0.0.1:' + PORT, '-t', SITE], { stdio: 'ignore' });
+  for (let i = 0; i < 60; i++) { try { await fetch(BASE + 'img/dawg.jpg'); break; } catch (e) { await sleep(100); } }
+  const browser = await chromium.launch();
+
+  // A page that notes every fault, every question to the server, and every address that is not this one.
+  async function fresh(opts) {
+    const ctx = await browser.newContext(Object.assign({ viewport: { width: 1200, height: 860 } }, opts || {}));
+    const seen = { faults: [], server: [], away: [], art: [] };
+    await ctx.route(AJ + '/**', r => r.fulfill({ contentType: 'text/html', body: '<title>AJ</title><p>AJ</p>' }));
+    const pg = await ctx.newPage();
+    pg.on('console', m => { if (m.type() === 'error') seen.faults.push(m.text().slice(0, 200)); });
+    pg.on('pageerror', e => seen.faults.push('PAGE ' + String(e.message).slice(0, 200)));
+    pg.on('request', r => {
+      const u = r.url();
+      if (/^data:|^blob:/.test(u)) return;
+      if (u.indexOf(HERE + '/') !== 0) { seen.away.push(u); return; }
+      if (/\/api\/|\/shelf\//.test(u)) seen.server.push(u.slice(HERE.length));
+      if (/\/art\/.*qriousart\.json/.test(u)) seen.art.push(u.slice(HERE.length));
+    });
+    return { ctx, pg, seen };
+  }
+  async function stroke(pg, n, from) {
+    const b = await pg.locator('#view').boundingBox();
+    for (let k = 0; k < n; k++) {
+      const y = b.y + 60 + ((from || 0) + k) * 22;
+      await pg.mouse.move(b.x + 90, y); await pg.mouse.down();
+      for (let i = 1; i <= 8; i++) await pg.mouse.move(b.x + 90 + i * 28, y + (i % 2) * 7);
+      await pg.mouse.up();
+      await pg.waitForTimeout(160);
+    }
+  }
+  const count = pg => pg.evaluate(() => QA.store.list().then(l => l.length));
+  // Waits until the drawing open in the studio is kept on the device with at least n strokes, and the studio says Saved.
+  async function saved(pg, n) {
+    for (let i = 0; i < 80; i++) {
+      const good = await pg.evaluate(n => {
+        const id = new URLSearchParams(location.search).get('id'), m = document.getElementById('saveMark');
+        if (!id || !m || m.textContent !== 'Saved') return false;
+        return QA.store.get(id).then(d => !!d && d.log.filter(o => o.k === 's').length >= n);
+      }, n).catch(() => false);
+      if (good) return true;
+      await sleep(250);
+    }
+    return false;
+  }
+
+  // ---------- 1. the front door ----------
+  let { ctx, pg, seen } = await fresh();
+  await pg.goto(BASE);
+  ok('The front door opens and says what it is.', /every drawing remembers/i.test(await pg.title()) && (await pg.locator('h1').textContent()).indexOf('remembers') !== -1);
+  ok('The page says it is the main site, in the paper look.', await pg.evaluate(() => QA.FRONT === true && document.documentElement.getAttribute('data-look') === 'paper'));
+  await pg.waitForSelector('#heroBox canvas', { timeout: 15000 }).catch(() => {});
+  ok('On a computer the demo drawing starts drawing itself.', await pg.locator('#heroBox canvas').count() === 1 && (await pg.locator('#heroWatch').textContent()) === 'Pause');
+  await pg.waitForTimeout(1500);
+  const inked = await pg.evaluate(() => { const c = document.querySelector('#heroBox canvas'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4 * 97) if (d[i] < 200 || d[i + 1] < 200 || d[i + 2] < 200) n++; return n; });
+  ok('Strokes are landing on its paper.', inked > 5, inked);
+  await pg.click('#heroWatch');
+  ok('A tap pauses it, and a second carries on.', (await pg.locator('#heroWatch').textContent()) === 'Carry on');
+  await pg.click('#heroWatch');
+  await shot(pg, 'door');
+  await pg.click('.l-ink');
+  ok('A tap changes the look.', await pg.evaluate(() => document.documentElement.getAttribute('data-look')) === 'ink');
+  await pg.reload();
+  ok('The look is remembered, in the settings the site already keeps and nowhere new.', await pg.evaluate(() => document.documentElement.getAttribute('data-look') === 'ink' && JSON.stringify(Object.keys(localStorage)) === '["qa-settings"]'), await pg.evaluate(() => Object.keys(localStorage)));
+  await pg.click('.l-pop'); await shot(pg, 'pop'); await pg.click('.l-paper');
+  ok('The door to AJ\'s gallery leads to the address this copy says her site lives at.', await pg.evaluate(a => Array.from(document.querySelectorAll('a[data-aj]')).every(x => x.href === a + '/'), AJ));
+  ok('The letter address is made from this address, not typed by hand.', await pg.evaluate(() => document.querySelector('a[data-mail]').href === 'mailto:info@' + location.host));
+  ok('The price box says memberships open soon, and nothing on the page takes money or a name.', await pg.evaluate(() => /open soon/i.test(document.querySelector('.soon').textContent) && !document.querySelector('form, input, select, textarea')));
+  ok('The front door asked the server nothing.', seen.server.length === 0, seen.server);
+  ok('Nothing was loaded from another address.', seen.away.length === 0, seen.away);
+  ok('No fault on the front door.', seen.faults.length === 0, seen.faults);
+  await ctx.close();
+
+  // A pretend phone: the finished picture, and the drawing only on a tap.
+  ({ ctx, pg, seen } = await fresh({ viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true }));
+  await pg.goto(BASE);
+  await pg.waitForTimeout(2500);
+  ok('On a phone the finished picture shows and no drawing file is fetched.', await pg.locator('#heroBox img').count() === 1 && await pg.locator('#heroBox canvas').count() === 0 && seen.art.length === 0, seen.art);
+  await shot(pg, 'phone');
+  await pg.tap('#heroWatch');
+  await pg.waitForSelector('#heroBox canvas', { timeout: 15000 }).catch(() => {});
+  ok('A tap on "Watch it being drawn" draws it.', await pg.locator('#heroBox canvas').count() === 1 && seen.art.length === 1);
+  ok('No fault on the phone.', seen.faults.length === 0, seen.faults);
+  await ctx.close();
+
+  // ---------- 2. a test drawing ----------
+  ({ ctx, pg, seen } = await fresh());
+  await pg.goto(BASE);
+  ok('A device that keeps nothing is not offered "Carry on drawing".', await pg.locator('#mine').isHidden());
+  await pg.click('.hero .btn.go');
+  await pg.waitForSelector('#newDlg[open]');
+  ok('"Draw something now" opens the studio on a new drawing.', /studio\.html$/.test(pg.url()));
+  await pg.click('#newStart');
+  await pg.waitForTimeout(500);
+  await stroke(pg, 4);
+  ok('Four strokes are drawn and the studio says Saved.', await saved(pg, 4) && await count(pg) === 1);
+  const first = new URL(pg.url()).searchParams.get('id');
+  ok('The studio has no sign-in button at the main site.', await pg.locator('.lk-btn, .aj-btn').count() === 0);
+  await shot(pg, 'studio');
+  await pg.goto(BASE);
+  await pg.waitForSelector('#mine:not([hidden])', { timeout: 8000 }).catch(() => {});
+  ok('Back at the front door, "Carry on drawing" shows the drawing.', await pg.locator('#mineStrip .mine-item').count() === 1 && (await pg.locator('#mineStrip .mine-item').getAttribute('href')) === 'studio.html?id=' + first);
+
+  // ---------- 3. three at a time ----------
+  await pg.goto(BASE + 'studio.html'); await pg.waitForSelector('#newDlg[open]'); await pg.click('#newStart'); await pg.waitForTimeout(400); await stroke(pg, 2);
+  await saved(pg, 2);
+  await pg.goto(BASE + 'studio.html?along=art&ref=apple.qriousart.json');
+  await pg.waitForFunction(() => /[?&]id=/.test(location.search), null, { timeout: 30000 }).catch(() => {});
+  ok('Drawing along with the Apple starts a drawing with its steps.', /Step 1 of \d+/.test(await pg.locator('#alongNum').textContent().catch(() => '')) , await pg.locator('#alongNum').textContent().catch(() => ''));
+  await stroke(pg, 2);
+  await saved(pg, 2);
+  ok('The device now keeps three drawings.', await count(pg) === 3, await count(pg));
+  await pg.goto(BASE + 'studio.html');
+  await pg.waitForSelector('#frontDlg[open]', { timeout: 8000 }).catch(() => {});
+  ok('A fourth is not started: the studio says three are kept, and offers the way to them.', await pg.locator('#frontDlg[open]').count() === 1 && await pg.locator('#newDlg[open]').count() === 0 && await pg.locator('#frontDlg a[href="timeline.html?who=mine"]').count() === 1);
+  await shot(pg, 'three');
+  await pg.goto(BASE + 'studio.html?along=art&ref=apple.qriousart.json');
+  await pg.waitForSelector('#frontDlg[open]', { timeout: 8000 }).catch(() => {});
+  ok('Nor by the draw-along door.', await pg.locator('#frontDlg[open]').count() === 1 && await count(pg) === 3);
+  await pg.goto(BASE + 'studio.html?id=' + first);
+  await pg.waitForTimeout(1200);
+  await stroke(pg, 1, 6);
+  await saved(pg, 5);
+  ok('A drawing already kept still opens and takes another stroke.', await pg.evaluate(id => QA.store.get(id).then(d => d.log.filter(o => o.k === 's').length), first) === 5 && await pg.locator('#frontDlg[open]').count() === 0);
+
+  // ---------- 4. the pages of the main site ----------
+  await pg.goto(BASE + 'timeline.html?who=mine');
+  await pg.waitForSelector('.tl-backup, .piece', { timeout: 8000 }).catch(() => {});
+  await pg.waitForTimeout(800);
+  const words = await pg.evaluate(() => document.body.innerText);
+  ok('My timeline shows the three drawings.', (await pg.locator('#tlCount').textContent()) === '3 pieces' && /Draw along: Apple/.test(await pg.locator('#timeline').innerText()), await pg.locator('#tlCount').textContent());
+  ok('It speaks of this device and a backup file, and does not offer a sign-in.', /Kept on this device/.test(words) && !/Sign in|not signed in|have a login/i.test(words));
+  ok('Its header drops "by AJ" and the parts that live only at AJ\'s address.', await pg.evaluate(() => ['.site-head .byline', '.site-head .navlink[href="paper.html"]', '.site-head .navlink[href="doodles.html"]', '.site-head .navlink[href="pads.html"]'].every(s => { const e = document.querySelector(s); return !e || getComputedStyle(e).display === 'none'; })));
+  await shot(pg, 'mine');
+  await pg.goto(BASE + 'timeline.html?line=main');
+  await pg.waitForTimeout(1500);
+  const main = await pg.locator('#timeline').innerText().catch(() => '');
+  ok('The Main timeline shows the two pieces put in the project for the main site, AJ\'s, and no other.', (await pg.locator('#tlCount').textContent()) === '2 pieces' && /Apple/.test(main) && /Dawg/.test(main), [await pg.locator('#tlCount').textContent(), main.slice(0, 200)]);
+  await pg.goto(BASE + 'replay.html?art=dawg.qriousart.json&quick=1');
+  await pg.waitForTimeout(3000);
+  ok('A demo piece replays on the replay page.', await pg.locator('#canvas').isVisible() && await pg.locator('#rMsg').isHidden());
+  await pg.goto(BASE + 'lesson.html?art=apple.qriousart.json');
+  await pg.waitForSelector('.step-card', { timeout: 30000 }).catch(() => {});
+  ok('The Apple shows as step cards.', await pg.locator('.step-card').count() > 3, await pg.locator('.step-card').count());
+  await pg.goto(BASE + 'move.html');
+  await pg.waitForTimeout(600);
+  ok('"Move my things" still opens at the first address.', /move\.html$/.test(pg.url()) && /Move my things/.test(await pg.title()));
+  ok('None of these pages asked the server anything.', seen.server.length === 0, seen.server);
+  ok('None loaded anything from another address.', seen.away.length === 0, seen.away);
+  ok('No fault on any of them.', seen.faults.length === 0, seen.faults);
+
+  // ---------- 5. every other page still goes on to AJ's address ----------
+  // (this device keeps three drawings: it must not be held up at "Move my things" on the way)
+  for (const [from, to] of [['locker.html#join=made-up-word', '/locker.html#join=made-up-word'], ['paper.html', '/paper.html'], ['pads.html?x=1', '/pads.html?x=1'], ['signin.html', '/signin.html'], ['doodles.html', '/doodles.html'], ['paper-replay.html?p=a.json', '/paper-replay.html?p=a.json']]) {
+    await pg.goto(BASE + from).catch(() => {});
+    await pg.waitForURL(u => String(u).indexOf(AJ) === 0, { timeout: 8000 }).catch(() => {});
+    ok(from.split(/[?#]/)[0] + ' goes on to the same place at AJ\'s address.', pg.url() === AJ + to, pg.url());
+  }
+  await ctx.close();
+
+  // ---------- 6. the server's program there still says "moved" ----------
+  let r = await fetch(BASE + 'api/aj.php?a=share&d=shelf_abc123', { redirect: 'manual' });
+  ok('A share link is forwarded to the same link at AJ\'s address.', r.status === 302 && r.headers.get('location') === AJ + '/api/aj.php?a=share&d=shelf_abc123', [r.status, r.headers.get('location')]);
+  r = await fetch(BASE + 'api/aj.php?a=locker-in', { method: 'POST', headers: { 'X-QriousArt': '1', 'Content-Type': 'application/json' }, body: '{"name":"x","password":"y"}' });
+  const j = await r.json().catch(() => ({}));
+  ok('A sign-in there is refused before anything is looked at: "moved".', r.status === 410 && j.error === 'moved', [r.status, j]);
+  ok('No private folder was made by any of this.', !fs.existsSync(path.join(WORK, 'qriousart-private')) && !fs.existsSync(path.join(SITE, 'api', 'private')));
+
+  // ---------- 7. the switch `front`, off: the same copy forwards everything again, the front door too ----------
+  const core = path.join(SITE, 'js', 'core.js'), was = fs.readFileSync(core, 'utf8');
+  ok('The switch is there to turn.', was.split('    front: true,').length === 2);
+  fs.writeFileSync(core, was.replace('    front: true,', '    front: false,'));
+  ({ ctx, pg, seen } = await fresh());
+  await pg.goto(BASE).catch(() => {});
+  await pg.waitForURL(u => String(u).indexOf(AJ) === 0, { timeout: 8000 }).catch(() => {});
+  ok('With the switch off, the front door goes on to AJ\'s address, as the forwarding copy did.', pg.url() === AJ + '/', pg.url());
+  await pg.goto(BASE + 'studio.html').catch(() => {});
+  await pg.waitForURL(u => String(u).indexOf(AJ) === 0, { timeout: 8000 }).catch(() => {});
+  ok('And so does the studio.', pg.url() === AJ + '/studio.html', pg.url());
+  ok('Nothing was asked of the server on the way.', seen.server.length === 0, seen.server);
+  await ctx.close();
+
+  await browser.close();
+  server.kill();
+  fs.rmSync(WORK, { recursive: true, force: true });
+  console.log('\n' + pass + ' passed, ' + fail + ' failed.');
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); if (server) server.kill(); process.exit(1); });

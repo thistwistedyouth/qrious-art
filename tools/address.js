@@ -12,7 +12,7 @@
 //                                    site=<where the site lives>  old=<the address it moved from, or nothing>
 //                                    old_mode=<paused or moved, or nothing>. See THE MOVE below.
 //   node tools/address.js --write    writes the setting into every place in public/. Run it after changing the setting.
-//   node tools/address.js --stamp <folder> --as <address> [--mode paused|moved --to <address>]
+//   node tools/address.js --stamp <folder> --as <address> [--mode paused|moved|front --to <address>]
 //                                    writes another address into A COPY of public/ (never the project's own): the
 //                                    copy being tried at a second address, or the old address during and after a move.
 //                                    paused: the server there changes nothing. moved: it forwards to --to.
@@ -56,12 +56,15 @@ function move() {
   try { j = JSON.parse(fs.readFileSync(path.join(ROOT, 'tools', 'site.json'), 'utf8')); } catch (e) {}
   if (j.old === undefined && j.old_mode === undefined) return { old: '', mode: '' };
   if (typeof j.old !== 'string' || !LIVE.test(j.old) || j.old === a) die('tools/site.json: "old" must be the address the site moved from (https, a plain name, no slash at the end, not the same as "address").');
-  if (j.old_mode !== 'paused' && j.old_mode !== 'moved') die('tools/site.json: "old_mode" must be "paused" or "moved" when "old" is there. To put the old site back, take both out.');
+  if (j.old_mode !== 'paused' && j.old_mode !== 'moved' && j.old_mode !== 'front') die('tools/site.json: "old_mode" must be "paused", "moved" or "front" when "old" is there. To put the old site back, take both out.');
   return { old: j.old, mode: j.old_mode };
 }
 
 // What each place must say, for an address a and a move m ({mode, to}). Each rule: [pattern, what goes in].
 function rules(a, m) {
+  // "front" (the main site, docs/ideas/mainsite.md): the pages there are told "front"; the SERVER'S PROGRAM there
+  // stays "moved", so it still forwards a share link, answers everything else "moved" and changes nothing.
+  const php = m.mode === 'front' ? 'moved' : m.mode;
   const page = [
     [/(<meta property="og:(?:url|image)" content=")https?:\/\/[^\/"]+/g, '$1' + a],
     [/(<span class="qa-host">)[^<]*(<\/span>)/g, '$1' + host(a) + '$2']
@@ -74,7 +77,7 @@ function rules(a, m) {
     ],
     'api/aj.php': [
       [/^(const SITE = ')[^']*(';)/m, '$1' + a + '$2'],
-      [/^(const MOVED_MODE = ')[^']*(';)/m, '$1' + m.mode + '$2'],
+      [/^(const MOVED_MODE = ')[^']*(';)/m, '$1' + php + '$2'],
       [/^(const MOVED_TO = ')[^']*(';)/m, '$1' + m.to + '$2']
     ]
   };
@@ -120,6 +123,9 @@ function strays(a) {
       look(f, 'public/' + r, r.endsWith('.html') && !r.includes('/') ? R.html : R[r]);
     });
   })(PUBLIC, '');
+  if (fs.existsSync(MAIN)) mainFiles().forEach(r => {
+    if (/\.(html|js|css|txt|json)$/.test(r) && !/^art\//.test(r)) look(path.join(MAIN, r), 'main/' + r, null);
+  });
   ['.github/workflows/publish.yml', '.github/workflows/publish-second.yml', '.github/scripts/which-space.sh', 'tools/check.sh', 'tools/locker-test.sh', 'tools/stamp.sh', 'tools/build-index.js'].forEach(r => {
     const f = path.join(ROOT, r);
     if (fs.existsSync(f)) look(f, r, null);
@@ -145,14 +151,40 @@ if (args[0] === '--plan') {
   console.log('site=' + setting() + '\nold=' + m.old + '\nold_mode=' + m.mode); process.exit(0);
 }
 
+// THE MAIN SITE'S OWN FILES live in main/ in the project, never in public/. For a copy stamped "front" they are laid
+// over the copy: the front door takes the place of the copy's front page, and every other file must be NEW there
+// (a file of AJ's site is never replaced by one of the main site's), but for the list of pieces put in for it.
+const MAIN = path.join(ROOT, 'main'), OVER = ['index.html', 'art/index.json'];
+function mainFiles() {
+  const out = [];
+  (function each(dir, rel) {
+    fs.readdirSync(dir, { withFileTypes: true }).forEach(e => {
+      const r = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) each(path.join(dir, e.name), r); else out.push(r);
+    });
+  })(MAIN, '');
+  return out.sort();
+}
+function layFront(dir) {
+  if (!fs.existsSync(path.join(MAIN, 'index.html'))) die('main/index.html, the front door, is missing.');
+  const files = mainFiles(), bad = files.filter(r => !/^[a-z0-9][a-z0-9._/-]*$/i.test(r) || r.includes('..') || /^(api|shelf|private)\//.test(r) || /\.php$/i.test(r));
+  if (bad.length) die('The main site may not hold: ' + bad.join(', ') + ' (no server program, nothing in api/ or shelf/).');
+  const clash = files.filter(r => OVER.indexOf(r) === -1 && fs.existsSync(path.join(dir, r)));
+  if (clash.length) die('A file of the main site has the name of a file of the site itself: ' + clash.join(', ') + '. Give it another name.');
+  files.forEach(r => { fs.mkdirSync(path.dirname(path.join(dir, r)), { recursive: true }); fs.copyFileSync(path.join(MAIN, r), path.join(dir, r)); });
+  return 'Laid the main site over the copy (' + files.length + ' files; the front door is its front page).';
+}
+if (args[0] === '--front-files') { console.log(mainFiles().join('\n')); process.exit(0); }
+
 if (args[0] === '--stamp') {
   const dir = path.resolve(args[1] || ''), a = opt('--as'), mode = opt('--mode'), to = opt('--to');
   if (!args[1] || !fs.existsSync(path.join(dir, 'js', 'core.js'))) die('Give a folder that is a copy of public/: node tools/address.js --stamp <folder> --as <address>');
   if (dir === PUBLIC) die('Not the project\'s own public/ folder: stamp a copy of it. (For the project itself: node tools/address.js --write)');
   if (!fine(a, true)) die('--as needs an address like https://name.example (no slash at the end).');
-  if (mode && mode !== 'paused' && mode !== 'moved') die('--mode is paused or moved.');
+  if (mode && mode !== 'paused' && mode !== 'moved' && mode !== 'front') die('--mode is paused, moved or front.');
   if (mode && (!fine(to, true) || to === a)) die('--mode needs --to, the address the site lives at now, and it cannot be the same address.');
   if (!mode && to) die('--to goes with --mode.');
+  if (mode === 'front') console.log(layFront(dir));
   const r = walk(dir, a, { mode, to: mode ? to : '' }, true);
   if (r.wrong.length) die('The copy could not be stamped: ' + r.wrong.join('; '));
   const again = walk(dir, a, { mode, to: mode ? to : '' }, false);

@@ -2771,7 +2771,31 @@
     var el = document.querySelector('input[name="' + name + '"]:checked');
     return el ? el.value : "";
   }
+  // THE MAIN SITE (QA.FRONT, js/core.js; the run mainsite, 28 Dec 2026): until there are accounts, a device keeps
+  // QA.FRONT_KEEP studio drawings there. A new one past that is not started, and nothing kept is touched or hidden.
+  // It is a nudge on this device, not a lock: the real number is kept by the server when accounts come.
+  function frontRoom() {
+    if (!QA.FRONT) return Promise.resolve(true);
+    return QA.store.list().then(function (l) { return l.length < QA.FRONT_KEEP; }, function () { return true; });   // (what My timeline shows)
+  }
+  function frontFull() {
+    var d = $("frontDlg");
+    if (!d) {
+      d = QA.el("dialog", { id: "frontDlg", "aria-labelledby": "frontH" }, [
+        QA.el("h2", { id: "frontH", text: "Three drawings are kept here for now" }),
+        QA.el("p", { class: "soft", text: "This device is keeping " + QA.FRONT_KEEP + " drawings, which is as many as it keeps until memberships open. Carry on with one of them, or save one as a file and delete it to make room." }),
+        QA.el("div", { class: "dlg-acts" }, [
+          QA.el("a", { class: "btn", href: "index.html", text: "Back to the front door" }),
+          QA.el("a", { class: "btn primary", href: "timeline.html?who=mine", text: "My drawings" })
+        ])
+      ]);
+      document.body.appendChild(d);
+      d.addEventListener("cancel", function (e) { if (!doc) { e.preventDefault(); location.href = "index.html"; } });
+    }
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+  }
   function showNew() {
+    if (QA.FRONT && !showNew.asked) { frontRoom().then(function (ok) { if (!ok) { frontFull(); return; } showNew.asked = true; showNew(); showNew.asked = false; }); return; }
     $("newPrompt").textContent = pendingPrompt ? "Today's prompt: " + pendingPrompt : "Pick your paper. You can't change it once you start.";
     if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
   }
@@ -2887,6 +2911,7 @@
   // With a lesson in the address and no saved drawing to open, a new drawing starts on that lesson.
   function fresh() {
     if (!along || !alongOn || ["demo", "art", "local"].indexOf(along) === -1) { showNew(); return; }
+    if (QA.FRONT && !fresh.asked) { frontRoom().then(function (ok) { if (!ok) { frontFull(); return; } fresh.asked = true; fresh(); }); return; }
     newAlong({ kind: along, ref: q.get("ref") || "" }).catch(function () {
       QA.toast("That lesson couldn't be opened. Here is a new drawing instead.");
       showNew();

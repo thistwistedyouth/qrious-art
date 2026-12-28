@@ -3,7 +3,7 @@
 Purpose: the plan for one relay that makes eyes easier to draw in the studio | Read when: before any leg of the `eyes` run | Written: 20 Dec 2026, from the chat where Clive asked for it
 
 ## What Clive said (20 Dec 2026)
-AJ sent a picture of an eye she is drawing in the studio (a yellow iris, a dark pupil, a white shine, black lashes, layers named Hair, Face and Outline). Clive: "my daughter would like the airbrush to go down to a smaller size ... she is also interested how she could draw the iris of the eye better and what tools might help". A session suggested four tools (a circle tool, a round mirror, a soft round fill, an eye guide) and said 1 and 2 first. Clive: "Can you make a one stop relay for the air brush job and 1 and 2 ... Suggest 10" more that could be sneaked in.
+AJ sent a picture of an eye she is drawing in the studio (a yellow iris, a dark pupil, a white shine, black lashes, layers named Hair, Face and Outline). Clive: "[AJ] would like the airbrush to go down to a smaller size ... she is also interested how she could draw the iris of the eye better and what tools might help". A session suggested four tools (a circle tool, a round mirror, a soft round fill, an eye guide) and said 1 and 2 first. Clive: "Can you make a one stop relay for the air brush job and 1 and 2 ... Suggest 10" more that could be sneaked in.
 
 ## The core of the run (always built)
 

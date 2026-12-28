@@ -133,6 +133,7 @@
     merge: true, // the studio: Merge down in Layers, the step "merge" (20 Dec 2026, docs/ideas/shape.md). Off, the button is gone (a drawing that has merges still draws)
     shape: true, // the studio: Move or resize in Layers (move, resize, turn, flip), the step "shape" with m (20 Dec 2026). Off, the button is gone
     move: true,  // "Move my things": one file of everything kept on this device, for every sketchbook on it, and opening it again (27 Dec 2026, move.html, js/move.js; the run newhome). Off, the page and its links are gone; a moved site still forwards
+    front: true, // THE MAIN SITE (28 Dec 2026, the run mainsite; docs/ideas/mainsite.md): only counts at the first address, in a copy stamped "front" (the front door, main/, and a studio that keeps three drawings on the device). Off, that copy behaves as a "moved" one again: every page goes on to AJ's address
     share: true, // Share this replay and Share this image, for drawings on show only (26 Dec 2026, js/share.js; the page WhatsApp reads is ?a=share in api/aj.php). Off, the buttons are gone
     warp: true // the studio: Warp in Layers and on the Move bar, the step "shape" with box and w (20 Dec 2026). Off, the button is gone
   };
@@ -156,6 +157,13 @@
   QA.ADDRESS = "https://aj.qriousart.com";
   QA.MOVED = { mode: "", to: "" };
   QA.host = function (a) { return String(a || QA.ADDRESS).replace(/^https?:\/\//, ""); };
+  // THE MAIN SITE (the run mainsite, 28 Dec 2026; docs/ideas/mainsite.md). At the first address a copy can say
+  // "front": the front door and the pages named here work there; every other page goes on to QA.MOVED.to.
+  if (QA.MOVED.mode === "front" && !QA.isOn("front")) QA.MOVED.mode = "moved";   // (the switch `front`, off: forward everything, as before)
+  QA.FRONT = QA.MOVED.mode === "front";
+  QA.FRONT_PAGES = ["", "index.html", "studio.html", "replay.html", "steps.html", "lesson.html", "timeline.html", "move.html"];
+  QA.frontPage = function (href) { return QA.FRONT_PAGES.indexOf(String(href || "").split(/[?#]/)[0].split("/").pop()) !== -1; };
+  QA.FRONT_KEEP = 3;   // how many studio drawings a device keeps at the main site before an account (Clive, 27 Dec 2026)
   // How many things of a person's own this device keeps, in every sketchbook on it. A store that is not there
   // is never made by looking. If the device will not say, the answer is -1, which counts as "something".
   QA.kept = function () {
@@ -189,6 +197,14 @@
   // address carried along whole and unread. A device that keeps things here goes to "Move my things" first.
   (function () {
     var M = QA.MOVED;
+    if (QA.FRONT && /^https?:\/\/[a-z0-9.:-]+$/.test(M.to)) {
+      // The main site: its own pages stay; any other page goes on, and nobody is sent to "Move my things" first.
+      if (QA.FRONT_PAGES.indexOf(location.pathname.split("/").pop()) !== -1) { document.documentElement.setAttribute("data-front", ""); return; }
+      document.documentElement.style.visibility = "hidden";
+      try { window.stop(); } catch (e) {}
+      location.replace(M.to + location.href.slice(location.origin.length));
+      return;
+    }
     if (M.mode !== "moved" || !/^https?:\/\/[a-z0-9.:-]+$/.test(M.to) || /(^|\/)move\.html$/.test(location.pathname)) return;
     document.documentElement.style.visibility = "hidden";
     try { window.stop(); } catch (e) {}
@@ -224,6 +240,7 @@
   var shelfP = null;
   QA.shelf = function () {
     if (!QA.isOn("shelf")) return Promise.resolve({});
+    if (!shelfP && QA.FRONT) shelfP = Promise.resolve({});   // the main site shows only the pieces put in the project for it
     if (!shelfP) shelfP = getList("shelf/index.json").then(function (j) { return j && typeof j === "object" ? j : {}; }, function () { return {}; });
     return shelfP;
   };
