@@ -257,7 +257,7 @@ const ACCT_ALL_TRIES = 300;    // wrong passwords and codes across all addresses
 const ACCT_DEVICES = 5;        // devices signed in to one account at once
 // The date of the small print an account agrees to (main/smallprint.html). It is the page's own date, and it changes
 // with the page: tools/check.sh fails if the two differ, or if the switch `accounts` is on while either has no date.
-const ACCT_PRINT = '2026-12-28';
+const ACCT_PRINT = '2026-12-29';
 // MEMBERSHIPS AND THE FAMILY ACCOUNT AT THE MAIN SITE (the run paying, the main site's leg 4; docs/ideas/paying.md,
 // THE CONTRACT). Every question of theirs starts pay or fam. They answer only in the state 'front', and only where
 // tools/address.js wrote true on the next line: it does so only in the copy made for the first address, and only

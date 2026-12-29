@@ -1022,8 +1022,16 @@ if [ -f main/index.html ]; then
   fr_diff="$(diff -rq "$fr_tmp/moved" "$fr_tmp/front" 2>/dev/null | sed -E "s#$fr_tmp/(moved|front)/?##g" | sort | tr '\n' ';')"
   # (With the switch accounts ON the server's program differs too, by its one line: "front" in place of "moved". Rule 3d.)
   fr_acct=""; grep -q '^    accounts: true,' public/js/core.js && fr_acct="yes"
-  [ -z "$fr_acct" ] || [ "$(diff "$fr_tmp/moved/api/aj.php" "$fr_tmp/front/api/aj.php" | grep '^[<>]' | tr '\n' ';')" = "< const MOVED_MODE = 'moved';;> const MOVED_MODE = 'front';;" ] \
-    || fr_bad="$fr_bad with accounts on, the server's program in the main site's copy may differ from the moved copy by its one line only;"
+  # (With the switch paying ON as well, since 29 Dec 2026, by one more line, named word for word: PAYING true in place of
+  # false, as the contract of the run paying says tools/address.js writes it; and with payopen on too, by PAYOPEN the
+  # same way. Rule 3e holds who is told. Nothing else may differ, and with paying off it is the one line, as before.)
+  fr_php="< const MOVED_MODE = 'moved';;> const MOVED_MODE = 'front';;"
+  if grep -q '^    paying: true,' public/js/core.js; then
+    fr_php="$fr_php< const PAYING = false;;> const PAYING = true;;"
+    ! grep -q '^    payopen: true,' public/js/core.js || fr_php="$fr_php< const PAYOPEN = false;;> const PAYOPEN = true;;"
+  fi
+  [ -z "$fr_acct" ] || [ "$(diff "$fr_tmp/moved/api/aj.php" "$fr_tmp/front/api/aj.php" | grep '^[<>]' | sed -E 's/^([<>] const PAYOPEN = (true|false);) .*$/\1/' | tr '\n' ';')" = "$fr_php" ] \
+    || fr_bad="$fr_bad with accounts on, the server's program in the main site's copy may differ from the moved copy by its one line only (and, with paying on, by the line PAYING, with payopen on by the line PAYOPEN, and by no other);"
   fr_want="$( { echo "Files index.html and index.html differ"; echo "Files art/index.json and art/index.json differ"; echo "Files js/core.js and js/core.js differ"; \
     [ -n "$fr_acct" ] && echo "Files api/aj.php and api/aj.php differ"; \
     for f in $(node tools/address.js --front-files); do case "$f" in index.html|art/index.json) ;; */*) d="${f%/*}"; [ -d "public/$d" ] && echo "Only in $d: ${f##*/}" || echo "Only in : ${d%%/*}" ;; *) echo "Only in : $f" ;; esac; done; } | sort -u | tr '\n' ';')"
@@ -1175,13 +1183,20 @@ echo "$jc" | grep -qF "&& \$pw !== '' && length(\$pw) <= MAX_LEN && password_ver
   || ac_bad="$ac_bad a sign-up's code must work only with the password typed with that sign-up, and a second sign-up for an address must never take the place of the first (acct-join, acct-code);"
 # The rehearsal: the copy the upload makes for the first address is told "front" ONLY with the switch accounts on,
 # and then differs from the copy of today by that switch's line and the program's one word, and by nothing else.
+# (Since 29 Dec 2026 the program's lines are named word for word, not counted: with the switch paying on, the line PAYING
+# goes with the word "front", and with payopen on the line PAYOPEN, as the contract of the run paying says. No other.)
+ac_php="< const MOVED_MODE = 'moved';;> const MOVED_MODE = 'front';;"
+if grep -q '^    paying: true,' public/js/core.js; then
+  ac_php="$ac_php< const PAYING = false;;> const PAYING = true;;"
+  ! grep -q '^    payopen: true,' public/js/core.js || ac_php="$ac_php< const PAYOPEN = false;;> const PAYOPEN = true;;"
+fi
 ac_tmp="$(mktemp -d)"
 cp -a public "$ac_tmp/off" && cp -a public "$ac_tmp/on" && sed -i -E 's/^    accounts: (true|false),/    accounts: false,/' "$ac_tmp/off/js/core.js" && sed -i -E 's/^    accounts: (true|false),/    accounts: true,/' "$ac_tmp/on/js/core.js" \
   && node tools/address.js --stamp "$ac_tmp/off" --as https://first.example --mode front --to https://second.example >/dev/null 2>&1 \
   && node tools/address.js --stamp "$ac_tmp/on" --as https://first.example --mode front --to https://second.example >/dev/null 2>&1 \
   && grep -q "^const MOVED_MODE = 'moved';" "$ac_tmp/off/api/aj.php" && grep -q "^const MOVED_MODE = 'front';" "$ac_tmp/on/api/aj.php" \
   && [ "$(diff -rq "$ac_tmp/off" "$ac_tmp/on" | sed -E "s#$ac_tmp/(off|on)/##g" | sort | tr '\n' ';')" = "Files api/aj.php and api/aj.php differ;Files js/core.js and js/core.js differ;" ] \
-  && [ "$(diff "$ac_tmp/off/api/aj.php" "$ac_tmp/on/api/aj.php" | grep -c '^[<>]')" = "2" ] && [ "$(diff "$ac_tmp/off/js/core.js" "$ac_tmp/on/js/core.js" | grep -c '^[<>]')" = "2" ] \
+  && [ "$(diff "$ac_tmp/off/api/aj.php" "$ac_tmp/on/api/aj.php" | grep '^[<>]' | sed -E 's/^([<>] const PAYOPEN = (true|false);) .*$/\1/' | tr '\n' ';')" = "$ac_php" ] && [ "$(diff "$ac_tmp/off/js/core.js" "$ac_tmp/on/js/core.js" | grep -c '^[<>]')" = "2" ] \
   || ac_bad="$ac_bad the copy for the first address must be told front only with the switch accounts on, and differ from today's copy by nothing else (tools/address.js);"
 rm -rf "$ac_tmp"
 # THE PAGES (leg A4). The account page is one of the main site's own files and one of its pages only while the

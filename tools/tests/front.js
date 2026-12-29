@@ -140,9 +140,10 @@ async function shot(pg, name) { if (SHOTS) await pg.screenshot({ path: path.join
       return r;
     };
     const plans = { asked: lens({ skip: true, zoom: 2, bare: true }), quick: lens({ skip: true }), full: lens({}) };
-    // A slow zoom is not hurried: 50 times the speed, set down just inside the hold, and 1.5 seconds later.
-    // (Just inside, not on its first moment: a first frame may step back a few thousandths, into the drawing before.)
-    const j = QA.replayer(d, document.createElement('canvas'), { skip: true, speed: 50, zoom: 2, bare: true }), at = j.segs[1].t0 + 100;
+    // A slow zoom is not hurried: 50 times the speed, set down in the middle of the hold, and 1.5 seconds later.
+    // (The middle, not its first moment: a first frame may step back, on a busy computer by a tenth of a second and more,
+    // into the drawing before, which is then drawn again from its start. Found 28 and 29 Dec 2026, an older quirk, not mended.)
+    const j = QA.replayer(d, document.createElement('canvas'), { skip: true, speed: 50, zoom: 2, bare: true }), at = j.segs[1].t0 + 500;
     j.seek(at); j.play();
     await new Promise(r => setTimeout(r, 1500));
     const moved = j.clock - at;

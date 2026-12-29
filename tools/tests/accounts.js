@@ -31,6 +31,8 @@ const { chromium } = require('playwright');
 const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto');
 const ROOT = path.join(__dirname, '..', '..');
+// The small print's date, as the server's program notes it (ACCT_PRINT), in the words the page shows: "29 December 2026".
+const PRINT_DAY = (m => m ? (+m[3]) + ' ' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][+m[2] - 1] + ' ' + m[1] : 'NO DATE')(/^const ACCT_PRINT = '(\d{4})-(\d\d)-(\d\d)';/m.exec(fs.readFileSync(path.join(ROOT, 'public', 'api', 'aj.php'), 'utf8')));
 const AJ = 'http://aj.localhost:8804';
 const WORK = fs.mkdtempSync(path.join(os.tmpdir(), 'qa-accounts-'));
 const SHOTS = process.env.SHOTS || '';
@@ -203,9 +205,9 @@ const subjectOf = t => ((t || '').match(/^Subject: (.*)$/m) || [])[1] || '';
   await pg.check('#jnAdult');
   await pg.click('#jnTerms');
   ok('A tap on the small print\'s tick does not give it: it opens the small print in a box over the page.', !!await until(() => pg.locator('#spBox[open]').count(), 4000) && !await pg.evaluate(() => document.getElementById('jnTerms').checked || document.getElementById('spAgree').checked));
-  ok('The box holds the small print\'s own words, with what it says about accounts and its date.', !!await until(() => pg.locator('#spText h2').count(), 6000) && await pg.evaluate(pay => { const t = document.getElementById('spText'), seen = e => e.offsetParent !== null;
-    return t.querySelector('h1').textContent === 'The small print' && /Last changed: 28 December 2026/.test(t.innerText) && t.querySelectorAll('h2').length >= 4 && !t.querySelector('nav, script, form, input, button, iframe')
-      && Array.from(t.querySelectorAll('[data-acct="on"]')).length > 3 && Array.from(t.querySelectorAll('[data-acct="on"]' + (pay ? ':not([data-pay="off"])' : ''))).every(seen) && !Array.from(t.querySelectorAll('[data-acct="off"]')).some(seen) && !document.querySelector('iframe'); }, PAYON));   // (with memberships on, the one wording of accounts that memberships replace is out of sight)
+  ok('The box holds the small print\'s own words, with what it says about accounts and its date.', !!await until(() => pg.locator('#spText h2').count(), 6000) && await pg.evaluate(([pay, day]) => { const t = document.getElementById('spText'), seen = e => e.offsetParent !== null;
+    return t.querySelector('h1').textContent === 'The small print' && t.innerText.indexOf('Last changed: ' + day) !== -1 && t.querySelectorAll('h2').length >= 4 && !t.querySelector('nav, script, form, input, button, iframe')
+      && Array.from(t.querySelectorAll('[data-acct="on"]')).length > 3 && Array.from(t.querySelectorAll('[data-acct="on"]' + (pay ? ':not([data-pay="off"])' : ''))).every(seen) && !Array.from(t.querySelectorAll('[data-acct="off"]')).some(seen) && !document.querySelector('iframe'); }, [PAYON, PRINT_DAY]));   // (the date is the one the server's program notes; with memberships on, the one wording of accounts that memberships replace is out of sight)
   ok('Its tick is at the very end, out of sight until the words are scrolled past.', await pg.evaluate(() => { const b = document.getElementById('spScroll').getBoundingClientRect(), a = document.getElementById('spAgree').getBoundingClientRect(), t = document.getElementById('spText').getBoundingClientRect();
     return a.top > b.bottom + 500 && a.top >= t.bottom; }));
   await pg.click('#spShut');
