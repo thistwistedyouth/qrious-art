@@ -1010,7 +1010,8 @@ if [ -f main/index.html ]; then
     && [ "$(grep -c 'fetch(' public/js/aj.js)" = "11" ] && [ "$(grep -c 'API + (ACCT ? "?a=acct" : "?a=locker")' public/js/aj.js)" = "1" ] \
     || fr_bad="$fr_bad the sign-in script is no longer silent at the main site (with the switch accounts off it asks nothing there; with it on, only the account's own questions);"
   fr_big="$(find main -type f ! -path 'main/art/*' ! -path 'main/img/*' -exec cat {} + | tr -d '\r' | wc -c | tr -d ' ')"
-  [ "$fr_big" -le 102400 ] || fr_bad="$fr_bad the front door's own files are over 100 KB;"
+  # 104 KB from 29 Dec 2026, for new words at the top of the front door (Clive: "Yes, rewrite it", to "the weight limit raised a little"); before that 100 KB.
+  [ "$fr_big" -le 106496 ] || fr_bad="$fr_bad the front door's own files are over 104 KB;"
   [ -z "$(find main/art main/img -type f -size +12M 2>/dev/null)" ] || fr_bad="$fr_bad a piece of the main site is over 12 MB;"
   # The rehearsal: two copies of public/, one stamped "moved", one "front". They may differ only as said above.
   fr_tmp="$(mktemp -d)"

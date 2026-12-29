@@ -83,6 +83,7 @@ async function shot(pg, name) { if (SHOTS) await pg.screenshot({ path: path.join
   let { ctx, pg, seen } = await fresh();
   await pg.goto(BASE);
   ok('The front door opens and says what it is.', /every drawing remembers/i.test(await pg.title()) && (await pg.locator('h1').textContent()).indexOf('remembers') !== -1);
+  ok('The top speaks of a sketchbook and of drawing along, and promises no drawing together.', await pg.evaluate(() => { var t = document.querySelector('.hero-words').textContent; return /sketchbook in your browser/.test(t) && /sketchbook that replays every stroke/.test(t) && /draw along with someone else's lines/.test(t) && !/together/i.test(t); }));
   ok('The page says it is the main site, in the paper look.', await pg.evaluate(() => QA.FRONT === true && document.documentElement.getAttribute('data-look') === 'paper'));
   await pg.waitForSelector('#heroBox canvas', { timeout: 15000 }).catch(() => {});
   ok('On a computer the demo drawing starts drawing itself.', await pg.locator('#heroBox canvas').count() === 1 && (await pg.locator('#heroWatch').textContent()) === 'Pause');
